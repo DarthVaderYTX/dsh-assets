@@ -12,11 +12,12 @@ database, WAL journal or shared-memory sidecar file.
 
 ```
 <data-dir>/
-  <MIC>/                    exchange partition (XNAS, XNYS, XSHG, XSHE, XHKG, XSHF, ...)
-    <CODE>/
-      <YYYY-MM-DD>/
-        realtime.jsonl       real-time/intraday records for that code and day
-        points.jsonl         the day's daily (1d) data point(s)
+  markets/                  exchange partitions (XNAS, XNYS, XSHG, XSHE, XHKG, XSHF, ...)
+    <MIC>/
+      <CODE>/
+        <YYYY-MM-DD>/
+          realtime.jsonl       real-time/intraday records for that code and day
+          points.jsonl         the day's daily (1d) data point(s)
   state/
     cache/                    hot application state
       instruments.jsonl
@@ -40,11 +41,11 @@ database, WAL journal or shared-memory sidecar file.
   sidecar.lock                per-directory single-instance lock
 ```
 
-Market data is partitioned at the **top level by exchange MIC**, not collected
-under a single `market/` folder: `XNAS/AAPL/...` (Nasdaq), `XSHG/600547/...`
-(Shanghai), `XSHE/159915/...` (Shenzhen), `XHKG/0700/...` (Hong Kong),
-`XSHF/AU/...` (SHFE commodities), and so on. A future venue gets its own MIC
-partition without changing the file contract.
+Market data is grouped under `markets/` and partitioned by **exchange MIC**:
+`markets/XNAS/AAPL/...` (Nasdaq), `markets/XSHG/600547/...` (Shanghai),
+`markets/XSHE/159915/...` (Shenzhen), `markets/XHKG/0700/...` (Hong Kong),
+`markets/XSHF/AU/...` (SHFE commodities), and so on. A future venue gets its own
+MIC partition without changing the file contract.
 
 Every line in a `.jsonl` file is one complete JSON object. Records are appended
 with a stable key; on reload the newest record wins. Deletions are persisted as
@@ -58,7 +59,7 @@ a tombstone (`"_deleted": true`) and disappear on the next compaction.
   snapshots for that date.
 - Every date directory contains **both files**. If one density has no records
   for that date the corresponding file is present but empty, so consumers can
-  rely on the `<MIC>/<code>/<date>/{realtime,points}.jsonl` contract.
+  rely on the `markets/<MIC>/<code>/<date>/{realtime,points}.jsonl` contract.
 - The two files are separate densities and are never merged. `1D` reads only
   `5m`, `5D` reads only `30m`, and `1M/3M/6M/1Y` read only `1d`.
 - The exchange partition is the reference instrument MIC (`XNAS`, `XSHG`,`XSHE`, `XHKG`, ...); the code directory name is the provider symbol, path-sanitised and stable (`INS:XNAS:AAPL` -> `XNAS/AAPL`).
@@ -129,4 +130,5 @@ the market files if missing; it is not a second copy of the data.
   the old files are not part of the runtime layout.
 - Never edit JSONL while the sidecar is writing to the same file. Stop the
   sidecar or use the API for mutations.
+
 

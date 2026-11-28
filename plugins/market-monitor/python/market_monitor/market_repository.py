@@ -187,10 +187,11 @@ class JsonlMarketRepository:
         self._rebuild_index()
 
     def _scan_market_tree(self) -> None:
-        if not self.root.is_dir():
+        markets_root = self.root / "markets"
+        if not markets_root.is_dir():
             return
-        for market_root in self.root.iterdir():
-            if not market_root.is_dir() or market_root.name == "state":
+        for market_root in markets_root.iterdir():
+            if not market_root.is_dir():
                 continue
             market = safe_market(market_root.name)
             for code_dir in market_root.iterdir():

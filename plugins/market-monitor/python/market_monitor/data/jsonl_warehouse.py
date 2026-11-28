@@ -1249,8 +1249,11 @@ class JsonlWarehouse:
         self._quote_index_loaded = True
         if self._root is None:
             return
-        for market_dir in sorted(self._root.iterdir(), key=lambda item: item.name):
-            if not market_dir.is_dir() or market_dir.name == "state":
+        markets_root = self._root / "markets"
+        if not markets_root.is_dir():
+            return
+        for market_dir in sorted(markets_root.iterdir(), key=lambda item: item.name):
+            if not market_dir.is_dir():
                 continue
             for code_dir in sorted(market_dir.iterdir(), key=lambda item: item.name):
                 if not code_dir.is_dir():

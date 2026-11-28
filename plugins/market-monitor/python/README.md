@@ -38,7 +38,7 @@ with MarketMonitor(provider="auto", data_dir=None) as mm:
 
 `data_dir=None` resolves to `$DSH_HOME/market-monitor` when `$DSH_HOME` is set,
 otherwise `~/.market-monitor`; market bars are JSONL files under
-`<data-dir>/<MIC>/<CODE>/<DATE>/` and application state under
+`<data-dir>/markets/<MIC>/<CODE>/<DATE>/` and application state under
 `<data-dir>/state/`. Default `provider="auto"` probes Yahoo Finance;
 when it is unavailable the service serves persisted real data and reports a
 degraded provider instead of generating prices.
@@ -210,5 +210,6 @@ fixtures feed the collectors, and a local `http.server` stub serves canned Yahoo
 Finance JSON. The collection-layer tests cover the warehouse, the persisted
 rate governor, the polite HTTP client, the job runner, reference/news/market
 parsers, entity linking, and the data HTTP endpoints.
+
 
 

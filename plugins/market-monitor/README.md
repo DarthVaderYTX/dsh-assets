@@ -1,4 +1,4 @@
-# Market monitor
+﻿# Market monitor
 
 A DeepSeek Harness plugin that collects, monitors, and analyzes financial market
 data from a workspace in the left sidebar. The financial engine is Python; the
@@ -40,7 +40,7 @@ DSH Web UI (client.js)
    ▼
 DSH Host (index.js) ── spawns ──▶ Python sidecar (python/market_monitor)
    │                                   │
-   │  proxies JSON + token             ├── <MIC>/<CODE>/<DATE>/
+   │  proxies JSON + token             ├── markets/<MIC>/<CODE>/<DATE>/
    ▼                                   │   realtime.jsonl · points.jsonl
 agent tool / /market                   │
                                        ├── state/cache/*.jsonl
@@ -129,7 +129,7 @@ print(mm.data_coverage()["domains"]["reference"]["instruments"])
   data shown in the Data tab comes from `state/warehouse/*.jsonl` through the
   same API.
 
-The engine stores market files (`<MIC>/<CODE>/<DATE>/realtime.jsonl` and
+The engine stores market files (`markets/<MIC>/<CODE>/<DATE>/realtime.jsonl` and
 `points.jsonl`; top-level partitions such as `XNAS`, `XSHG`, `XSHE`, `XHKG`,
 `XSHF`), application state (`state/cache/*.jsonl`), warehouse state
 (`state/warehouse/*.jsonl`), the `runtime.json` discovery file, and
@@ -201,7 +201,7 @@ The collection layer is documented in [docs/DATA.md](docs/DATA.md). In short:
   left empty. Progress for the annual window is included in
   `GET /api/v1/data/backfill` under `annual`.
 - **Cross-platform local storage**: one configurable data directory contains a
-  JSONL market tree (`<MIC>/<code>/<date>/realtime.jsonl` and
+  JSONL market tree (`markets/<MIC>/<code>/<date>/realtime.jsonl` and
   `points.jsonl`), application state (`state/cache/*.jsonl`) and canonical
   warehouse state (`state/warehouse/*.jsonl`), plus atomic UTF-8
   `runtime.json` and a native single-instance lock. There is no SQLite
@@ -363,4 +363,5 @@ node --check src/host/tool.js
 - Collection is rate-governed and deliberately bounded; it is not a licensed
   market-data feed. Before using values in decisions, verify them against the
   provider and consider a licensed exchange/media subscription for production.
+
 

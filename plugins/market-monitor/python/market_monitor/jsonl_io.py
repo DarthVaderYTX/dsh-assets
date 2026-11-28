@@ -179,8 +179,8 @@ def safe_market(value: Any) -> str:
 
 
 def market_dir(root: Path, market: str) -> Path:
-    """Return ``<root>/<MIC>`` (top-level market partition)."""
-    return Path(root) / safe_market(market)
+    """Return ``<root>/markets/<MIC>`` (exchange partition below markets)."""
+    return Path(root) / "markets" / safe_market(market)
 
 
 def market_code_dir(root: Path, market: str, code: str) -> Path:

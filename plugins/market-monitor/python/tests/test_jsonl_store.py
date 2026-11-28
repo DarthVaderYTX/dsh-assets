@@ -482,11 +482,11 @@ class BarTests(JsonlStoreTestCase):
             "yahoo",
         )
         self.assertTrue(
-            (self.root / "XNAS" / "AAPL" / "2026-11-25" / "points.jsonl")
+            (self.root / "markets" / "XNAS" / "AAPL" / "2026-11-25" / "points.jsonl")
             .is_file()
         )
         self.assertTrue(
-            (self.root / "XNAS" / "AAPL" / "2026-11-25" / "realtime.jsonl")
+            (self.root / "markets" / "XNAS" / "AAPL" / "2026-11-25" / "realtime.jsonl")
             .is_file()
         )
         reopened = self._reopen()
@@ -526,7 +526,7 @@ class QuoteCacheTests(JsonlStoreTestCase):
         self.assertEqual(records[-1]["payload"]["price"], 231.5)
 
         realtime_path = (
-            self.root / "XNAS" / "AAPL" / "2026-11-24" / "realtime.jsonl"
+            self.root / "markets" / "XNAS" / "AAPL" / "2026-11-24" / "realtime.jsonl"
         )
         self.assertTrue(realtime_path.is_file())
         realtime = [
@@ -682,4 +682,5 @@ class MemoryStoreTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
 

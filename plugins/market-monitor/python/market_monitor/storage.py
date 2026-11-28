@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, Any, Mapping
 
-MARKET_DIR_NAME = "market"
+MARKET_DIR_NAME = "markets"
 STATE_DIR_NAME = "state"
 CACHE_STATE_NAME = "cache"
 WAREHOUSE_STATE_NAME = "warehouse"
@@ -73,6 +73,11 @@ class StorageLayout:
     data_dir: Path
 
     @property
+    def markets_dir(self) -> Path:
+        """Container for exchange MIC partitions."""
+        return self.data_dir / MARKET_DIR_NAME
+
+    @property
     def state_dir(self) -> Path:
         """Application/reference/news state JSONL tree."""
         return self.data_dir / STATE_DIR_NAME
@@ -88,12 +93,11 @@ class StorageLayout:
         return self.state_dir / WAREHOUSE_STATE_NAME
 
     def market_dirs(self) -> list[Path]:
-        """Return top-level exchange MIC partitions (``XNAS``, ``XSHG``, ...)."""
-        if not self.data_dir.is_dir():
+        """Return exchange MIC partitions under ``markets/``."""
+        if not self.markets_dir.is_dir():
             return []
         return sorted(
-            path for path in self.data_dir.iterdir()
-            if path.is_dir() and path.name != STATE_DIR_NAME
+            path for path in self.markets_dir.iterdir() if path.is_dir()
         )
 
     @property
@@ -105,8 +109,9 @@ class StorageLayout:
         return self.data_dir / LOCK_FILE_NAME
 
     def ensure(self) -> "StorageLayout":
-        """Create the data and state directories (idempotent)."""
+        """Create the data, markets and state directories (idempotent)."""
         self.data_dir.mkdir(parents=True, exist_ok=True)
+        self.markets_dir.mkdir(parents=True, exist_ok=True)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.warehouse_dir.mkdir(parents=True, exist_ok=True)
         return self
@@ -115,6 +120,7 @@ class StorageLayout:
         """Serializable path map for diagnostics."""
         return {
             "data_dir": str(self.data_dir),
+            "markets_dir": str(self.markets_dir),
             "state_dir": str(self.state_dir),
             "cache_dir": str(self.cache_dir),
             "warehouse_dir": str(self.warehouse_dir),
@@ -275,6 +281,7 @@ def storage_info(data_dir: str | os.PathLike[str]) -> dict[str, Any]:
         "warehouse": _jsonl_stats(storage.warehouse_dir),
         "exists": {
             "data_dir": storage.data_dir.is_dir(),
+            "markets_dir": storage.markets_dir.is_dir(),
             "state_dir": storage.state_dir.is_dir(),
             "runtime_file": storage.runtime_file.is_file(),
             "lock_file": storage.lock_file.is_file(),

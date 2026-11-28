@@ -172,7 +172,7 @@ writes, native locking, path resolution and backup guidance.
   and is likewise read back. If the write fails, an older real record is served
   with `stale: true`; if none exists the API fails with
   `500 storage_unavailable` instead of returning an ephemeral provider payload.
-- **Market tree** (`<MIC>/<CODE>/<YYYY-MM-DD>/`): `points.jsonl` holds the
+- **Market tree** (`markets/<MIC>/<CODE>/<YYYY-MM-DD>/`): `points.jsonl` holds the
   daily bar, `realtime.jsonl` holds `5m`/`30m` bars and quote snapshots. A range
   reads only its own density: `1D`→`5m`, `5D`→`30m`, longer→`1d`.
 - **Canonical warehouse** (`state/warehouse/*.jsonl`): reference rows, news,
@@ -421,6 +421,7 @@ Errors keep the existing envelope: `400 invalid_argument`, `404 not_found`,
   symbol reserved for a later feed).
 - Real-time intraday storage beyond the latest quote and observations; the hot
   intraday path stays in the disposable cache.
+
 
 
 

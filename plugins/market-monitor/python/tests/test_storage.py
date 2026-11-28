@@ -1,4 +1,4 @@
-"""Cross-platform persistence tests: paths, JSONL files, atomic writes and locks."""
+﻿"""Cross-platform persistence tests: paths, JSONL files, atomic writes and locks."""
 
 from __future__ import annotations
 
@@ -230,7 +230,7 @@ class JsonlPersistenceTests(unittest.TestCase):
             self.assertFalse(list(storage.data_dir.glob("*.db")))
             self.assertFalse(list(storage.data_dir.glob("*.db-wal")))
             self.assertTrue((storage.cache_dir / "watchlist.jsonl").is_file())
-            point = storage.data_dir / "XNAS" / "AAPL" / "2026-11-24" / "points.jsonl"
+            point = storage.data_dir / "markets" / "XNAS" / "AAPL" / "2026-11-24" / "points.jsonl"
             self.assertTrue(point.is_file())
             text = point.read_text(encoding="utf-8").strip()
             self.assertTrue(text.startswith("{"))
@@ -239,3 +239,4 @@ class JsonlPersistenceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
