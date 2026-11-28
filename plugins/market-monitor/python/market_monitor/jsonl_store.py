@@ -608,6 +608,25 @@ class JsonlStore:
             rows = self._repo.get_bars(symbol, interval, limit)
             return [self._store_bar(row) for row in rows]
 
+    def read_bars_from_disk(
+        self,
+        symbol: str,
+        interval: str,
+        limit: int | None = None,
+    ) -> list[dict[str, Any]]:
+        """Read bars back from the market JSONL files after a write."""
+        with self._lock:
+            rows = self._repo.read_bars_from_disk(symbol, interval, limit)
+            return [self._store_bar(row) for row in rows]
+
+    def read_quote_cache_from_disk(self, symbol: str) -> dict[str, Any] | None:
+        """Reload the quote table from JSONL and return the persisted quote."""
+        with self._lock:
+            reload = getattr(self._quote_cache, "reload", None)
+            if callable(reload):
+                reload()
+            return self.get_quote_cache(symbol)
+
     def latest_bar(self, symbol: str, interval: str) -> dict[str, Any] | None:
         """Return the most recent stored bar for ``symbol``/``interval``."""
         with self._lock:

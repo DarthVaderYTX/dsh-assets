@@ -781,7 +781,12 @@ class MarketMonitorService:
                 provider=self._provider.name,
                 updated_at=self._now(),
             )
-            return stored
+            read_back = self._store.read_quote_cache_from_disk(symbol)
+            if read_back is None:
+                raise StorageUnavailableError(
+                    f"quote for {symbol} was written but could not be read back"
+                )
+            return read_back
         except Exception as error:  # pragma: no cover - disk failures are rare
             LOGGER.warning("failed to persist quote for %s: %s", symbol, error)
             persisted = self._read_persisted_quote(symbol)
@@ -1054,8 +1059,11 @@ class MarketMonitorService:
                     symbol, "1d", bars, source or self._provider.name
                 )
                 reloaded = self._store.get_bars(symbol, "1d", limit=len(bars))
-                if reloaded:
-                    bars = reloaded
+                if not reloaded:
+                    raise StorageUnavailableError(
+                        f"daily bars for {symbol} could not be read back"
+                    )
+                bars = reloaded
             except Exception as exc:  # pragma: no cover - disk failures are rare
                 LOGGER.warning(
                     "failed to persist daily bars for %s: %s", symbol, exc
@@ -1213,12 +1221,17 @@ class MarketMonitorService:
             try:
                 self._store.replace_bars(symbol, "5m", bars, str(self._provider.name))
                 reloaded = self._store.get_bars(symbol, "5m", limit=len(bars))
-                if reloaded:
-                    bars = reloaded
+                if not reloaded:
+                    raise StorageUnavailableError(
+                        f"intraday bars for {symbol} could not be read back"
+                    )
+                bars = reloaded
             except StorageUnavailableError:
                 raise
-            except Exception as error:  # noqa: BLE001 - non-fatal cache write
-                LOGGER.warning("failed to persist intraday bars for %s: %s", symbol, error)
+            except Exception as error:  # noqa: BLE001 - persistence is mandatory
+                raise StorageUnavailableError(
+                    f"could not persist intraday bars for {symbol}: {error}"
+                ) from error
         with self._lock:
             self._intraday_cache[cache_key] = (
                 [dict(bar) for bar in bars], self._now(), "5m",
@@ -1295,12 +1308,17 @@ class MarketMonitorService:
             try:
                 self._store.replace_bars(symbol, "30m", bars, str(self._provider.name))
                 reloaded = self._store.get_bars(symbol, "30m", limit=len(bars))
-                if reloaded:
-                    bars = reloaded
+                if not reloaded:
+                    raise StorageUnavailableError(
+                        f"5D bars for {symbol} could not be read back"
+                    )
+                bars = reloaded
             except StorageUnavailableError:
                 raise
-            except Exception as error:  # noqa: BLE001 - non-fatal cache write
-                LOGGER.warning("failed to persist 5D bars for %s: %s", symbol, error)
+            except Exception as error:  # noqa: BLE001 - persistence is mandatory
+                raise StorageUnavailableError(
+                    f"could not persist 5D bars for {symbol}: {error}"
+                ) from error
         with self._lock:
             self._intraday_cache[cache_key] = (
                 [dict(bar) for bar in bars], self._now(), "30m",

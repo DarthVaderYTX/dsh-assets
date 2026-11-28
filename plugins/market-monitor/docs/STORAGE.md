@@ -8,6 +8,24 @@ separator, shell, drive letter, POSIX permission bit or Windows-only API.
 The storage format is **UTF-8 JSON Lines (`.jsonl`)**. There is no SQLite
 database, WAL journal or shared-memory sidecar file.
 
+## Write-first read path
+
+Every provider/collector response is persisted to JSONL before it is exposed to
+the plugin. The service then reads the persisted representation back from the
+local store:
+
+- quote refresh → write `state/cache/quote_cache.jsonl` and
+  `markets/<MIC>/<CODE>/<DATE>/realtime.jsonl` → re-open the quote table and
+  return the persisted record;
+- chart history → write `markets/<MIC>/<CODE>/<DATE>/points.jsonl` or
+  `realtime.jsonl` → read the matching density back from the local store;
+- collection layer → write `state/warehouse/*.jsonl` → the Data tab and all APIs
+  read those JSONL files.
+
+A persistence failure never falls through to an ephemeral provider payload: the
+service serves an older persisted record as `stale: true` or returns
+`500 storage_unavailable`. Provider data is never sent directly to the browser.
+
 ## Directory layout
 
 ```

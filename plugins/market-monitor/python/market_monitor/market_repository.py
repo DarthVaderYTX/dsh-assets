@@ -465,6 +465,42 @@ class JsonlMarketRepository:
             rows = rows[-int(limit):]
         return rows
 
+    def read_bars_from_disk(
+        self, identity: str, interval: str, limit: int | None = None,
+    ) -> list[dict[str, Any]]:
+        """Read one density back from its market JSONL files.
+
+        Used by the service immediately after a write so the response is built
+        from persisted bytes, not from the provider payload or an in-memory
+        copy. Missing files simply contribute no rows.
+        """
+        if self.memory:
+            return self.get_bars(identity, interval, limit)
+        market, code = self._locate(identity)
+        rows: dict[str, dict[str, Any]] = {}
+        for day in sorted(self._day_files.get((market, code), set())):
+            path = (
+                points_path(self.root, market, code, day)
+                if interval == "1d"
+                else realtime_path(self.root, market, code, day)
+            )
+            for record in read_jsonl(path):
+                if record.get("type") == "quote":
+                    continue
+                if str(record.get("interval") or ("1d" if interval == "1d" else "5m")) != interval:
+                    continue
+                owner = str(record.get("series_id") or code).upper()
+                if owner != str(identity).upper() and safe_code(owner) != code:
+                    continue
+                record = dict(record)
+                record.setdefault("market", market)
+                record.setdefault("code", code)
+                rows[str(record.get("ts") or "")] = record
+        ordered = [rows[key] for key in sorted(rows)]
+        if limit is not None and limit > 0:
+            ordered = ordered[-int(limit):]
+        return ordered
+
     def latest_bar(self, identity: str, interval: str) -> dict[str, Any] | None:
         rows = self.get_bars(identity, interval, 1)
         return rows[-1] if rows else None
