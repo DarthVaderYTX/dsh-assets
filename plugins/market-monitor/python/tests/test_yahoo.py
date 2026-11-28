@@ -429,6 +429,16 @@ class ProviderResolutionTests(unittest.TestCase):
         self.assertTrue(selection.degraded)
         self.assertIsNotNone(selection.last_error)
 
+    def test_auto_without_probe_does_not_touch_network(self) -> None:
+        selection = resolve_provider(
+            "auto",
+            yahoo_kwargs={"base_url": f"http://127.0.0.1:{_closed_port()}", "probe_timeout": 0.5},
+            probe=False,
+        )
+        self.assertEqual(selection.provider.name, "yahoo")
+        self.assertFalse(selection.degraded)
+        self.assertIsNone(selection.last_error)
+
     def test_invalid_provider_name(self) -> None:
         with self.assertRaises(InvalidArgumentError):
             resolve_provider("bogus")

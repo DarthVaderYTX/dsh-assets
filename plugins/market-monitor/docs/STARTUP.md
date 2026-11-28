@@ -21,8 +21,9 @@ watchlist as the engine startup. It has three separate costs:
 - The panel renders after meta/settings/watchlist/snapshot. Alerts, events,
   portfolio and host diagnostics are loaded immediately afterwards and do not
   hold the boot screen.
-- The automatic Yahoo probe uses a 0.75 s timeout. A slow probe no longer adds
-  the former multi-second delay before the API becomes available.
+- The sidecar does not wait for an automatic Yahoo probe during startup. The
+  first quote/history request (or the collection layer) discovers availability;
+  SDK/CLI callers keep the blocking probe with a 0.75 s timeout.
 - The host still starts the sidecar eagerly during plugin activation, so an
   already-warm sidecar is reused on the next panel open.
 

@@ -207,6 +207,7 @@ def _serve_with_lock(args: argparse.Namespace) -> int:
             poll_seconds=getattr(args, "poll_seconds", 15),
             benchmark=getattr(args, "benchmark", "^GSPC"),
             start_monitor=True,
+            provider_probe=False,
         )
     except MarketMonitorError as error:
         LOGGER.error("cannot start market-monitor service: %s", error)

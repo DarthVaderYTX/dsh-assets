@@ -298,7 +298,7 @@ alerts keep firing while the panel is closed.
 ## Development
 
 ```bash
-# Python engine + collection tests (546 tests)
+# Python engine + collection tests (547 tests)
 & "$env:DSH_HOME\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe" -m unittest discover -s plugins/market-monitor/python/tests -v
 
 # Host transport, tool formatting, locale, and real-sidecar integration tests

@@ -186,6 +186,7 @@ class MarketMonitorService:
         benchmark: str = "^GSPC",
         start_monitor: bool = False,
         now_fn: Callable[[], float] = time.time,
+        provider_probe: bool = True,
     ) -> None:
         self._now_fn = now_fn
         from .storage import resolve_data_dir
@@ -238,7 +239,9 @@ class MarketMonitorService:
         self._settings["poll_seconds"] = poll
         self._settings["benchmark"] = benchmark_symbol
         self._settings["history_points"] = history_points
-        self._apply_selection(resolve_provider(mode, now_fn=self._now_fn))
+        self._apply_selection(
+            resolve_provider(mode, now_fn=self._now_fn, probe=provider_probe)
+        )
         self._seed_watchlist()
         if start_monitor:
             self.start_monitor()

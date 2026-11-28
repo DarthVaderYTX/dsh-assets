@@ -57,6 +57,7 @@ def resolve_provider(
     *,
     now_fn: Callable[[], float] = time.time,
     yahoo_kwargs: dict[str, Any] | None = None,
+    probe: bool = True,
 ) -> ProviderSelection:
     """Resolve a provider mode to a concrete provider instance.
 
@@ -65,12 +66,19 @@ def resolve_provider(
       persisted data or reports the outage instead of fabricating bars.
     * ``auto`` -> Yahoo when reachable, otherwise the unreachable Yahoo adapter
       with ``degraded=True`` and the probe error recorded.
+
+    ``probe=False`` returns the Yahoo adapter immediately without a network
+    probe.  The sidecar uses this on its startup path and lets the first data
+    request (or the collection layer) discover availability; SDK/CLI callers
+    keep the blocking probe by default.
     """
     mode = normalize_provider_name(name)
     yahoo_options = dict(yahoo_kwargs or {})
     if mode == "synthetic":
         return ProviderSelection(mode, SyntheticProvider(now_fn=now_fn), False, None)
     yahoo = YahooProvider(**yahoo_options)
+    if not probe:
+        return ProviderSelection(mode, yahoo, False, None)
     if yahoo.available():
         return ProviderSelection(mode, yahoo, False, None)
     reason = yahoo.last_probe_error or "Yahoo Finance unavailable"
