@@ -1,4 +1,4 @@
-﻿# Market data architecture (collection layer v1)
+# Market data architecture (collection layer v1)
 
 This document defines the **collection/warehouse** layer added for multi-domain
 financial data. It is deliberately separate from the existing hot cache used by
@@ -160,6 +160,12 @@ normalized column names and the aliases `publish_time`, `content`, and
 Every value the panel renders comes from a JSONL record that was written before
 the API response returned; providers are only contacted by the engine, never by
 the client.
+
+Collection is **cache-first**: each job checks the local warehouse before
+contacting a source. Fresh quotes (within `live_quote_max_age_s` or
+`channel_quote_max_age_s`), a current-day EOD bar, a covered backfill window, or
+an already-current index/news state is reused without a request. Only missing or
+stale data triggers the governed network call.
 
 The files are portable UTF-8 JSON Lines; the engine runs unchanged on Windows,
 macOS and Linux. See [STORAGE.md](STORAGE.md) for the directory layout, atomic

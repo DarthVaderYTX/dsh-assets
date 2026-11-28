@@ -281,7 +281,7 @@ class JsonlMarketRepository:
         self._day_files.setdefault(location, set()).add(_day_of(row["ts"]))
         return row
 
-    def _remember_quote(self, record: Mapping[str, Any]) -> dict[str, Any]:
+    def _remember_quote(self, record: Mapping[str, Any], *, force: bool = False) -> dict[str, Any]:
         row = dict(record)
         series_id = str(row.get("series_id") or row.get("code") or "")
         code = safe_code(row.get("code") or series_id)
@@ -293,9 +293,9 @@ class JsonlMarketRepository:
             if alias:
                 self._aliases.setdefault(alias, location)
         previous = self._quotes.get(location)
-        if previous is None or str(row.get("as_of") or row.get("observed_at") or "") >= str(
-            previous.get("as_of") or previous.get("observed_at") or ""
-        ):
+        if force or previous is None or str(
+            row.get("as_of") or row.get("observed_at") or ""
+        ) >= str(previous.get("as_of") or previous.get("observed_at") or ""):
             self._quotes[location] = row
         return row
 
@@ -586,7 +586,7 @@ class JsonlMarketRepository:
             "as_of": record.get("as_of") or record.get("observed_at") or _now_iso(),
         })
         with self._lock:
-            self._remember_quote(row)
+            self._remember_quote(row, force=True)
             day = _day_of(row.get("as_of") or row.get("observed_at"))
             self._write_realtime_day(derived_market, target_code, day)
             self._append_index([{**row, "kind": "quote"}])

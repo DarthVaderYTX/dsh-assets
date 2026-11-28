@@ -702,13 +702,19 @@ class QuoteSelectionTests(CollectorTestCase):
             "channel_quote_limit": 2,
         }))
         self.assertEqual(result["status"], "ok")
+        # AAPL/MSFT were persisted just now, so the cache-first gate reuses
+        # them; only the missing TSLA quote is fetched.
         self.assertEqual(
-            result["details"]["symbols"], ["gb_tsla", "gb_aapl"],
+            result["details"]["symbols"], ["gb_tsla"],
         )
-        self.assertEqual(result["details"]["selected"], 2)
+        self.assertEqual(result["details"]["selected"], 1)
+        self.assertEqual(
+            set(result["details"]["fresh_local"]),
+            {"INS:XNAS:AAPL", "INS:XNAS:MSFT"},
+        )
         requested = self.http.calls[0]["url"]
         self.assertIn("gb_tsla", requested)
-        self.assertIn("gb_aapl", requested)
+        self.assertNotIn("gb_aapl", requested)
         self.assertNotIn("gb_msft", requested)
 
     def test_limit_is_clamped(self) -> None:

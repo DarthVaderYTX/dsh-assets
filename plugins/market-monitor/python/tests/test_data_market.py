@@ -424,12 +424,13 @@ class LiveCollectorTests(MarketCollectorTestCase):
         self.assertEqual(counts["quote_latest"], 25)
         self.assertEqual(counts["quote_observations"], 25)
 
-        # Same clock and same spark timestamps: the latest rows are refreshed and
-        # the observation rows are recognised as duplicates.
+        # The persisted quotes are complete and fresh at the same clock, so a
+        # second run must not touch the network.
+        before = self.http.request_count
         again = market_yahoo.collect_live(self.context(settings=settings))
-        self.assertEqual(again["stored"], 25)
-        self.assertEqual(again["duplicates"], 25)
-        self.assertEqual(again["details"]["batches"], 2)
+        self.assertEqual(again["stored"], 0)
+        self.assertEqual(self.http.request_count, before)
+        self.assertIn("local quotes fresh", again["details"]["reason"])
 
     def test_collect_live_skips_series_without_provider_symbol(self) -> None:
         tracked = [

@@ -1,4 +1,4 @@
-﻿# Market monitor
+# Market monitor
 
 A DeepSeek Harness plugin that collects, monitors, and analyzes financial market
 data from a workspace in the left sidebar. The financial engine is Python; the
@@ -181,6 +181,11 @@ The collection layer is documented in [docs/DATA.md](docs/DATA.md). In short:
   `market:backup:quotes` / `market:backup:eod` jobs rotate the least-recently
   updated tracked series and persist every channel response before display.
   See [`docs/MULTI_SOURCE.md`](docs/MULTI_SOURCE.md).
+- **Cache-first collection**: before any network call, jobs inspect the local
+  JSONL warehouse. Fresh complete quotes, current-day EOD bars, covered
+  backfill windows and already-fetched index/news state are skipped; only
+  missing or genuinely stale data is fetched. A forced EOD/quote job therefore
+  makes zero HTTP requests when local coverage is sufficient.
 - **Density-separated storage**: real-time and daily bars live in separate
   interval buckets (`5m`, `30m`, `1d`) in both the hot cache and warehouse.
   `1D` reads only `5m`, `5D` reads only `30m`, and `1M/3M/6M/1Y` read only

@@ -88,7 +88,7 @@ class PersistenceContractTests(unittest.TestCase):
         self.assertTrue(entry["spark"])  # bars were persisted by the first snapshot
         self.assertIsNotNone(entry["rsi14"])
 
-    def test_history_is_persisted_and_served_from_disk_on_failure(self) -> None:
+    def test_history_is_reused_from_disk_without_provider(self) -> None:
         first = self._service()
         history = first.history("AAPL", "1Y")
         # 1Y is the conventional 252 daily bars.
@@ -102,9 +102,11 @@ class PersistenceContractTests(unittest.TestCase):
         first.close()
 
         second = self._service()
-        second._provider = _FailingProvider()  # noqa: SLF001 - simulate outage
+        second._provider = _FailingProvider()  # noqa: SLF001 - outage must not matter
         fallback = second.history("AAPL", "1Y")
-        self.assertTrue(fallback["stale"])
+        # The complete local window is reused; the failing provider is never
+        # consulted.
+        self.assertFalse(fallback["stale"])
         self.assertEqual(fallback["provider"], "cache")
         self.assertEqual(fallback["interval"], "1d")
         self.assertEqual(len(fallback["bars"]), 252)

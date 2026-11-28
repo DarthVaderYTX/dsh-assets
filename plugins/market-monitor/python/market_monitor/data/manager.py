@@ -65,6 +65,8 @@ class MarketDataManager:
             "eod_extra_instruments": 120,
             "eod_max_series_per_run": 120,
             "quote_max_age_s": 300.0,
+            "live_quote_max_age_s": 45,
+            "channel_quote_max_age_s": 300,
             "stooq_fallback": False,
             "company_index_id": "company:master",
             "company_index_delist_confirmations": 2,
@@ -220,6 +222,8 @@ class MarketDataManager:
                 "live_max_series": self.settings.get("live_max_series"),
                 "eod_max_series_per_run": self.settings.get("eod_max_series_per_run"),
                 "quote_max_age_s": self.settings.get("quote_max_age_s"),
+                "live_quote_max_age_s": self.settings.get("live_quote_max_age_s"),
+                "channel_quote_max_age_s": self.settings.get("channel_quote_max_age_s"),
                 "profile_batch_size": self.settings.get("profile_batch_size"),
             },
         }

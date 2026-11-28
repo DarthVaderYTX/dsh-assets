@@ -55,6 +55,8 @@ SPARK_INTERVAL = "5m"
 SPARK_CLOSE_POINTS = 30
 
 DEFAULT_LIVE_BATCH_SIZE = 20
+#: Reuse a persisted quote without any network call while it is this fresh.
+DEFAULT_LIVE_QUOTE_MAX_AGE_S = 45
 DEFAULT_EOD_MAX_SERIES_PER_RUN = 120
 #: Minimum stored daily bars before a "bar exists today" skip is trusted; below
 #: this a series is still backfilled with the full range.
@@ -638,7 +640,30 @@ def _empty_result(reason: str) -> dict[str, Any]:
     }
 
 
+def _local_quote_age_seconds(ctx: CollectContext, series_id: str) -> float | None:
+    """Age of a persisted quote, or ``None`` when it is absent/incomplete."""
+    row = ctx.warehouse.get_quote_latest(series_id)
+    if not row or _number(row.get("price")) is None:
+        return None
+    text = str(row.get("updated_at") or row.get("observed_at") or row.get("ts") or "").strip()
+    if not text:
+        return None
+    try:
+        moment = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=UTC)
+    return max(0.0, float(ctx.now_fn()) - moment.timestamp())
+
+
 def collect_live(ctx: CollectContext) -> dict[str, Any]:
+    """Collect batched live quotes only for series whose local quote is stale.
+
+    A complete, fresh quote already in the JSONL warehouse is reused without a
+    request. Only missing/expired quotes go to Yahoo; if every tracked quote is
+    fresh this job makes **zero** network calls.
+    """
     """Collect batched live quotes for every tracked series.
 
     Writes ``market_quote_latest`` plus append-only quote observations and
@@ -664,11 +689,40 @@ def collect_live(ctx: CollectContext) -> dict[str, Any]:
                 "batches": (usable + batch_size - 1) // batch_size if usable else 0,
             },
         }
+
+    max_age = _setting_int(
+        ctx, "live_quote_max_age_s", DEFAULT_LIVE_QUOTE_MAX_AGE_S, maximum=3600,
+    )
+    fresh_local: list[str] = []
+    pending: list[dict[str, Any]] = []
+    for item in tracked:
+        age = _local_quote_age_seconds(ctx, str(item["series_id"]))
+        if age is not None and age <= max_age:
+            fresh_local.append(str(item["series_id"]))
+        else:
+            pending.append(item)
+    if not pending:
+        return {
+            "stored": 0,
+            "updated": 0,
+            "duplicates": 0,
+            "skipped": len(fresh_local),
+            "status": "ok",
+            "details": {
+                "reason": "local quotes fresh; no network request",
+                "fresh_local": fresh_local,
+                "max_age_s": max_age,
+                "quotes": [],
+            },
+        }
+    tracked = pending
     result = fetch_spark_quotes(ctx, tracked)
     details: dict[str, Any] = {
         "quotes": result["quotes"],
         "batches": result["batches"],
         "observations": result["observations"],
+        "fresh_local": fresh_local,
+        "max_age_s": max_age,
     }
     if result["missing_provider_symbol"]:
         details["missing_provider_symbol"] = result["missing_provider_symbol"]
@@ -685,7 +739,7 @@ def collect_live(ctx: CollectContext) -> dict[str, Any]:
         "stored": result["stored"],
         "updated": 0,
         "duplicates": result["duplicates"],
-        "skipped": result["skipped"],
+        "skipped": int(result["skipped"]) + len(fresh_local),
         "status": "partial" if partial else "ok",
         "details": details,
     }

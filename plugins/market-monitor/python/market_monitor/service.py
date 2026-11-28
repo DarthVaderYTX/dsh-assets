@@ -209,6 +209,7 @@ class MarketMonitorService:
         self._daily_history_cache: dict[
             str, tuple[list[dict[str, Any]], float, bool]
         ] = {}
+        self._daily_source: dict[str, str] = {}
         self._started_at = self._now()
         self._shutdown = threading.Event()
         self._monitor_thread: threading.Thread | None = None
@@ -296,6 +297,7 @@ class MarketMonitorService:
             self._daily_cache.clear()
             self._intraday_cache.clear()
             self._daily_history_cache.clear()
+            self._daily_source.clear()
         LOGGER.info(
             "provider active=%s mode=%s degraded=%s",
             selection.provider.name,
@@ -598,6 +600,7 @@ class MarketMonitorService:
         with self._lock:
             self._quotes.pop(symbol, None)
             self._daily_history_cache.pop(symbol, None)
+            self._daily_source.pop(symbol, None)
             for key in [key for key in self._daily_cache if key[0] == symbol]:
                 self._daily_cache.pop(key, None)
             for key in [key for key in self._intraday_cache if key[0] == symbol]:
@@ -1013,24 +1016,50 @@ class MarketMonitorService:
         return [], ""
 
     def _daily_history(
-        self, symbol: str, lookback_days: int
+        self,
+        symbol: str,
+        lookback_days: int,
+        *,
+        required: int | None = None,
     ) -> tuple[list[dict[str, Any]], bool]:
         """Return ``(daily bars, stale)`` for the chart/analysis core.
 
-        Daily bars are TTL-cached per symbol and fetched from the provider,
-        persisted to the ``1d`` store before being used, and backfilled from
-        stored/warehouse daily bars when the provider fails (``stale=True``).
-        Intraday rows (``5m``/``30m``) are never consulted, so an old window
-        left behind by a previous provider cannot leak into a chart.
+        Local JSONL is checked first. If it already contains the required number
+        of real daily bars and its latest bar is recent enough, no provider
+        request is made. Otherwise the provider window is persisted first and
+        read back before use. Intraday rows are never consulted.
         """
         lookback = max(1, int(lookback_days))
+        need = max(1, int(required if required is not None else lookback))
         now = self._now()
         with self._lock:
             cached = self._daily_history_cache.get(symbol)
         if cached is not None:
             bars, fetched_at, stale = cached
-            if (now - fetched_at) < DAILY_BARS_TTL_SECONDS and len(bars) >= lookback:
+            if (now - fetched_at) < DAILY_BARS_TTL_SECONDS and len(bars) >= need:
                 return [dict(bar) for bar in bars[-lookback:]], stale
+
+        local, local_source = self._stored_daily_bars(symbol, lookback)
+        local = self._filter_listing_bars(symbol, local)
+        if len(local) >= need:
+            latest = str(local[-1].get("t") or "")[:10]
+            try:
+                age_days = (
+                    date.fromisoformat(self._iso()[:10])
+                    - date.fromisoformat(latest)
+                ).days
+            except ValueError:
+                age_days = 0
+            if 0 <= age_days <= 4:
+                with self._lock:
+                    self._daily_history_cache[symbol] = (
+                        [dict(bar) for bar in local[-_DAILY_HISTORY_CACHE_BARS:]],
+                        now,
+                        False,
+                    )
+                    self._daily_source[symbol] = local_source or "cache"
+                return [dict(bar) for bar in local[-lookback:]], False
+            local_source = local_source or "cache"
 
         error: MarketMonitorError | None = None
         bars: list[dict[str, Any]] = []
@@ -1093,6 +1122,9 @@ class MarketMonitorService:
                 self._now(),
                 stale,
             )
+            self._daily_source[symbol] = (
+                "cache" if stale else (source or self._provider.name)
+            )
         return [dict(bar) for bar in bars], stale
 
     def history(
@@ -1137,7 +1169,9 @@ class MarketMonitorService:
                 overlays=overlays,
             )
         try:
-            daily_bars, stale = self._daily_history(normalized, lookback)
+            daily_bars, stale = self._daily_history(
+                normalized, lookback, required=count,
+            )
         except StorageUnavailableError:
             raise
         except MarketMonitorError as error:
@@ -1158,7 +1192,9 @@ class MarketMonitorService:
             requested_range,
             self._merge_quote_into_chart(normalized, bars, requested_range),
             "1d",
-            provider_label="cache" if stale else self._provider.name,
+            provider_label=self._daily_source.get(
+                normalized, "cache" if stale else self._provider.name
+            ),
             stale=stale,
             overlays=overlays,
         )

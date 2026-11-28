@@ -1205,6 +1205,17 @@ def _quote_age_key(ctx: CollectContext, series_id: str) -> tuple[int, float]:
     return (1, moment.timestamp())
 
 
+def _quote_age_seconds(ctx: CollectContext, series_id: str) -> float | None:
+    """Age of a persisted quote in seconds, or ``None`` when absent/incomplete."""
+    row = ctx.warehouse.get_quote_latest(series_id)
+    if not row or _number(row.get("price")) is None:
+        return None
+    moment = parse_iso(str(row.get("updated_at") or row.get("observed_at") or row.get("ts") or ""))
+    if moment is None:
+        return None
+    return max(0.0, float(ctx.now_fn()) - moment.timestamp())
+
+
 def _select_quote_entries(
     ctx: CollectContext,
     entries: Sequence[dict[str, Any]],
@@ -1578,6 +1589,25 @@ def collect_quotes(ctx: CollectContext) -> dict[str, Any]:
         ctx, "channel_sina_batch", DEFAULT_SINA_BATCH,
         minimum=MIN_SINA_BATCH, maximum=MAX_SINA_BATCH,
     )
+    max_age = _setting_int(
+        ctx, "channel_quote_max_age_s", 300, minimum=5, maximum=86400,
+    )
+    fresh_local: list[str] = []
+    stale_entries: list[dict[str, Any]] = []
+    for entry in entries:
+        age = _quote_age_seconds(ctx, entry["series_id"])
+        if age is not None and age <= max_age:
+            fresh_local.append(entry["series_id"])
+        else:
+            stale_entries.append(entry)
+    if not stale_entries:
+        return _empty_result(
+            "local quotes fresh; no network request",
+            fresh_local=fresh_local,
+            quote_max_age_s=max_age,
+            unsupported=unsupported,
+        )
+    entries = stale_entries
     selected = _select_quote_entries(ctx, entries, limit)
     now_iso = ctx.now_iso()
     plan: dict[str, list[dict[str, Any]]] = {}
@@ -1588,6 +1618,8 @@ def collect_quotes(ctx: CollectContext) -> dict[str, Any]:
         "selected": len(selected),
         "quote_limit": limit,
         "batch_size": batch_size,
+        "quote_max_age_s": max_age,
+        "fresh_local": fresh_local,
         "symbols": [entry["symbol"] for entry in selected],
         "planned": planned,
     }
