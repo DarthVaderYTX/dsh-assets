@@ -65,7 +65,7 @@ const PROVIDERS = ['auto', 'yahoo'];
 const TOOL_DESCRIPTION = [
   'Collect, monitor, and analyze financial market data through the Market monitor workspace.',
   'Reads the watchlist, quotes, price history, indicator analysis, screener rows, alert rules and events, portfolio P&L, and engine settings.',
-  'Mutations are durable in the plugin database: watch symbols, create or change alert rules, acknowledge alerts, set portfolio positions, and update the provider or monitoring cadence.',
+  'Mutations are durable in the plugin JSONL files: watch symbols, create or change alert rules, acknowledge alerts, set portfolio positions, and update the provider or monitoring cadence.',
   'Quotes use a persisted primary path (Yahoo Finance) with governed fallbacks through Sina Finance, Tencent Finance, CoinGecko and Frankfurter/ECB; `settings_update` can pin auto or Yahoo mode. The production path never generates simulated prices.',
   '',
   'Actions:',
@@ -787,7 +787,7 @@ function formatDataStatus(payload, coveragePayload) {
   ];
   const storage = payload?.storage;
   if (storage?.platform) {
-    lines.push(`Storage: ${storage.platform} · ${storage.paths?.data_dir ?? '?'} · SQLite ${storage.sqlite ?? '?'}`);
+    lines.push(`Storage: ${storage.platform} · ${storage.paths?.data_dir ?? '?'} · JSONL (market ${storage.market?.files ?? 0} files, state ${storage.cache?.files ?? 0}+${storage.warehouse?.files ?? 0})`);
   }
   const jobs = Array.isArray(payload?.jobs) ? payload.jobs : [];
   if (jobs.length > 0) {

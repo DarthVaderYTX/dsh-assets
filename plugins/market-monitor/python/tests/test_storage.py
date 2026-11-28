@@ -1,15 +1,9 @@
-"""Cross-platform persistence tests: paths, atomic files, locks and SQLite.
-
-The suite is deliberately platform-neutral: it uses ``tempfile`` directories
-with spaces and non-ASCII names and asserts only on relative identities, so the
-same test passes on Windows, macOS and Linux.
-"""
+"""Cross-platform persistence tests: paths, JSONL files, atomic writes and locks."""
 
 from __future__ import annotations
 
 import json
 import os
-import sqlite3
 import stat
 import tempfile
 import unittest
@@ -37,13 +31,17 @@ class StorageLayoutTests(unittest.TestCase):
             storage = layout(root)
             self.assertIsInstance(storage, StorageLayout)
             self.assertEqual(storage.data_dir, root.absolute())
-            self.assertEqual(storage.cache_db.name, "market-monitor.db")
-            self.assertEqual(storage.warehouse_db.name, "warehouse.db")
+            self.assertEqual(storage.market_dir.name, "market")
+            self.assertEqual(storage.state_dir.name, "state")
+            self.assertEqual(storage.cache_dir.name, "cache")
+            self.assertEqual(storage.warehouse_dir.name, "warehouse")
             self.assertEqual(storage.runtime_file.name, "runtime.json")
             self.assertEqual(storage.lock_file.name, "sidecar.lock")
-            self.assertEqual(storage.cache_db.parent, root.absolute())
+            self.assertEqual(storage.market_dir.parent, root.absolute())
             storage.ensure()
             self.assertTrue(root.is_dir())
+            self.assertTrue(storage.market_dir.is_dir())
+            self.assertTrue(storage.cache_dir.is_dir())
 
     def test_resolve_data_dir_expands_home_and_defaults(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -69,10 +67,11 @@ class StorageLayoutTests(unittest.TestCase):
             storage = layout(temp)
             info = storage_info(storage.data_dir)
             self.assertIn("platform", info)
-            self.assertIn("sqlite", info)
-            self.assertTrue(info["sqlite"])
-            self.assertEqual(info["paths"]["cache_db"], str(storage.cache_db))
-            self.assertEqual(info["paths"]["warehouse_db"], str(storage.warehouse_db))
+            self.assertEqual(info["format"], "jsonl")
+            self.assertNotIn("sqlite", info)
+            self.assertEqual(info["paths"]["data_dir"], str(storage.data_dir))
+            self.assertEqual(info["paths"]["market_dir"], str(storage.market_dir))
+            self.assertEqual(info["paths"]["cache_dir"], str(storage.cache_dir))
             self.assertIn("data_dir", info["exists"])
 
 
@@ -149,11 +148,11 @@ class LockTests(unittest.TestCase):
                 release_lock(first)
 
 
-class SqlitePersistenceTests(unittest.TestCase):
+class JsonlPersistenceTests(unittest.TestCase):
     def test_cache_purge_removes_only_synthetic_rows(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             storage = layout(Path(temp) / "cache").ensure()
-            store = Store(storage.cache_db)
+            store = Store(storage.data_dir)
             try:
                 store.upsert_bars("AAPL", "1d", [{
                     "t": "2026-11-24", "o": 1.0, "h": 2.0,
@@ -186,20 +185,20 @@ class SqlitePersistenceTests(unittest.TestCase):
     def test_cache_and_warehouse_reopen_from_a_unicode_path(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             storage = layout(Path(temp) / "数据 with spaces" / "market monitor").ensure()
-            store = Store(storage.cache_db)
+            store = Store(storage.data_dir)
             try:
                 store.add_watch("AAPL", note="跨平台")
                 self.assertEqual(store.watchlist_symbols(), ["AAPL"])
             finally:
                 store.close()
-            store = Store(storage.cache_db)
+            store = Store(storage.data_dir)
             try:
                 self.assertEqual(store.watchlist_symbols(), ["AAPL"])
                 self.assertEqual(store.list_watchlist()[0]["note"], "跨平台")
             finally:
                 store.close()
 
-            warehouse = DataWarehouse(storage.warehouse_db)
+            warehouse = DataWarehouse(storage.data_dir)
             try:
                 warehouse.upsert_bars([{
                     "series_id": "INS:XNAS:AAPL",
@@ -214,7 +213,7 @@ class SqlitePersistenceTests(unittest.TestCase):
                 }], "sina-finance")
             finally:
                 warehouse.close()
-            warehouse = DataWarehouse(storage.warehouse_db)
+            warehouse = DataWarehouse(storage.data_dir)
             try:
                 bars = warehouse.get_bars("INS:XNAS:AAPL")
                 self.assertEqual(len(bars), 1)
@@ -222,17 +221,15 @@ class SqlitePersistenceTests(unittest.TestCase):
             finally:
                 warehouse.close()
 
-            # SQLite is portable: the files are ordinary local database files,
-            # no platform path was baked into the schema.
-            for name in ("market-monitor.db", "warehouse.db"):
-                self.assertTrue((storage.data_dir / name).is_file())
-            connection = sqlite3.connect(storage.warehouse_db)
-            try:
-                self.assertEqual(
-                    connection.execute("PRAGMA journal_mode").fetchone()[0], "wal",
-                )
-            finally:
-                connection.close()
+            # JSONL layout: no SQLite files, no WAL/SHM sidecars.
+            self.assertFalse(list(storage.data_dir.glob("*.db")))
+            self.assertFalse(list(storage.data_dir.glob("*.db-wal")))
+            self.assertTrue((storage.cache_dir / "watchlist.jsonl").is_file())
+            point = storage.market_dir / "AAPL" / "2026-11-24" / "points.jsonl"
+            self.assertTrue(point.is_file())
+            text = point.read_text(encoding="utf-8").strip()
+            self.assertTrue(text.startswith("{"))
+            self.assertIn('"close":1.5', text)
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-# Market Monitor SDK and HTTP API (v1)
+﻿# Market Monitor SDK and HTTP API (v1)
 
 `market-monitor` separates the financial engine from the DSH plugin. Everything
 that collects, stores, monitors and analyses data lives in the Python package
@@ -31,9 +31,12 @@ The sidecar prints one JSON handshake line on stdout, then serves
 when its parent closes stdin, receives SIGTERM/SIGINT, or calls
 `POST /api/v1/shutdown` (token required).
 
-Data lives in `<data-dir>/market-monitor.db` (SQLite). The DSH plugin passes
-`<DSH_HOME>/market-monitor`; the SDK defaults to `$DSH_HOME/market-monitor` when
-that variable exists, otherwise `~/.market-monitor`.
+Data lives as JSONL files under `<data-dir>`: market bars at
+`market/<CODE>/<YYYY-MM-DD>/realtime.jsonl` and `points.jsonl`, application
+state under `state/cache/`, and canonical warehouse state under
+`state/warehouse/`. The DSH plugin passes `<DSH_HOME>/market-monitor`; the SDK
+defaults to `$DSH_HOME/market-monitor` when that variable exists, otherwise
+`~/.market-monitor`.
 
 ## Topology and conventions
 
@@ -51,9 +54,9 @@ that variable exists, otherwise `~/.market-monitor`.
 - Symbols are canonical uppercase strings: `AAPL`, `MSFT`, `BTC-USD`, `^GSPC`,
   `EURUSD=X`. Unknown symbols are rejected with `404 symbol_not_found` on read
   endpoints and `400 invalid_symbol` where the symbol must be watched.
-- The service keeps an in-memory quote cache and a SQLite bar cache; a failed
-  upstream refresh is reported as `stale: true` on payloads, never as a 500, as
-  long as cached data exists.
+- The service keeps an in-memory quote cache and reads chart bars from the
+  JSONL market tree; a failed upstream refresh is reported as `stale: true` on
+  payloads, never as a 500, as long as a persisted real record exists.
 
 ## Data shapes
 
@@ -255,8 +258,8 @@ delete_position, get_settings, update_settings, collect_bars`.
 - `degraded: true` means the configured live provider failed and the service is
   serving only persisted real data or an error; `last_error` explains why. The
   production path never fills in simulated prices.
-- `stale: true` means the payload came from a previously persisted row because
-  the refresh failed; the row was still written to SQLite before display.
+- `stale: true` means the payload came from a previously persisted JSONL record
+  because the refresh failed; the record was still written before display.
 - `400 invalid_argument` covers malformed range/preset/interval, non-numeric
   thresholds, unknown alert kind, and quantities/avg_cost that are not finite
   numbers. `400 invalid_symbol` covers missing or non-string symbols.
@@ -306,10 +309,11 @@ loop so a slow backfill never blocks an HTTP client. `POST /index/{id}/refresh`
 runs the refresh job inline (it is a bounded bulk-file diff) and returns its
 counters; the generic index framework is documented in [INDEX.md](INDEX.md).
 
-Persistence: quotes, bars and every other rendered value are written to SQLite
+Persistence: quotes, bars and every other rendered value are written as JSONL
 by the engine before the response is returned. A quote/history refresh returns
-the row read back from disk; if the write fails and no older row exists the API
-answers `500 storage_unavailable` rather than returning an unpersisted payload.
+the record read back from disk; if the write fails and no older record exists the
+API answers `500 storage_unavailable` rather than returning an unpersisted
+payload.
 
 ## Compatibility
 
@@ -354,3 +358,4 @@ These details refine the tables above; they are part of v1 behavior.
   subsequent starts. Runtime provider updates accept only `auto`/`yahoo`.
 - History served from the fallback bar cache reports `provider: "cache"` or
   `"warehouse"` and `stale: true`.
+

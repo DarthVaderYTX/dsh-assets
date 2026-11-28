@@ -1,4 +1,4 @@
-"""In-process Python SDK facade for the market monitor.
+﻿"""In-process Python SDK facade for the market monitor.
 
 ``MarketMonitor`` mirrors the HTTP API with snake_case methods and never starts
 the monitoring thread (create a service directly, or run the sidecar, when a
@@ -51,7 +51,7 @@ class MarketMonitor:
         return self._service
 
     def close(self) -> None:
-        """Release the SQLite store and stop any background work (idempotent)."""
+        """Release the JSONL store and stop any background work (idempotent)."""
         self._service.close()
 
     def __enter__(self) -> "MarketMonitor":
@@ -367,3 +367,4 @@ class MarketMonitor:
 
 
 __all__ = ["MarketMonitor"]
+

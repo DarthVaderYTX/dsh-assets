@@ -1,4 +1,4 @@
-# Automatic recent-history backfill
+﻿# Automatic recent-history backfill
 
 The collection loop keeps a rolling **recent window** of daily bars complete in
 the background. The default window is the **last 30 days** (`today-30` through
@@ -100,3 +100,4 @@ Manager defaults (override where engine settings are exposed):
   already published.
 - Public endpoints can rate-limit or serve incomplete history; failures are
   recorded per series and retried on later runs.
+

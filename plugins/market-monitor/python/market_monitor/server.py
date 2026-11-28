@@ -1,4 +1,4 @@
-"""Sidecar entry point: ``python -m market_monitor serve``.
+﻿"""Sidecar entry point: ``python -m market_monitor serve``.
 
 The sidecar owns the stdin-EOF watchdog that lets the DSH plugin clean it up
 when the parent process goes away.  Lifecycle:
@@ -61,7 +61,7 @@ def add_serve_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--data-dir",
         default=None,
-        help="data directory for market-monitor.db/runtime.json "
+        help="data directory for JSONL market/state and runtime.json "
         "(default: $DSH_HOME/market-monitor or ~/.market-monitor)",
     )
     parser.add_argument(
@@ -325,3 +325,4 @@ __all__ = [
     "run_serve",
     "main",
 ]
+

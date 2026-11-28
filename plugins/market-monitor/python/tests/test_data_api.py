@@ -207,10 +207,11 @@ class DataApiTests(unittest.TestCase):
         self.assertEqual(status, 200)
         storage = payload["storage"]
         self.assertIn("platform", storage)
-        self.assertIn("sqlite", storage)
+        self.assertEqual(storage["format"], "jsonl")
+        self.assertNotIn("sqlite", storage)
         self.assertEqual(storage["paths"]["data_dir"], str(self.manager.data_dir))
-        self.assertTrue(storage["paths"]["cache_db"].endswith("market-monitor.db"))
-        self.assertTrue(storage["paths"]["warehouse_db"].endswith("warehouse.db"))
+        self.assertEqual(storage["paths"]["market_dir"], str(self.manager.data_dir / "market"))
+        self.assertTrue(storage["paths"]["cache_dir"].endswith("cache"))
 
     def test_backfill_status_reports_recent_window_coverage(self) -> None:
         status, payload = self.request("/api/v1/data/backfill")

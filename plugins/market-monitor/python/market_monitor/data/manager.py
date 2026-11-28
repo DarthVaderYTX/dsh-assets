@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from .. import catalog as instrument_catalog
-from ..storage import layout, storage_info
+from ..storage import storage_info
 from .errors import DataNotFoundError
 from .governor import RateGovernor
 from .http import PoliteHttpClient
@@ -107,7 +107,7 @@ class MarketDataManager:
         }
         if settings:
             self.settings.update({key: value for key, value in settings.items() if value is not None})
-        self.warehouse = DataWarehouse(layout(self.data_dir).warehouse_db, now_fn=self._now)
+        self.warehouse = DataWarehouse(self.data_dir, now_fn=self._now)
         self.governor = RateGovernor(self.warehouse, now_fn=self._now)
         self.governor.register(SOURCE_SPECS)
         self.http = PoliteHttpClient(self.warehouse, self.governor, now_fn=self._now)
@@ -156,7 +156,7 @@ class MarketDataManager:
         A long collector run is a daemon thread; rather than blocking process
         shutdown for minutes, the manager waits briefly, closes the database
         only when the thread is idle, and lets interpreter shutdown reap the
-        daemon (SQLite WAL keeps the file consistent).
+        daemon (the JSONL write path is atomic per record).
         """
         self._stop.set()
         self._wake.set()
@@ -207,13 +207,10 @@ class MarketDataManager:
         return {
             "enabled": self.enabled,
             "running": bool(self._thread is not None and self._thread.is_alive()),
-            "database": str(self.warehouse.path),
+            "storage_format": "jsonl",
+            "storage_root": str(self.data_dir),
             "schema_version": self.warehouse.schema_version,
-            "storage": storage_info(
-                self.data_dir,
-                cache_db=layout(self.data_dir).cache_db,
-                warehouse_db=self.warehouse.path,
-            ),
+            "storage": storage_info(self.data_dir),
             "jobs": runner_status["jobs"],
             "sources": enriched,
             "tracked": self.tracked_summary(),

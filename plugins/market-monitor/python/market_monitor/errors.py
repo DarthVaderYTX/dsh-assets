@@ -1,4 +1,4 @@
-"""Error types shared by the market-monitor service, SDK and HTTP API.
+﻿"""Error types shared by the market-monitor service, SDK and HTTP API.
 
 Every public failure is a :class:`MarketMonitorError` carrying a snake_case
 ``code`` and an HTTP ``status`` so the HTTP layer can serialise it without
@@ -111,7 +111,7 @@ class ProviderUnavailableError(MarketMonitorError):
 
 
 class StorageUnavailableError(MarketMonitorError):
-    """The engine could not persist or read its own SQLite rows (``500``).
+    """The engine could not persist or read its own JSONL records (``500``).
 
     The plugin only displays data that has been written to disk first, so a
     failed write is surfaced instead of returning an ephemeral provider payload.
@@ -161,3 +161,4 @@ __all__ = [
     "not_found",
     "provider_unavailable",
 ]
+

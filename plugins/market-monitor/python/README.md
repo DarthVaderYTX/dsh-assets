@@ -37,8 +37,9 @@ with MarketMonitor(provider="auto", data_dir=None) as mm:
 ```
 
 `data_dir=None` resolves to `$DSH_HOME/market-monitor` when `$DSH_HOME` is set,
-otherwise `~/.market-monitor`; the SQLite file is
-`<data-dir>/market-monitor.db`. Default `provider="auto"` probes Yahoo Finance;
+otherwise `~/.market-monitor`; market bars are JSONL files under
+`<data-dir>/market/<CODE>/<DATE>/` and application state under
+`<data-dir>/state/`. Default `provider="auto"` probes Yahoo Finance;
 when it is unavailable the service serves persisted real data and reports a
 degraded provider instead of generating prices.
 
@@ -47,7 +48,7 @@ SDK methods mirror the API with snake_case names:
 snapshot, quote, sync, history, analysis, screener, list_alerts, create_alert,
 update_alert, delete_alert, list_events, ack_events, portfolio, set_position,
 delete_position, get_settings, update_settings, collect_bars`. `close()` (used
-automatically by the context manager) releases the SQLite store; the SDK never
+automatically by the context manager) releases the JSONL store; the SDK never
 starts a background monitor thread.
 
 `MarketMonitor`/`MarketMonitorService` constructor arguments (`provider`,
@@ -143,8 +144,8 @@ Without `overlays=1` the response shape is unchanged.
 
 ## Data collection layer
 
-Besides the hot quote/analysis cache, the engine maintains a canonical SQLite
-warehouse (`warehouse.db` next to `market-monitor.db`) for reference data,
+Besides the hot quote/analysis cache, the engine maintains a canonical JSONL
+warehouse (`state/warehouse` next to `state/cache`) for reference data,
 market series and news. The full design is in `../docs/DATA.md`. The SDK exposes
 the same operations as the HTTP API:
 
@@ -209,3 +210,4 @@ fixtures feed the collectors, and a local `http.server` stub serves canned Yahoo
 Finance JSON. The collection-layer tests cover the warehouse, the persisted
 rate governor, the polite HTTP client, the job runner, reference/news/market
 parsers, entity linking, and the data HTTP endpoints.
+

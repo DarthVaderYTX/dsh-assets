@@ -40,12 +40,16 @@ DSH Web UI (client.js)
    ▼
 DSH Host (index.js) ── spawns ──▶ Python sidecar (python/market_monitor)
    │                                   │
-   │  proxies JSON + token             ├── cache: market-monitor.db
-   ▼                                   │   watchlist · quotes · bars · alerts
-agent tool / /market                   │   portfolio · settings
+   │  proxies JSON + token             ├── market/<CODE>/<DATE>/
+   ▼                                   │   realtime.jsonl · points.jsonl
+agent tool / /market                   │
+                                       ├── state/cache/*.jsonl
+                                       │   watchlist · quotes · bars · alerts
+                                       │   portfolio · settings
                                        │
-                                       ├── warehouse: warehouse.db
-                                       │   ref_* · market_bar · news_* · ingest_*
+                                       ├── state/warehouse/*.jsonl
+                                       │   ref_* · market state · news_*
+                                       │   index_* · ingest_*
                                        │
                                        └── collectors → polite HTTP → sources
                                            (rate governor: budgets, backoff,
@@ -58,11 +62,14 @@ the sidecar, proxies requests, and formats tool output. The browser only draws
 the responses and talks exclusively to the Host route, which keeps the sidecar
 token out of the page.
 
-The two SQLite files separate **hot cache** (disposable, shaped for the live
-panel) from **canonical warehouse** (provenance-rich, append-oriented, typed
-entity ids) so later cross-domain analysis can join news, instruments, indices,
-and commodities without reconstructing anything. The design, identity scheme,
-source matrix, jobs, and anti-blocking policy are in [docs/DATA.md](docs/DATA.md).
+The JSONL layout separates **market data** (per code, per date, with separate
+`realtime.jsonl` and `points.jsonl` densities) from **application state**
+(`state/cache`) and **canonical warehouse state** (`state/warehouse`). The
+canonical layer is provenance-rich, append-oriented and typed so later
+cross-domain analysis can join news, instruments, indices, and commodities
+without reconstructing anything. The design, identity scheme, source matrix,
+jobs, and anti-blocking policy are in [docs/DATA.md](docs/DATA.md); the file
+layout and durability rules are in [docs/STORAGE.md](docs/STORAGE.md).
 
 The complete hot-cache contract is in [docs/API.md](docs/API.md), and the
 sidecar is also a standalone SDK/API for scripts and other tools:
@@ -111,18 +118,20 @@ print(mm.data_coverage()["domains"]["reference"]["instruments"])
   fails the engine keeps serving persisted real data where possible.
 - The deterministic simulator is retained **for the test suite only** and is
   not exposed by the panel, tool schema, or settings API.
-- Bars and quotes are cached in SQLite. `POST /api/v1/collect/bars` lets an
-  external collector push daily OHLCV rows into that cache.
+- Bars and quotes are persisted as JSONL. `POST /api/v1/collect/bars` lets an
+  external collector push daily OHLCV rows into the market tree.
 - The panel never reads providers directly: it only calls the engine API, which
-  reads SQLite. A quote/history refresh is persisted (quote cache or bars) and
-  then read back before the response is returned; if persistence fails with no
-  older row available the API returns `500 storage_unavailable` instead of an
-  unpersisted payload. Collection-layer data shown in the Data tab comes from
-  `warehouse.db` through the same API.
+  reads the JSONL files. A quote/history refresh is persisted (quote cache or
+  market day file) and then read back before the response is returned; if
+  persistence fails with no older record available the API returns
+  `500 storage_unavailable` instead of an unpersisted payload. Collection-layer
+  data shown in the Data tab comes from `state/warehouse/*.jsonl` through the
+  same API.
 
-The engine stores its two SQLite databases (`market-monitor.db` for the hot
-cache, `warehouse.db` for canonical collection), `runtime.json` discovery file,
-and logs under `$DSH_HOME/market-monitor`
+The engine stores market files (`market/<CODE>/<DATE>/realtime.jsonl` and
+`points.jsonl`), application state (`state/cache/*.jsonl`), warehouse state
+(`state/warehouse/*.jsonl`), the `runtime.json` discovery file, and
+`sidecar.lock` under `$DSH_HOME/market-monitor`
 (`%USERPROFILE%\.dsh\market-monitor` on Windows). Disabling the plugin stops the
 sidecar but keeps the data.
 
@@ -189,11 +198,13 @@ The collection layer is documented in [docs/DATA.md](docs/DATA.md). In short:
   histories (for example a recent IPO) are stored as-is and the missing dates are
   left empty. Progress for the annual window is included in
   `GET /api/v1/data/backfill` under `annual`.
-- **Cross-platform local storage**: one configurable data directory contains
-  `market-monitor.db` (cache) and `warehouse.db` (canonical facts), both SQLite
-  WAL databases plus atomic UTF-8 `runtime.json` and a native single-instance
-  lock. Paths use `pathlib`/Node `path`, `~` expands on every OS, and Windows
-  sharing-violation retries and POSIX/Windows locks are built in. See
+- **Cross-platform local storage**: one configurable data directory contains a
+  JSONL market tree (`market/<code>/<date>/realtime.jsonl` and
+  `points.jsonl`), application state (`state/cache/*.jsonl`) and canonical
+  warehouse state (`state/warehouse/*.jsonl`), plus atomic UTF-8
+  `runtime.json` and a native single-instance lock. There is no SQLite
+  dependency. Paths use `pathlib`/Node `path`, `~` expands on every OS, and
+  Windows sharing-violation retries and POSIX/Windows locks are built in. See
   [`docs/STORAGE.md`](docs/STORAGE.md).
 - **Updatable company index**: a generic index framework (`index_def`,
   `index_entry`, `index_change`, `index_refresh`) maintains the company master
@@ -219,7 +230,7 @@ The collection layer is documented in [docs/DATA.md](docs/DATA.md). In short:
   deduplicated by canonical URL, and linked to instruments/indices/commodities
   by ticker and company name.
 - **Governance**: per-source minimum intervals with jitter, hourly/daily budgets
-  persisted in SQLite, conditional GET, bounded retries with `Retry-After`,
+  persisted as JSONL, conditional GET, bounded retries with `Retry-After`,
   a persisted circuit breaker after repeated blocks, one request at a time per
   host, and a single-instance sidecar lock so a plugin reload cannot start a
   second collector against the same data directory. No request bypasses the
@@ -278,7 +289,7 @@ alerts keep firing while the panel is closed.
 ## Development
 
 ```bash
-# Python engine + collection tests (502 tests)
+# Python engine + collection tests (544 tests)
 & "$env:DSH_HOME\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe" -m unittest discover -s plugins/market-monitor/python/tests -v
 
 # Host transport, tool formatting, locale, and real-sidecar integration tests

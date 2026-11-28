@@ -1,4 +1,4 @@
-# Market data architecture (collection layer v1)
+﻿# Market data architecture (collection layer v1)
 
 This document defines the **collection/warehouse** layer added for multi-domain
 financial data. It is deliberately separate from the existing hot cache used by
@@ -9,7 +9,7 @@ the live panel and analysis engine.
 │ panel / agent tools / REST clients                                  │
 │        │ read (fast)                     │ read (canonical)        │
 │        ▼                                 ▼                         │
-│  cache layer (market-monitor.db)   warehouse layer (warehouse.db)  │
+│  cache layer (state/cache)   warehouse layer (state/warehouse)  │
 │  watchlist · quotes · bars ·       ref_* · market_bar · news_* ·   │
 │  alerts · portfolio · settings     quote_latest · ingest_*         │
 │        ▲                                 ▲                         │
@@ -73,7 +73,7 @@ for point-in-time history, and a re-run updates the current row instead of
 appending a new version. This is a deliberate v1 simplification; adding
 bitemporal rows later does not change the identity or join keys.
 
-## Warehouse schema (warehouse.db, schema_version 2)
+## Warehouse schema (JSONL state + market tree, schema_version 2)
 
 ### Reference data (slow, versioned by `valid_from/valid_to`)
 
@@ -157,24 +157,28 @@ normalized column names and the aliases `publish_time`, `content`, and
 
 ## Persistence contract
 
-Every value the panel renders comes from a SQLite row that was written before
+Every value the panel renders comes from a JSONL record that was written before
 the API response returned; providers are only contacted by the engine, never by
 the client.
 
-The database files are portable SQLite/WAL files; the engine runs unchanged on
-Windows, macOS and Linux. See [STORAGE.md](STORAGE.md) for the directory layout,
-atomic discovery file, native locking, path resolution and backup guidance.
+The files are portable UTF-8 JSON Lines; the engine runs unchanged on Windows,
+macOS and Linux. See [STORAGE.md](STORAGE.md) for the directory layout, atomic
+writes, native locking, path resolution and backup guidance.
 
-- **Hot cache** (`market-monitor.db`): `instruments`, `watchlist`, `bars`,
-  `quote_cache` (schema v2), alert rules/events, positions, settings, meta. A
-  quote refresh writes `quote_cache` and the response is the row read back from
-  disk; a history refresh writes `bars` and the response is likewise read back.
-  If the write fails, an older row is served with `stale: true`; if none exists
-  the API fails with `500 storage_unavailable` instead of returning an
-  ephemeral provider payload.
-- **Canonical warehouse** (`warehouse.db`): reference rows, market series,
-  news, indexes, company profiles and provenance/audit rows. The Data tab,
-  index card, news feed and reference search read these tables through the API.
+- **Hot cache** (`state/cache/*.jsonl`): `instruments`, `watchlist`, `settings`,
+  `quote_cache`, alerts/events, positions, meta. A quote refresh writes the
+  quote cache plus the market realtime file and the response is the record read
+  back from disk; a history refresh writes the corresponding market day file
+  and is likewise read back. If the write fails, an older real record is served
+  with `stale: true`; if none exists the API fails with
+  `500 storage_unavailable` instead of returning an ephemeral provider payload.
+- **Market tree** (`market/<CODE>/<YYYY-MM-DD>/`): `points.jsonl` holds the
+  daily bar, `realtime.jsonl` holds `5m`/`30m` bars and quote snapshots. A range
+  reads only its own density: `1D`→`5m`, `5D`→`30m`, longer→`1d`.
+- **Canonical warehouse** (`state/warehouse/*.jsonl`): reference rows, news,
+  indexes, company profiles, job/source/run state and provenance/audit rows.
+  The Data tab, index card, news feed and reference search read these files
+  through the API.
 - **Provider refresh** happens only inside the service/collection engine
   (monitor loop, `sync`, a read that finds its cached row expired, or a
   collector job). The refreshed value is persisted first; the client receives
@@ -417,3 +421,5 @@ Errors keep the existing envelope: `400 invalid_argument`, `404 not_found`,
   symbol reserved for a later feed).
 - Real-time intraday storage beyond the latest quote and observations; the hot
   intraday path stays in the disposable cache.
+
+

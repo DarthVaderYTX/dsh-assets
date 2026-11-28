@@ -33,7 +33,7 @@ HOUR_SECONDS = 3600.0
 
 
 class RateGovernor:
-    """Thread-safe, SQLite-persisted request governor."""
+    """Thread-safe, JSONL-persisted request governor."""
 
     def __init__(
         self,

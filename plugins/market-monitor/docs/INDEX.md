@@ -1,4 +1,4 @@
-# Index framework and the company master index
+﻿# Index framework and the company master index
 
 The collection layer keeps two different kinds of data:
 
@@ -200,3 +200,4 @@ facts collected *from* them stay in the appropriate domain tables.
 - Live verification: refresh the index from the real bulk files, inspect
   `+added/~updated` counts, then run the profile job and read
   `GET /api/v1/company/INS:XNAS:AAPL/profile`.
+

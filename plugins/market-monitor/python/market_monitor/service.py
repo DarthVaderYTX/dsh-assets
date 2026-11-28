@@ -1,7 +1,7 @@
 """Service orchestration: providers, caches, monitoring, portfolio, collection.
 
 :class:`MarketMonitorService` is the single implementation behind both the
-Python SDK and the HTTP API.  It owns the SQLite store, the active provider, the
+Python SDK and the HTTP API.  It owns the JSONL store, the active provider, the
 in-memory quote/bar caches, the alert engine integration and the optional
 monitoring thread.
 
@@ -159,7 +159,7 @@ class MarketMonitorService:
     Parameters
     ----------
     data_dir:
-        Directory for ``market-monitor.db``.  Defaults to
+        Directory for JSONL market/state files.  Defaults to
         ``$DSH_HOME/market-monitor`` when ``$DSH_HOME`` exists, else
         ``~/.market-monitor``.
     provider:
@@ -188,11 +188,11 @@ class MarketMonitorService:
         now_fn: Callable[[], float] = time.time,
     ) -> None:
         self._now_fn = now_fn
-        from .storage import layout, resolve_data_dir
+        from .storage import resolve_data_dir
 
         self.data_dir = resolve_data_dir(data_dir)
         self.data_dir.mkdir(parents=True, exist_ok=True)
-        self._store = Store(layout(self.data_dir).cache_db)
+        self._store = Store(self.data_dir)
         self._store.seed_instruments(catalog_items())
         if normalize_provider_name(provider) != "synthetic":
             purged = self._store.purge_synthetic_market_cache()
@@ -767,7 +767,7 @@ class MarketMonitorService:
             return None
 
     def _persist_quote(self, symbol: str, quote: Mapping[str, Any]) -> dict[str, Any]:
-        """Write a quote to SQLite and return the row read back from disk.
+        """Write a quote to JSONL and return the row read back from disk.
 
         The plugin must never render a quote that only exists in memory, so the
         service persists first and serves the persisted representation.  If the
@@ -2345,3 +2345,4 @@ __all__ = [
     "SCREENER_PRESETS",
     "SCREENER_MAX_LIMIT",
 ]
+

@@ -1,9 +1,9 @@
-# China market support
+﻿# China market support
 
 The collection layer now has first-class mainland China coverage: A-share
 stocks, exchange-traded funds, mainland commodity futures, and additional China
 indices. Everything follows the same persistence contract as the rest of the
-plugin: collectors write SQLite through the engine, and the panel only reads the
+plugin: collectors write JSONL through the engine, and the panel only reads the
 engine API.
 
 ## Scope
@@ -131,3 +131,4 @@ settings where exposed): `china_stock_max_entries=2000`,
   this iteration.
 - Public web endpoints are informational only; verify against official exchange
   or licensed data before making decisions.
+

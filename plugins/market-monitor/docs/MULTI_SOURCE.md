@@ -1,9 +1,9 @@
-# Multi-channel market data
+﻿# Multi-channel market data
 
 Yahoo Finance is no longer the only market-data path. Four additional public
 channels provide quotes and/or end-of-day bars, all through the same persisted
 rate governor, warehouse tables and plugin API. The collector never trusts a
-channel blindly: every refresh writes SQLite first, and displayed values are read
+channel blindly: every refresh writes JSONL first, and displayed values are read
 back from the warehouse/cache.
 
 ## Channels
@@ -96,3 +96,4 @@ made 4 requests and stored 18 quotes with `source_id` values `sina-finance`
   unsupported series simply skip the fallback channel.
 - Primary quote/EOD scheduling still defaults to Yahoo; fallbacks are bounded
   and rotate rather than fanning out to every channel for every symbol.
+

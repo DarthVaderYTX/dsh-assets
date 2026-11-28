@@ -1,21 +1,23 @@
-"""Portable local-storage primitives for the market-monitor engine.
+"""Portable JSONL storage primitives for the market-monitor engine.
 
-The engine persists all durable state in one caller-supplied data directory so
-the same layout works unchanged on Windows, macOS and Linux:
+All durable state lives below one caller-supplied data directory::
 
-``market-monitor.db`` (hot analysis cache), ``warehouse.db`` (canonical
-collected facts), ``runtime.json`` (sidecar discovery), ``sidecar.lock``
-(single-instance lock), plus SQLite's own ``-wal``/``-shm`` companions.
+    <data-dir>/
+      market/<CODE>/<YYYY-MM-DD>/points.jsonl
+      market/<CODE>/<YYYY-MM-DD>/realtime.jsonl
+      state/cache/*.jsonl
+      state/warehouse/*.jsonl
+      runtime.json
+      sidecar.lock
 
-Everything here uses :mod:`pathlib`, UTF-8 text, ``os.replace`` for atomic
-replacement and native advisory file locks, so no caller-supplied path needs a
-platform-specific separator or encoding.
+The files are UTF-8 JSON Lines. No SQLite database or WAL/SHM companion is
+created. Everything here uses :mod:`pathlib`, atomic replacement and native
+advisory file locks so the layout works on Windows, macOS and Linux.
 """
 
 from __future__ import annotations
 
 import os
-import sqlite3
 import sys
 import time
 import uuid
@@ -23,8 +25,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, Any, Mapping
 
-CACHE_DB_NAME = "market-monitor.db"
-WAREHOUSE_DB_NAME = "warehouse.db"
+MARKET_DIR_NAME = "market"
+STATE_DIR_NAME = "state"
+CACHE_STATE_NAME = "cache"
+WAREHOUSE_STATE_NAME = "warehouse"
 RUNTIME_FILE_NAME = "runtime.json"
 LOCK_FILE_NAME = "sidecar.lock"
 
@@ -36,7 +40,7 @@ def default_data_dir(env: Mapping[str, str] | None = None) -> Path:
     """Return the default data directory for this user.
 
     ``$DSH_HOME/market-monitor`` when ``DSH_HOME`` is set, otherwise the
-    standalone-engine fallback ``~/.market-monitor``.  The DSH plugin always
+    standalone-engine fallback ``~/.market-monitor``. The DSH plugin always
     passes an explicit absolute directory, so the fallback only affects direct
     CLI/SDK use.
     """
@@ -55,7 +59,7 @@ def resolve_data_dir(
 
     ``~``/``~user`` prefixes are expanded on every platform, relative paths are
     made absolute against the current working directory, and no separators are
-    assumed.  The directory is not created here.
+    assumed. The directory is not created here.
     """
     if configured is None or str(configured).strip() == "":
         return default_data_dir(env).expanduser().absolute()
@@ -64,17 +68,29 @@ def resolve_data_dir(
 
 @dataclass(frozen=True)
 class StorageLayout:
-    """Portable on-disk layout rooted at one data directory."""
+    """Portable on-disk JSONL layout rooted at one data directory."""
 
     data_dir: Path
 
     @property
-    def cache_db(self) -> Path:
-        return self.data_dir / CACHE_DB_NAME
+    def market_dir(self) -> Path:
+        """Per-code/per-date market JSONL tree."""
+        return self.data_dir / MARKET_DIR_NAME
 
     @property
-    def warehouse_db(self) -> Path:
-        return self.data_dir / WAREHOUSE_DB_NAME
+    def state_dir(self) -> Path:
+        """Application/reference/news state JSONL tree."""
+        return self.data_dir / STATE_DIR_NAME
+
+    @property
+    def cache_dir(self) -> Path:
+        """Hot analysis cache JSONL directory."""
+        return self.state_dir / CACHE_STATE_NAME
+
+    @property
+    def warehouse_dir(self) -> Path:
+        """Canonical warehouse state JSONL directory."""
+        return self.state_dir / WAREHOUSE_STATE_NAME
 
     @property
     def runtime_file(self) -> Path:
@@ -85,16 +101,21 @@ class StorageLayout:
         return self.data_dir / LOCK_FILE_NAME
 
     def ensure(self) -> "StorageLayout":
-        """Create the data directory (idempotent, parents included)."""
+        """Create the data, market and state directories (idempotent)."""
         self.data_dir.mkdir(parents=True, exist_ok=True)
+        self.market_dir.mkdir(parents=True, exist_ok=True)
+        self.cache_dir.mkdir(parents=True, exist_ok=True)
+        self.warehouse_dir.mkdir(parents=True, exist_ok=True)
         return self
 
     def as_dict(self) -> dict[str, str]:
         """Serializable path map for diagnostics."""
         return {
             "data_dir": str(self.data_dir),
-            "cache_db": str(self.cache_db),
-            "warehouse_db": str(self.warehouse_db),
+            "market_dir": str(self.market_dir),
+            "state_dir": str(self.state_dir),
+            "cache_dir": str(self.cache_dir),
+            "warehouse_dir": str(self.warehouse_dir),
             "runtime_file": str(self.runtime_file),
             "lock_file": str(self.lock_file),
         }
@@ -117,12 +138,10 @@ def atomic_write_text(
     """Write text atomically in the target directory.
 
     A sibling temporary file is written, flushed and ``fsync``-ed, then moved
-    over the target with :func:`os.replace`.  The replace is retried briefly for
-    transient Windows sharing violations (antivirus, indexer, host reader)
-    while still keeping the atomic-replace guarantee on every platform.
-
-    ``mode`` sets the POSIX creation mode (for example ``0o600`` for the token
-    bearing ``runtime.json``); it is ignored on Windows.
+    over the target with :func:`os.replace`. The replace is retried briefly for
+    transient Windows sharing violations while keeping the atomic-replace
+    guarantee on every platform. ``mode`` sets the POSIX creation mode (for
+    example ``0o600`` for ``runtime.json``); it is ignored on Windows.
     """
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -160,15 +179,13 @@ def acquire_lock(path: str | os.PathLike[str]) -> IO[bytes] | None:
     """Acquire an exclusive per-data-directory lock without a shell.
 
     On Windows the first byte is locked with ``msvcrt.locking``; on POSIX an
-    advisory ``fcntl.flock`` is used.  The OS releases the lock when the process
-    exits, so a crash cannot leave a permanent stale lock.  Returns an open
-    binary handle on success or ``None`` when another sidecar owns the lock.
+    advisory ``fcntl.flock`` is used. The OS releases the lock when the process
+    exits, so a crash cannot leave a permanent stale lock.
     """
     lock_path = Path(path)
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     handle = open(lock_path, "a+b")
     try:
-        # msvcrt needs a real byte to lock and fcntl is happy with one too.
         handle.seek(0, os.SEEK_END)
         if handle.tell() == 0:
             handle.write(b"\0")
@@ -213,31 +230,38 @@ def release_lock(handle: IO[bytes] | None) -> None:
         pass
 
 
-def storage_info(
-    data_dir: str | os.PathLike[str],
-    *,
-    cache_db: str | os.PathLike[str] | None = None,
-    warehouse_db: str | os.PathLike[str] | None = None,
-) -> dict[str, Any]:
-    """Return platform-neutral storage diagnostics for the Data API."""
+def _jsonl_stats(root: Path) -> dict[str, Any]:
+    """Count JSONL files/bytes under one directory without following links."""
+    files = 0
+    total = 0
+    if root.is_dir():
+        for path in root.rglob("*.jsonl"):
+            if path.is_file():
+                files += 1
+                try:
+                    total += path.stat().st_size
+                except OSError:
+                    pass
+    return {"files": files, "bytes": total, "exists": root.is_dir()}
+
+
+def storage_info(data_dir: str | os.PathLike[str]) -> dict[str, Any]:
+    """Return platform-neutral JSONL storage diagnostics for the Data API."""
     storage = layout(data_dir)
-    cache = Path(cache_db) if cache_db is not None else storage.cache_db
-    warehouse = Path(warehouse_db) if warehouse_db is not None else storage.warehouse_db
     return {
+        "format": "jsonl",
         "platform": sys.platform,
         "os_name": os.name,
         "python": sys.version.split()[0],
-        "sqlite": sqlite3.sqlite_version,
         "path_separator": os.sep,
-        "paths": {
-            **storage.as_dict(),
-            "cache_db": str(cache),
-            "warehouse_db": str(warehouse),
-        },
+        "paths": storage.as_dict(),
+        "market": _jsonl_stats(storage.market_dir),
+        "cache": _jsonl_stats(storage.cache_dir),
+        "warehouse": _jsonl_stats(storage.warehouse_dir),
         "exists": {
             "data_dir": storage.data_dir.is_dir(),
-            "cache_db": cache.is_file(),
-            "warehouse_db": warehouse.is_file(),
+            "market_dir": storage.market_dir.is_dir(),
+            "state_dir": storage.state_dir.is_dir(),
             "runtime_file": storage.runtime_file.is_file(),
             "lock_file": storage.lock_file.is_file(),
         },
@@ -245,12 +269,14 @@ def storage_info(
 
 
 __all__ = [
-    "CACHE_DB_NAME",
+    "CACHE_STATE_NAME",
     "DATA_SUBDIR",
     "LOCK_FILE_NAME",
+    "MARKET_DIR_NAME",
     "RUNTIME_FILE_NAME",
+    "STATE_DIR_NAME",
     "StorageLayout",
-    "WAREHOUSE_DB_NAME",
+    "WAREHOUSE_STATE_NAME",
     "acquire_lock",
     "atomic_write_text",
     "default_data_dir",
