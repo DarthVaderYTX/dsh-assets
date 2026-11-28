@@ -1,5 +1,5 @@
 ---
-name: bigtech-code-style
+name: code-style
 description: 遇到编程需求时，先问用户按 Google / Microsoft / Meta / Amazon 哪家风格实现；所选公司没有覆盖当前语言或框架时明确告知并给出替代选项。再按官方公开规范落地命名、格式、错误处理、测试、评审与 API 设计，先服从仓库既有配置，并说明依据与偏离。
 whenToUse: 用户要求按 Google / Microsoft / Meta / Amazon 风格写代码、评审代码或统一现有代码风格；或仓库没有既有规范、需要一套可核查的业界基线时。
 ---
