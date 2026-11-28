@@ -53,20 +53,24 @@ export const TOKENS = {
 };
 
 /**
- * Categorical palettes. `feishu` is the default: series colours taken from
- * Feishu's official auxiliary palette, brighter than its text palette while
- * keeping the same hue identity. `frost`, `editorial` and `vivid` remain as
- * alternatives; all of them ship dark modes.
+ * Categorical palettes. `feishu` is the default: the 13 solid colours from
+ * Feishu's official colour spec (纯色), ordered for charts. The first ten are
+ * the default series order; Indigo/Lime/Sun Flower are near-neighbours kept
+ * as slots 11-13 for charts with more than ten series. The text palette stays
+ * out of the series order (it is darkened for legible small text). `frost`,
+ * `editorial` and `vivid` remain as alternatives; all ship dark modes.
  */
 export const PALETTES = {
   feishu: {
     light: [
       "#5083FB", "#35BD4B", "#DB7018", "#F54A45", "#8C55EC",
       "#25B0E7", "#1FA18F", "#FFC60A", "#BF3DBF", "#DF58A5",
+      "#5B65F5", "#91AD00", "#FFE928",
     ],
     dark: [
       "#8FAEFF", "#6FD47F", "#F0A060", "#F58B87", "#B18CF5",
       "#6FCDEF", "#4FC0B0", "#FFD95C", "#E07FDF", "#F08FBE",
+      "#9A9CFF", "#BBD45C", "#FFF17A",
     ],
   },
   frost: {

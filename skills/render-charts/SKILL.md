@@ -122,7 +122,7 @@ data_table: true
 
 ### 配色
 
-默认色板是 `feishu`：系列色取自飞书色彩规范的辅助色（蓝/绿/橙/红/紫），明度比飞书“字体颜色”高一档，适合柱形与面积。需要浅彩冷调写 `palette: frost`，低饱和印刷风写 `palette: editorial`，高饱和写 `palette: vivid`；命令行 `--palette` 同样生效。四套色板共用墨色、网格与热力色阶，只换系列颜色。
+默认色板是 `feishu`：系列色取自飞书色彩规范的纯色（13 色）（蓝/绿/橙/红/紫），明度比飞书“字体颜色”高一档，适合柱形与面积。需要浅彩冷调写 `palette: frost`，低饱和印刷风写 `palette: editorial`，高饱和写 `palette: vivid`；命令行 `--palette` 同样生效。四套色板共用墨色、网格与热力色阶，只换系列颜色。
 
 完整字段见 [references/spec.md](references/spec.md)。
 
