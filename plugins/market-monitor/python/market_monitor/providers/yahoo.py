@@ -141,7 +141,7 @@ class YahooProvider(Provider):
         self,
         base_url: str | None = None,
         timeout: float = 8.0,
-        probe_timeout: float = 4.0,
+        probe_timeout: float = 0.75,
         user_agent: str = DEFAULT_USER_AGENT,
     ) -> None:
         self.base_url = (base_url or DEFAULT_BASE_URL).rstrip("/")

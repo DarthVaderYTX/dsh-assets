@@ -247,13 +247,36 @@ class MarketMonitorService:
     # Lifecycle / settings plumbing
     # ------------------------------------------------------------------
     def attach_data_layer(self, manager: Any) -> None:
-        """Attach the collection manager (created and started by the sidecar)."""
-        self._data_manager = manager
+        """Attach the collection manager (created and started by the sidecar).
+
+        Safe to call after :meth:`close`; a late background initializer is
+        stopped immediately rather than leaking a collector thread.
+        """
+        previous = None
+        with self._lock:
+            if self._closed:
+                try:
+                    manager.stop()
+                except Exception:  # pragma: no cover - defensive shutdown
+                    pass
+                return
+            previous = self._data_manager
+            self._data_manager = manager
         try:
             manager.set_watchlist_provider(lambda: self._monitored_symbols())
         except Exception:  # pragma: no cover - manager contract is internal
             LOGGER.exception("could not bind watchlist provider")
+        if previous is not None and previous is not manager:
+            try:
+                previous.stop()
+            except Exception:  # pragma: no cover - defensive shutdown
+                pass
         LOGGER.info("data collection layer attached")
+
+    @property
+    def is_closed(self) -> bool:
+        """Whether :meth:`close` has run."""
+        return bool(self._closed)
 
     @property
     def data_manager(self) -> Any:

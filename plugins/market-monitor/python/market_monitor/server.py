@@ -1,4 +1,4 @@
-﻿"""Sidecar entry point: ``python -m market_monitor serve``.
+"""Sidecar entry point: ``python -m market_monitor serve``.
 
 The sidecar owns the stdin-EOF watchdog that lets the DSH plugin clean it up
 when the parent process goes away.  Lifecycle:
@@ -212,18 +212,6 @@ def _serve_with_lock(args: argparse.Namespace) -> int:
         LOGGER.error("cannot start market-monitor service: %s", error)
         return 2
     data_collect = not bool(getattr(args, "no_data_collect", False))
-    if data_collect:
-        try:
-            from .data.manager import MarketDataManager
-
-            manager = MarketDataManager(
-                service.data_dir,
-                enabled=True,
-            )
-            service.attach_data_layer(manager)
-            manager.start()
-        except Exception as error:  # noqa: BLE001 - collection must not break the API
-            LOGGER.error("data collection layer unavailable: %s", error)
     token = _resolve_token(getattr(args, "token", AUTO_TOKEN))
     port = int(getattr(args, "port", 0))
     try:
@@ -251,7 +239,9 @@ def _serve_with_lock(args: argparse.Namespace) -> int:
         "provider": service.health()["provider"],
         "poll_seconds": service.get_settings()["poll_seconds"],
         "data_collect": data_collect,
+        "collection_starting": data_collect,
     }
+    data_thread: threading.Thread | None = None
     try:
         _write_runtime(runtime_path, runtime_payload)
         server_thread = threading.Thread(
@@ -283,6 +273,32 @@ def _serve_with_lock(args: argparse.Namespace) -> int:
             actual_port,
             runtime_payload["provider"],
         )
+
+        if data_collect:
+            def _start_collection_layer() -> None:
+                try:
+                    from .data.manager import MarketDataManager
+
+                    manager = MarketDataManager(service.data_dir, enabled=True)
+                    if service.is_closed:
+                        manager.stop()
+                        return
+                    service.attach_data_layer(manager)
+                    if service.is_closed:
+                        manager.stop()
+                        return
+                    manager.start()
+                    LOGGER.info("data collection layer started in background")
+                except Exception as error:  # noqa: BLE001 - must not break the API
+                    LOGGER.error("data collection layer unavailable: %s", error)
+
+            data_thread = threading.Thread(
+                target=_start_collection_layer,
+                name="market-monitor-collection-init",
+                daemon=True,
+            )
+            data_thread.start()
+
         while not shutdown_event.wait(_WAIT_TICK_SECONDS):
             if not server_thread.is_alive():  # pragma: no cover - defensive
                 LOGGER.error("HTTP server thread stopped unexpectedly")
@@ -296,6 +312,8 @@ def _serve_with_lock(args: argparse.Namespace) -> int:
             server.shutdown()
         server.server_close()
         service.close()
+        if data_thread is not None and data_thread.is_alive():
+            data_thread.join(timeout=3.0)
         _remove_runtime(runtime_path)
     return 0
 

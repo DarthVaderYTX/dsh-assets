@@ -2973,6 +2973,7 @@ window.__ModuleLoader__.load({
         setPhase('loading');
         setBootError('');
         let lastError = null;
+        const retryDelays = [100, 200, 300, 500, 750, 1000];
         try {
           for (let attempt = 0; attempt < 24; attempt += 1) {
             try {
@@ -2981,35 +2982,45 @@ window.__ModuleLoader__.load({
               break;
             } catch (failure) {
               lastError = failure;
-              await new Promise((resolve) => window.setTimeout(resolve, 1000));
+              const delay = retryDelays[Math.min(attempt, retryDelays.length - 1)];
+              await new Promise((resolve) => window.setTimeout(resolve, delay));
             }
           }
           if (lastError) throw lastError;
-          const [metaPayload, settingsPayload, watchPayload, snapshotPayload, alertsPayload, eventsPayload, portfolioPayload, hostPayload] = await Promise.all([
+          // Essentials first: render the panel as soon as the watchlist/chart
+          // can be shown. Alerts, events, portfolio and host diagnostics are
+          // secondary and must not hold the boot screen.
+          const [metaPayload, settingsPayload, watchPayload, snapshotPayload] = await Promise.all([
             api.meta(),
             api.settings(),
             api.watchlist(),
             api.snapshot(),
-            api.alerts(),
-            api.events(20),
-            api.portfolio(),
-            api.host(),
           ]);
           setMeta(metaPayload);
           setSettings(settingsPayload);
           setWatchItems(Array.isArray(watchPayload.items) ? watchPayload.items : []);
           setSnapshot(snapshotPayload);
-          setRules(Array.isArray(alertsPayload.rules) ? alertsPayload.rules : []);
-          setEvents(Array.isArray(eventsPayload.events) ? eventsPayload.events : []);
-          setPortfolio(portfolioPayload);
-          setHostInfo(hostPayload);
-          knownEventIds.current = new Set((eventsPayload.events ?? []).map((event) => event.id));
-          eventsInitialized.current = true;
           setLastSync(snapshotPayload?.as_of ?? null);
           const first = snapshotPayload?.quotes?.[0]?.symbol ?? watchPayload.items?.[0]?.symbol ?? null;
           setSelected((current) => current ?? first);
           setEngineOnline(true);
           setPhase('ready');
+          void Promise.all([
+            api.alerts(),
+            api.events(20),
+            api.portfolio(),
+            api.host(),
+          ]).then(([alertsPayload, eventsPayload, portfolioPayload, hostPayload]) => {
+            setRules(Array.isArray(alertsPayload.rules) ? alertsPayload.rules : []);
+            const nextEvents = Array.isArray(eventsPayload.events) ? eventsPayload.events : [];
+            setEvents(nextEvents);
+            setPortfolio(portfolioPayload);
+            setHostInfo(hostPayload);
+            knownEventIds.current = new Set(nextEvents.map((event) => event.id));
+            eventsInitialized.current = true;
+          }).catch(() => {
+            // Secondary panels stay empty; the chart and watchlist are usable.
+          });
         } catch (failure) {
           let hostPayload = null;
           try {

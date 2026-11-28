@@ -69,7 +69,9 @@ canonical layer is provenance-rich, append-oriented and typed so later
 cross-domain analysis can join news, instruments, indices, and commodities
 without reconstructing anything. The design, identity scheme, source matrix,
 jobs, and anti-blocking policy are in [docs/DATA.md](docs/DATA.md); the file
-layout and durability rules are in [docs/STORAGE.md](docs/STORAGE.md).
+layout and durability rules are in [docs/STORAGE.md](docs/STORAGE.md);
+startup phases and the deferred collection layer are described in
+[docs/STARTUP.md](docs/STARTUP.md).
 
 The complete hot-cache contract is in [docs/API.md](docs/API.md), and the
 sidecar is also a standalone SDK/API for scripts and other tools:
@@ -296,7 +298,7 @@ alerts keep firing while the panel is closed.
 ## Development
 
 ```bash
-# Python engine + collection tests (544 tests)
+# Python engine + collection tests (546 tests)
 & "$env:DSH_HOME\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe" -m unittest discover -s plugins/market-monitor/python/tests -v
 
 # Host transport, tool formatting, locale, and real-sidecar integration tests
