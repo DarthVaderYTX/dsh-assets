@@ -134,10 +134,10 @@ test("table spec normalises cells, totals and conditional formatting", () => {
 });
 
 
-test("palette defaults to editorial and rejects unknown names", () => {
-  assert.equal(base().palette, "frost");
+test("palette defaults to feishu and rejects unknown names", () => {
+  assert.equal(base().palette, "feishu");
   assert.equal(base({ palette: "vivid" }).palette, "vivid");
-  assert.throws(() => base({ palette: "nope" }), /palette 只能是 frost \/ editorial \/ vivid/);
+  assert.throws(() => base({ palette: "nope" }), /palette 只能是 feishu \/ frost \/ editorial \/ vivid/);
 });
 
 test("table rejects unknown table options", () => {

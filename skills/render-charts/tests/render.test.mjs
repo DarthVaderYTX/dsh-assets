@@ -121,7 +121,7 @@ test("palette changes the series colours", () => {
   spec.palette = "vivid";
   const after = buildChart(spec);
   assert.notEqual(before.option.light.series[0].color, after.option.light.series[0].color);
-  assert.equal(before.option.light.series[0].color, "#7CA6F2");
+  assert.equal(before.option.light.series[0].color, "#5083FB");
   assert.equal(after.option.light.series[0].color, "#2563EB");
 });
 

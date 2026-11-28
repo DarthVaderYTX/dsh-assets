@@ -22,7 +22,7 @@
 | `sort` | `desc` \| `asc` | 仅分类轴：按第一个可见系列重排分类 |
 | `columns` / `rows` / `table` | 数组 / 数组 / 对象 | 仅表格，见 §5 |
 | `data_table` | 布尔或 `{show, sort, search, page_size, index, sticky}` | 图表：在 HTML 卡片里展开底层数据表，见 §5.3 |
-| `palette` | `frost` \| `editorial` \| `vivid` | `frost`：浅彩冷调（默认）；`editorial`：低饱和印刷风；`vivid`：高饱和。命令行 `--palette` 可覆盖 |
+| `palette` | `feishu` \| `frost` \| `editorial` \| `vivid` | `feishu`：飞书辅助色（默认）；`frost`：浅彩冷调；`editorial`：低饱和印刷风；`vivid`：高饱和。命令行 `--palette` 可覆盖 |
 
 表格只读 `title` / `subtitle` / `source` / `note` / `lang` / `theme` / `id` / `columns` / `rows` / `data.csv` / `table`；`width` / `height` 与 `x` / `y` / `series` 对表格不生效（宽度随页面容器，滚动区固定 420px）。图表上的 `data_table` 对表格类型无意义。
 
