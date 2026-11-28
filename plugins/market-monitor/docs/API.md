@@ -1,4 +1,4 @@
-﻿# Market Monitor SDK and HTTP API (v1)
+# Market Monitor SDK and HTTP API (v1)
 
 `market-monitor` separates the financial engine from the DSH plugin. Everything
 that collects, stores, monitors and analyses data lives in the Python package
@@ -32,7 +32,7 @@ when its parent closes stdin, receives SIGTERM/SIGINT, or calls
 `POST /api/v1/shutdown` (token required).
 
 Data lives as JSONL files under `<data-dir>`: market bars at
-`market/<CODE>/<YYYY-MM-DD>/realtime.jsonl` and `points.jsonl`, application
+`<MIC>/<CODE>/<YYYY-MM-DD>/realtime.jsonl` and `points.jsonl`, application
 state under `state/cache/`, and canonical warehouse state under
 `state/warehouse/`. The DSH plugin passes `<DSH_HOME>/market-monitor`; the SDK
 defaults to `$DSH_HOME/market-monitor` when that variable exists, otherwise
@@ -358,4 +358,5 @@ These details refine the tables above; they are part of v1 behavior.
   subsequent starts. Runtime provider updates accept only `auto`/`yahoo`.
 - History served from the fallback bar cache reports `provider: "cache"` or
   `"warehouse"` and `stale: true`.
+
 

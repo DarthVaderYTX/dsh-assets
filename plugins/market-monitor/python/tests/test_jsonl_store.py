@@ -1,4 +1,4 @@
-"""Unit tests for the JSONL-backed application state store."""
+﻿"""Unit tests for the JSONL-backed application state store."""
 
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ from market_monitor.jsonl_store import (
     SCHEMA_VERSION,
     JsonlStore,
 )
+from market_monitor.jsonl_io import append_jsonl, state_path
 from market_monitor.market_repository import JsonlMarketRepository
 
 _BAR_KEYS = {"t", "o", "h", "l", "c", "v"}
@@ -36,6 +37,12 @@ class JsonlStoreTestCase(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name) / "数据 with spaces" / "market monitor"
         self.path = self.root / "market-monitor.db"
+        append_jsonl(state_path(self.root, "warehouse", "ref_instrument"), {
+            "instrument_id": "INS:XNAS:AAPL",
+            "symbol": "AAPL",
+            "provider_symbol": "AAPL",
+            "mic": "XNAS",
+        })
         self.store = JsonlStore(self.path)
         self.addCleanup(self.store.close)
         self.addCleanup(_reset_repository, self.root)
@@ -475,11 +482,11 @@ class BarTests(JsonlStoreTestCase):
             "yahoo",
         )
         self.assertTrue(
-            (self.root / "market" / "AAPL" / "2026-11-25" / "points.jsonl")
+            (self.root / "XNAS" / "AAPL" / "2026-11-25" / "points.jsonl")
             .is_file()
         )
         self.assertTrue(
-            (self.root / "market" / "AAPL" / "2026-11-25" / "realtime.jsonl")
+            (self.root / "XNAS" / "AAPL" / "2026-11-25" / "realtime.jsonl")
             .is_file()
         )
         reopened = self._reopen()
@@ -519,7 +526,7 @@ class QuoteCacheTests(JsonlStoreTestCase):
         self.assertEqual(records[-1]["payload"]["price"], 231.5)
 
         realtime_path = (
-            self.root / "market" / "AAPL" / "2026-11-24" / "realtime.jsonl"
+            self.root / "XNAS" / "AAPL" / "2026-11-24" / "realtime.jsonl"
         )
         self.assertTrue(realtime_path.is_file())
         realtime = [
@@ -675,3 +682,4 @@ class MemoryStoreTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

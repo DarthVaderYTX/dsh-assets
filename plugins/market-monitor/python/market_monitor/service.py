@@ -1721,7 +1721,7 @@ class MarketMonitorService:
         thread = self._monitor_thread
         self._monitor_thread = None
         if thread is not None and thread is not threading.current_thread():
-            thread.join(timeout=5.0)
+            thread.join(timeout=15.0)
 
     # ------------------------------------------------------------------
     # Data collection layer (canonical warehouse)

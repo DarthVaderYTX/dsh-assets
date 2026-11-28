@@ -2445,7 +2445,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'mm-hint' }, t('data.collectHint')),
         status?.storage?.paths?.data_dir
           ? h('div', { className: 'mm-hint' },
-            `${t('data.storage')}: ${status.storage.format ?? 'jsonl'} · ${status.storage.platform} · ${status.storage.paths.data_dir}`)
+            `${t('data.storage')}: ${status.storage.format ?? 'jsonl'} · ${status.storage.platform} · ${status.storage.paths.data_dir}${Array.isArray(status.storage.markets) && status.storage.markets.length ? ` · ${status.storage.markets.join(', ')}` : ''}`)
           : null,
         !enabled ? h('div', { className: 'mm-hint mm-down' }, t('data.disabled')) : null,
         phase === 'error'

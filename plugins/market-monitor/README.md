@@ -40,7 +40,7 @@ DSH Web UI (client.js)
    ▼
 DSH Host (index.js) ── spawns ──▶ Python sidecar (python/market_monitor)
    │                                   │
-   │  proxies JSON + token             ├── market/<CODE>/<DATE>/
+   │  proxies JSON + token             ├── <MIC>/<CODE>/<DATE>/
    ▼                                   │   realtime.jsonl · points.jsonl
 agent tool / /market                   │
                                        ├── state/cache/*.jsonl
@@ -119,7 +119,8 @@ print(mm.data_coverage()["domains"]["reference"]["instruments"])
 - The deterministic simulator is retained **for the test suite only** and is
   not exposed by the panel, tool schema, or settings API.
 - Bars and quotes are persisted as JSONL. `POST /api/v1/collect/bars` lets an
-  external collector push daily OHLCV rows into the market tree.
+  external collector push daily OHLCV rows into the exchange-partitioned JSONL
+  market tree.
 - The panel never reads providers directly: it only calls the engine API, which
   reads the JSONL files. A quote/history refresh is persisted (quote cache or
   market day file) and then read back before the response is returned; if
@@ -128,8 +129,9 @@ print(mm.data_coverage()["domains"]["reference"]["instruments"])
   data shown in the Data tab comes from `state/warehouse/*.jsonl` through the
   same API.
 
-The engine stores market files (`market/<CODE>/<DATE>/realtime.jsonl` and
-`points.jsonl`), application state (`state/cache/*.jsonl`), warehouse state
+The engine stores market files (`<MIC>/<CODE>/<DATE>/realtime.jsonl` and
+`points.jsonl`; top-level partitions such as `XNAS`, `XSHG`, `XSHE`, `XHKG`,
+`XSHF`), application state (`state/cache/*.jsonl`), warehouse state
 (`state/warehouse/*.jsonl`), the `runtime.json` discovery file, and
 `sidecar.lock` under `$DSH_HOME/market-monitor`
 (`%USERPROFILE%\.dsh\market-monitor` on Windows). Disabling the plugin stops the
@@ -199,7 +201,7 @@ The collection layer is documented in [docs/DATA.md](docs/DATA.md). In short:
   left empty. Progress for the annual window is included in
   `GET /api/v1/data/backfill` under `annual`.
 - **Cross-platform local storage**: one configurable data directory contains a
-  JSONL market tree (`market/<code>/<date>/realtime.jsonl` and
+  JSONL market tree (`<MIC>/<code>/<date>/realtime.jsonl` and
   `points.jsonl`), application state (`state/cache/*.jsonl`) and canonical
   warehouse state (`state/warehouse/*.jsonl`), plus atomic UTF-8
   `runtime.json` and a native single-instance lock. There is no SQLite
@@ -361,3 +363,4 @@ node --check src/host/tool.js
 - Collection is rate-governed and deliberately bounded; it is not a licensed
   market-data feed. Before using values in decisions, verify them against the
   provider and consider a licensed exchange/media subscription for production.
+

@@ -1249,29 +1249,29 @@ class JsonlWarehouse:
         self._quote_index_loaded = True
         if self._root is None:
             return
-        market_root = self._root / "market"
-        if not market_root.is_dir():
-            return
-        for code_dir in sorted(market_root.iterdir(), key=lambda item: item.name):
-            if not code_dir.is_dir():
+        for market_dir in sorted(self._root.iterdir(), key=lambda item: item.name):
+            if not market_dir.is_dir() or market_dir.name == "state":
                 continue
-            for day_dir in sorted(code_dir.iterdir(), key=lambda item: item.name):
-                if not day_dir.is_dir():
+            for code_dir in sorted(market_dir.iterdir(), key=lambda item: item.name):
+                if not code_dir.is_dir():
                     continue
-                path = day_dir / "realtime.jsonl"
-                for record in read_jsonl(path):
-                    if record.get("type") != "quote":
+                for day_dir in sorted(code_dir.iterdir(), key=lambda item: item.name):
+                    if not day_dir.is_dir():
                         continue
-                    row = self._quote_row(record)
-                    key = safe_code(record.get("code") or code_dir.name)
-                    previous = self._quote_rows.get(key)
-                    if previous is None or _number_text(row.get("ts")) >= _number_text(
-                        previous.get("ts")
-                    ):
-                        self._quote_rows[key] = row
+                    path = day_dir / "realtime.jsonl"
+                    for record in read_jsonl(path):
+                        if record.get("type") != "quote":
+                            continue
+                        row = self._quote_row(record)
+                        key = safe_code(record.get("code") or code_dir.name)
+                        previous = self._quote_rows.get(key)
+                        if previous is None or _number_text(row.get("ts")) >= _number_text(
+                            previous.get("ts")
+                        ):
+                            self._quote_rows[key] = row
 
-    def _purge_historical_quotes(self, code: str) -> None:
-        """Remove older quote snapshots for ``code`` after a delete.
+    def _purge_historical_quotes(self, series_id: str, code: str) -> None:
+        """Remove older quote snapshots for ``series_id`` after a delete.
 
         The shared repository rewrites only the day file of the quote it
         deletes; removing matching historical snapshots keeps a restart from
@@ -1279,13 +1279,14 @@ class JsonlWarehouse:
         """
         if self._root is None:
             return
-        code_dir = market_code_dir(self._root, code)
+        market = self._repository.market_for(series_id)
+        code_dir = market_code_dir(self._root, market, code)
         if not code_dir.is_dir():
             return
         for day_dir in sorted(code_dir.iterdir(), key=lambda item: item.name):
             if not day_dir.is_dir():
                 continue
-            path = realtime_path(self._root, code, day_dir.name)
+            path = realtime_path(self._root, market, code, day_dir.name)
             if not path.is_file():
                 continue
             records = read_jsonl(path)
@@ -1355,7 +1356,7 @@ class JsonlWarehouse:
             code = safe_code(series_id_value)
             existed = self._quote_rows.pop(code, None) is not None
             if removed:
-                self._purge_historical_quotes(code)
+                self._purge_historical_quotes(series_id_value, code)
             return removed if removed else (1 if existed else 0)
 
     def insert_quote_observations(self, rows: list[dict[str, Any]]) -> int:

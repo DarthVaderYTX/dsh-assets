@@ -210,7 +210,7 @@ class DataApiTests(unittest.TestCase):
         self.assertEqual(storage["format"], "jsonl")
         self.assertNotIn("sqlite", storage)
         self.assertEqual(storage["paths"]["data_dir"], str(self.manager.data_dir))
-        self.assertEqual(storage["paths"]["market_dir"], str(self.manager.data_dir / "market"))
+        self.assertIn("XNAS", storage["markets"])
         self.assertTrue(storage["paths"]["cache_dir"].endswith("cache"))
 
     def test_backfill_status_reports_recent_window_coverage(self) -> None:

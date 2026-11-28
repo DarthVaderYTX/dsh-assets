@@ -162,29 +162,45 @@ def safe_code(value: Any) -> str:
             text = text[len(prefix):]
     if ":" in text:
         text = text.rsplit(":", 1)[-1]
+    for suffix in (".SS", ".SZ", ".HK"):
+        if text.endswith(suffix) and len(text) > len(suffix) + 1:
+            text = text[:-len(suffix)]
+            break
     text = _SAFE_CODE.sub("_", text)
     text = text.strip(" .")
     return (text or "UNKNOWN")[:96]
 
 
-def market_code_dir(root: Path, code: str) -> Path:
-    """Return ``<root>/market/<code>`` with a safe code component."""
-    return Path(root) / "market" / safe_code(code)
+def safe_market(value: Any) -> str:
+    """Return a safe MIC-like market directory name (``XNAS``, ``XSHG``)."""
+    text = str(value or "").strip().upper()
+    text = _SAFE_CODE.sub("_", text).strip(" .")
+    return (text or "UNKNOWN")[:24]
 
 
-def market_day_dir(root: Path, code: str, day: str) -> Path:
-    """Return ``<root>/market/<code>/<YYYY-MM-DD>`` for one UTC date."""
-    return market_code_dir(root, code) / str(day)[:10]
+def market_dir(root: Path, market: str) -> Path:
+    """Return ``<root>/<MIC>`` (top-level market partition)."""
+    return Path(root) / safe_market(market)
 
 
-def points_path(root: Path, code: str, day: str) -> Path:
-    """Daily data point file for one code/date."""
-    return market_day_dir(root, code, day) / "points.jsonl"
+def market_code_dir(root: Path, market: str, code: str) -> Path:
+    """Return ``<root>/<MIC>/<code>`` with a safe code component."""
+    return market_dir(root, market) / safe_code(code)
 
 
-def realtime_path(root: Path, code: str, day: str) -> Path:
-    """Real-time/intraday data file for one code/date."""
-    return market_day_dir(root, code, day) / "realtime.jsonl"
+def market_day_dir(root: Path, market: str, code: str, day: str) -> Path:
+    """Return ``<root>/<MIC>/<code>/<YYYY-MM-DD>`` for one UTC date."""
+    return market_code_dir(root, market, code) / str(day)[:10]
+
+
+def points_path(root: Path, market: str, code: str, day: str) -> Path:
+    """Daily data point file for one market/code/date."""
+    return market_day_dir(root, market, code, day) / "points.jsonl"
+
+
+def realtime_path(root: Path, market: str, code: str, day: str) -> Path:
+    """Real-time/intraday data file for one market/code/date."""
+    return market_day_dir(root, market, code, day) / "realtime.jsonl"
 
 
 def state_path(root: Path, scope: str, name: str) -> Path:
@@ -317,11 +333,13 @@ __all__ = [
     "iter_jsonl",
     "market_code_dir",
     "market_day_dir",
+    "market_dir",
     "path_for_table",
     "points_path",
     "read_jsonl",
     "realtime_path",
     "safe_code",
+    "safe_market",
     "state_path",
     "write_jsonl_atomic",
 ]

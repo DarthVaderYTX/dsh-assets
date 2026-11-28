@@ -788,6 +788,8 @@ function formatDataStatus(payload, coveragePayload) {
   const storage = payload?.storage;
   if (storage?.platform) {
     lines.push(`Storage: ${storage.platform} · ${storage.paths?.data_dir ?? '?'} · JSONL (market ${storage.market?.files ?? 0} files, state ${storage.cache?.files ?? 0}+${storage.warehouse?.files ?? 0})`);
+    const markets = Array.isArray(storage.markets) ? storage.markets : [];
+    if (markets.length) lines.push(`Market partitions: ${markets.join(', ')}`);
   }
   const jobs = Array.isArray(payload?.jobs) ? payload.jobs : [];
   if (jobs.length > 0) {

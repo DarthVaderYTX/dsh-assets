@@ -73,11 +73,6 @@ class StorageLayout:
     data_dir: Path
 
     @property
-    def market_dir(self) -> Path:
-        """Per-code/per-date market JSONL tree."""
-        return self.data_dir / MARKET_DIR_NAME
-
-    @property
     def state_dir(self) -> Path:
         """Application/reference/news state JSONL tree."""
         return self.data_dir / STATE_DIR_NAME
@@ -92,6 +87,15 @@ class StorageLayout:
         """Canonical warehouse state JSONL directory."""
         return self.state_dir / WAREHOUSE_STATE_NAME
 
+    def market_dirs(self) -> list[Path]:
+        """Return top-level exchange MIC partitions (``XNAS``, ``XSHG``, ...)."""
+        if not self.data_dir.is_dir():
+            return []
+        return sorted(
+            path for path in self.data_dir.iterdir()
+            if path.is_dir() and path.name != STATE_DIR_NAME
+        )
+
     @property
     def runtime_file(self) -> Path:
         return self.data_dir / RUNTIME_FILE_NAME
@@ -101,9 +105,8 @@ class StorageLayout:
         return self.data_dir / LOCK_FILE_NAME
 
     def ensure(self) -> "StorageLayout":
-        """Create the data, market and state directories (idempotent)."""
+        """Create the data and state directories (idempotent)."""
         self.data_dir.mkdir(parents=True, exist_ok=True)
-        self.market_dir.mkdir(parents=True, exist_ok=True)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.warehouse_dir.mkdir(parents=True, exist_ok=True)
         return self
@@ -112,7 +115,6 @@ class StorageLayout:
         """Serializable path map for diagnostics."""
         return {
             "data_dir": str(self.data_dir),
-            "market_dir": str(self.market_dir),
             "state_dir": str(self.state_dir),
             "cache_dir": str(self.cache_dir),
             "warehouse_dir": str(self.warehouse_dir),
@@ -248,6 +250,13 @@ def _jsonl_stats(root: Path) -> dict[str, Any]:
 def storage_info(data_dir: str | os.PathLike[str]) -> dict[str, Any]:
     """Return platform-neutral JSONL storage diagnostics for the Data API."""
     storage = layout(data_dir)
+    partitions = storage.market_dirs()
+    market_files = 0
+    market_bytes = 0
+    for partition in partitions:
+        stats = _jsonl_stats(partition)
+        market_files += int(stats["files"])
+        market_bytes += int(stats["bytes"])
     return {
         "format": "jsonl",
         "platform": sys.platform,
@@ -255,12 +264,17 @@ def storage_info(data_dir: str | os.PathLike[str]) -> dict[str, Any]:
         "python": sys.version.split()[0],
         "path_separator": os.sep,
         "paths": storage.as_dict(),
-        "market": _jsonl_stats(storage.market_dir),
+        "markets": [path.name for path in partitions],
+        "market": {
+            "files": market_files,
+            "bytes": market_bytes,
+            "partitions": len(partitions),
+            "exists": bool(partitions),
+        },
         "cache": _jsonl_stats(storage.cache_dir),
         "warehouse": _jsonl_stats(storage.warehouse_dir),
         "exists": {
             "data_dir": storage.data_dir.is_dir(),
-            "market_dir": storage.market_dir.is_dir(),
             "state_dir": storage.state_dir.is_dir(),
             "runtime_file": storage.runtime_file.is_file(),
             "lock_file": storage.lock_file.is_file(),

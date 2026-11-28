@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 from market_monitor.data.warehouse import DataWarehouse
+from market_monitor.jsonl_io import append_jsonl, state_path
 from market_monitor.storage import (
     StorageLayout,
     acquire_lock,
@@ -31,16 +32,15 @@ class StorageLayoutTests(unittest.TestCase):
             storage = layout(root)
             self.assertIsInstance(storage, StorageLayout)
             self.assertEqual(storage.data_dir, root.absolute())
-            self.assertEqual(storage.market_dir.name, "market")
             self.assertEqual(storage.state_dir.name, "state")
             self.assertEqual(storage.cache_dir.name, "cache")
             self.assertEqual(storage.warehouse_dir.name, "warehouse")
             self.assertEqual(storage.runtime_file.name, "runtime.json")
             self.assertEqual(storage.lock_file.name, "sidecar.lock")
-            self.assertEqual(storage.market_dir.parent, root.absolute())
+            self.assertEqual(storage.state_dir.parent, root.absolute())
+            self.assertEqual(storage.market_dirs(), [])
             storage.ensure()
             self.assertTrue(root.is_dir())
-            self.assertTrue(storage.market_dir.is_dir())
             self.assertTrue(storage.cache_dir.is_dir())
 
     def test_resolve_data_dir_expands_home_and_defaults(self) -> None:
@@ -70,7 +70,8 @@ class StorageLayoutTests(unittest.TestCase):
             self.assertEqual(info["format"], "jsonl")
             self.assertNotIn("sqlite", info)
             self.assertEqual(info["paths"]["data_dir"], str(storage.data_dir))
-            self.assertEqual(info["paths"]["market_dir"], str(storage.market_dir))
+            self.assertEqual(info["markets"], [])
+            self.assertEqual(info["market"]["partitions"], 0)
             self.assertEqual(info["paths"]["cache_dir"], str(storage.cache_dir))
             self.assertIn("data_dir", info["exists"])
 
@@ -185,6 +186,10 @@ class JsonlPersistenceTests(unittest.TestCase):
     def test_cache_and_warehouse_reopen_from_a_unicode_path(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             storage = layout(Path(temp) / "数据 with spaces" / "market monitor").ensure()
+            append_jsonl(state_path(storage.data_dir, "warehouse", "ref_instrument"), {
+                "instrument_id": "INS:XNAS:AAPL", "symbol": "AAPL",
+                "provider_symbol": "AAPL", "mic": "XNAS",
+            })
             store = Store(storage.data_dir)
             try:
                 store.add_watch("AAPL", note="跨平台")
@@ -225,7 +230,7 @@ class JsonlPersistenceTests(unittest.TestCase):
             self.assertFalse(list(storage.data_dir.glob("*.db")))
             self.assertFalse(list(storage.data_dir.glob("*.db-wal")))
             self.assertTrue((storage.cache_dir / "watchlist.jsonl").is_file())
-            point = storage.market_dir / "AAPL" / "2026-11-24" / "points.jsonl"
+            point = storage.data_dir / "XNAS" / "AAPL" / "2026-11-24" / "points.jsonl"
             self.assertTrue(point.is_file())
             text = point.read_text(encoding="utf-8").strip()
             self.assertTrue(text.startswith("{"))

@@ -148,6 +148,9 @@ class ConstructorTests(WarehouseTestCase):
         self.addCleanup(warehouse.close)
         self.assertEqual(warehouse.path, ":memory:")
         self.assertIsNone(warehouse.data_root)
+        # In-memory mode does not create a market tree in this data root; the
+        # shared test fixture may already have an empty state directory.
+        self.assertFalse((self.root / "XNAS").exists())
         warehouse.upsert_exchanges([{"mic": "XNAS", "name": "Nasdaq"}])
         warehouse.upsert_bars([{
             "series_id": "INS:XNAS:AAPL", "interval": "1d", "ts": "2026-11-24",
@@ -163,7 +166,7 @@ class ConstructorTests(WarehouseTestCase):
             warehouse.get_quote_latest("INS:XNAS:AAPL")["price"], 1.5,
         )
         self.assertEqual(warehouse.table_counts()["bars"], 1)
-        self.assertEqual(list(self.root.iterdir()), [])
+        self.assertFalse((self.root / "XNAS").exists())
 
     def test_file_and_directory_paths_share_a_data_root(self) -> None:
         from_directory = JsonlWarehouse(self.root, now_fn=lambda: FIXED_EPOCH)
@@ -288,9 +291,9 @@ class MarketBarTests(WarehouseTestCase):
         self.assertEqual(
             self.warehouse.upsert_bars(self._daily_rows(), "yahoo-finance"), 2,
         )
-        path = self.root / "market" / "AAPL" / "2026-11-20" / "points.jsonl"
+        path = self.root / "XNAS" / "AAPL" / "2026-11-20" / "points.jsonl"
         self.assertTrue(path.is_file())
-        realtime = self.root / "market" / "AAPL" / "2026-11-20" / "realtime.jsonl"
+        realtime = self.root / "XNAS" / "AAPL" / "2026-11-20" / "realtime.jsonl"
         self.assertTrue(realtime.is_file())
         self.assertEqual(read_jsonl(realtime), [])
         records = read_jsonl(path)
@@ -359,7 +362,7 @@ class MarketBarTests(WarehouseTestCase):
             },
         ]
         self.assertEqual(self.warehouse.upsert_bars(rows, "sina-finance"), 2)
-        path = self.root / "market" / "AAPL" / "2026-11-25" / "realtime.jsonl"
+        path = self.root / "XNAS" / "AAPL" / "2026-11-25" / "realtime.jsonl"
         self.assertTrue(path.is_file())
         records = read_jsonl(path)
         self.assertEqual(
@@ -371,7 +374,7 @@ class MarketBarTests(WarehouseTestCase):
             )],
             ["2026-11-25T14:30:00Z"],
         )
-        points = self.root / "market" / "AAPL" / "2026-11-25" / "points.jsonl"
+        points = self.root / "XNAS" / "AAPL" / "2026-11-25" / "points.jsonl"
         self.assertTrue(points.is_file())
         self.assertEqual(read_jsonl(points), [])
 
@@ -393,7 +396,7 @@ class MarketBarTests(WarehouseTestCase):
                 "low": 10.0, "close": 11.5, "volume": 200,
             }],
         )
-        realtime = self.root / "market" / "AAPL" / "2026-11-25" / "realtime.jsonl"
+        realtime = self.root / "XNAS" / "AAPL" / "2026-11-25" / "realtime.jsonl"
         self.assertTrue(realtime.is_file())
         self.assertEqual(
             [row["interval"] for row in read_jsonl(realtime)], ["5m"],
@@ -468,7 +471,7 @@ class QuoteTests(WarehouseTestCase):
         self.assertEqual(quote["observed_at"], "2026-11-25T18:00:00Z")
         self.assertEqual(self.warehouse.table_counts()["quote_latest"], 1)
 
-        path = self.root / "market" / "AAPL" / "2026-11-25" / "realtime.jsonl"
+        path = self.root / "XNAS" / "AAPL" / "2026-11-25" / "realtime.jsonl"
         records = read_jsonl(path)
         self.assertEqual([record["type"] for record in records], ["quote"])
         self.assertEqual(records[0]["series_id"], "INS:XNAS:AAPL")
@@ -508,7 +511,7 @@ class QuoteTests(WarehouseTestCase):
             "series_id": "INS:XNAS:AAPL", "ts": "2026-11-25T14:35:00Z",
             "price": 10.5, "observed_at": "2026-11-25T14:35:00Z",
         }])
-        path = self.root / "market" / "AAPL" / "2026-11-25" / "realtime.jsonl"
+        path = self.root / "XNAS" / "AAPL" / "2026-11-25" / "realtime.jsonl"
         records = read_jsonl(path)
         self.assertEqual(
             sorted(record["type"] for record in records), ["bar", "quote"],
@@ -1098,3 +1101,4 @@ class PruneTests(WarehouseTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

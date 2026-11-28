@@ -12,7 +12,7 @@ database, WAL journal or shared-memory sidecar file.
 
 ```
 <data-dir>/
-  market/
+  <MIC>/                    exchange partition (XNAS, XNYS, XSHG, XSHE, XHKG, XSHF, ...)
     <CODE>/
       <YYYY-MM-DD>/
         realtime.jsonl       real-time/intraday records for that code and day
@@ -40,6 +40,12 @@ database, WAL journal or shared-memory sidecar file.
   sidecar.lock                per-directory single-instance lock
 ```
 
+Market data is partitioned at the **top level by exchange MIC**, not collected
+under a single `market/` folder: `XNAS/AAPL/...` (Nasdaq), `XSHG/600547/...`
+(Shanghai), `XSHE/159915/...` (Shenzhen), `XHKG/0700/...` (Hong Kong),
+`XSHF/AU/...` (SHFE commodities), and so on. A future venue gets its own MIC
+partition without changing the file contract.
+
 Every line in a `.jsonl` file is one complete JSON object. Records are appended
 with a stable key; on reload the newest record wins. Deletions are persisted as
 a tombstone (`"_deleted": true`) and disappear on the next compaction.
@@ -52,11 +58,10 @@ a tombstone (`"_deleted": true`) and disappear on the next compaction.
   snapshots for that date.
 - Every date directory contains **both files**. If one density has no records
   for that date the corresponding file is present but empty, so consumers can
-  rely on the `market/<code>/<date>/{realtime,points}.jsonl` contract.
+  rely on the `<MIC>/<code>/<date>/{realtime,points}.jsonl` contract.
 - The two files are separate densities and are never merged. `1D` reads only
   `5m`, `5D` reads only `30m`, and `1M/3M/6M/1Y` read only `1d`.
-- A code directory name is the provider symbol, path-sanitised and stable
-  (`INS:XNAS:AAPL` → `AAPL`).
+- The exchange partition is the reference instrument MIC (`XNAS`, `XSHG`,`XSHE`, `XHKG`, ...); the code directory name is the provider symbol, path-sanitised and stable (`INS:XNAS:AAPL` -> `XNAS/AAPL`).
 
 The market index (`state/market/index.jsonl`) is a derived manifest used to load
 the large per-code/per-date tree quickly. It is regenerated automatically from
@@ -100,15 +105,17 @@ the market files if missing; it is not a second copy of the data.
   "platform": "win32",
   "paths": {
     "data_dir": "C:\\Users\\me\\.dsh\\market-monitor",
-    "market_dir": "C:\\Users\\me\\.dsh\\market-monitor\\market",
     "state_dir": "C:\\Users\\me\\.dsh\\market-monitor\\state",
     "cache_dir": "...\\state\\cache",
     "warehouse_dir": "...\\state\\warehouse"
   },
-  "market": {"files": 1200, "bytes": 1048576, "exists": true},
+  "markets": ["XNAS", "XSHG", "XSHE"],
+  "market": {
+    "files": 1200, "bytes": 1048576, "partitions": 3, "exists": true
+  },
   "cache": {"files": 8, "bytes": 4096, "exists": true},
   "warehouse": {"files": 18, "bytes": 2097152, "exists": true},
-  "exists": {"data_dir": true, "market_dir": true, "state_dir": true}
+  "exists": {"data_dir": true, "state_dir": true}
 }
 ```
 
@@ -122,3 +129,4 @@ the market files if missing; it is not a second copy of the data.
   the old files are not part of the runtime layout.
 - Never edit JSONL while the sidecar is writing to the same file. Stop the
   sidecar or use the API for mutations.
+
