@@ -263,18 +263,34 @@
       }, []);
 
       const applyLayout = useCallback(
-        (fit, clearSelection) => {
+        (fit, clearSelection, resetSizes = false) => {
           const nextDirection = directionRef.current;
-          const nextSizes = sizesRef.current;
-          const layout = layoutNodes(graphRef.current, moduleByIdRef.current, nextDirection, nextSizes);
           const current = draftRef.current;
+          let nextSizes = sizesRef.current;
+          if (resetSizes && current.graph.nodes.length) {
+            const defaults = current.graph.nodes.map((node) =>
+              nodeSizeFor(moduleByIdRef.current.get(node.moduleId), nextDirection),
+            );
+            const width = Math.max(...defaults.map((size) => size.width));
+            const height = Math.max(...defaults.map((size) => size.height));
+            nextSizes = new Map(current.graph.nodes.map((node) => [node.id, { width, height }]));
+          }
+          const layout = layoutNodes(current.graph, moduleByIdRef.current, nextDirection, nextSizes);
           onDraftChange({
             ...current,
             graph: {
               ...current.graph,
               nodes: current.graph.nodes.map((node) => {
                 const position = layout.get(node.id);
-                return position ? { ...node, x: position.x, y: position.y } : node;
+                const size = resetSizes ? nextSizes.get(node.id) : null;
+                return position
+                  ? {
+                      ...node,
+                      x: position.x,
+                      y: position.y,
+                      ...(size ? { width: size.width, height: size.height } : {}),
+                    }
+                  : node;
               }),
             },
           });
@@ -286,6 +302,7 @@
 
       const setDirection = (nextDirection) => {
         if (nextDirection === direction) return;
+        writeLayoutPreference(nextDirection);
         const current = draftRef.current;
         const nextSizes = new Map(
           current.graph.nodes.map((node) => [
@@ -1215,6 +1232,7 @@
                   const requiredInputs = new Set(module && Array.isArray(module.requiredInputs) ? module.requiredInputs : []);
                   const moduleName = module ? module.name : node.moduleId;
                   const nodeSub = moduleName;
+                  const role = effectiveNodeRole(node, module);
                   const infoTitle = [
                     `id=${node.moduleId}`,
                     ...nodeInfoPairs(module, node).map(([key, value]) => `${key}=${value}`),
@@ -1227,6 +1245,7 @@
                       className: 'ath-node-card',
                       'data-selected': selected ? 'true' : 'false',
                       'data-kind': module ? module.kind : 'command',
+                      'data-role': role,
                       'data-direction': direction,
                       title: infoTitle,
                       style: { left: position.x, top: position.y, width: size.width, height: size.height },
@@ -1237,7 +1256,7 @@
                       'div',
                       { className: 'ath-node-head' },
                       h('span', { className: 'ath-node-title' }, node.label || (module ? module.name : node.moduleId)),
-                      module && module.kind !== 'command' ? h('span', { className: 'ath-node-tag' }, t(`modules.kind.${module.kind}`)) : null,
+                      module ? h('span', { className: 'ath-node-tag' }, t(`nodeRole.${role}`)) : null,
                       h('span', { className: 'ath-node-sub' }, nodeSub),
                     ),
                     h(NodeInfo, { node, module, rows, direction, height: size.height }),
@@ -1265,9 +1284,7 @@
                                     `${port}${requiredInputs.has(port) ? ' *' : ''}`,
                                   ),
                                 )
-                              : ports.outputs.length
-                                ? null
-                                : h('span', { className: 'ath-vport-empty' }, t('canvas.noPorts')),
+                              : null,
                           ),
                           h(
                             'div',
@@ -1329,7 +1346,7 @@
                               ),
                             ),
                           )
-                        : h('div', { className: 'ath-node-noports' }, t('canvas.noPorts')),
+                        : null,
                     ports.inputs.map((port, index) =>
                       h('div', {
                         key: `in-${port}`,
@@ -1435,7 +1452,16 @@
                 ),
                 h('span', { className: 'ath-tool-sep' }),
                 h('button', { type: 'button', className: 'ath-btn ath-btn-ghost', onClick: () => applyLayout(false, false) }, t('canvas.tidy')),
-                h('button', { type: 'button', className: 'ath-btn ath-btn-ghost', onClick: () => applyLayout(true, true) }, t('canvas.reset')),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'ath-btn ath-btn-ghost',
+                    onClick: () => applyLayout(true, true, true),
+                    title: t('canvas.resetHint'),
+                  },
+                  t('canvas.reset'),
+                ),
                 selectedCount
                   ? h(
                       'button',
@@ -1623,13 +1649,22 @@
                               )
                             : null,
                         ),
-                        h(
-                          'div',
-                          { className: 'ath-hint' },
-                          `${t('canvas.inputs')}: ${ports.inputs.length ? ports.inputs.join(', ') : t('canvas.none')} · ${t(
-                            'canvas.outputs',
-                          )}: ${ports.outputs.length ? ports.outputs.join(', ') : t('canvas.none')}`,
-                        ),
+                        ports.inputs.length || ports.outputs.length
+                          ? h(
+                              'div',
+                              { className: 'ath-hint' },
+                              [
+                                ports.inputs.length
+                                  ? `${t('canvas.inputs')}: ${ports.inputs.join(', ')}`
+                                  : null,
+                                ports.outputs.length
+                                  ? `${t('canvas.outputs')}: ${ports.outputs.join(', ')}`
+                                  : null,
+                              ]
+                                .filter(Boolean)
+                                .join(' · '),
+                            )
+                          : null,
                         h(
                           'div',
                           { className: 'ath-param-summary' },
@@ -1654,6 +1689,24 @@
                         maxLength: 120,
                         onChange: (event) => patchNode(singleNode.id, { label: event.target.value }),
                       }),
+                    ),
+                    h(
+                      'div',
+                      { className: 'ath-field' },
+                      h('label', { className: 'ath-label' }, t('graphs.nodeRole')),
+                      h(
+                        'select',
+                        {
+                          className: 'ath-select',
+                          value: NODE_ROLE_IDS.includes(singleNode.role) ? singleNode.role : '',
+                          onChange: (event) => patchNode(singleNode.id, { role: event.target.value }),
+                        },
+                        h('option', { value: '' }, t('graphs.nodeRoleDefault')),
+                        NODE_ROLE_IDS.map((role) =>
+                          h('option', { key: role, value: role }, t(`nodeRole.${role}`)),
+                        ),
+                      ),
+                      h('div', { className: 'ath-hint', style: { marginTop: 4 } }, t('graphs.nodeRoleHint')),
                     ),
                     h(
                       'div',

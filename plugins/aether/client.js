@@ -149,6 +149,8 @@ window.__ModuleLoader__.load({
       'graphs.subtitle': '实验是一张有向无环图：添加模块使用、连接输入输出端口，保存后可以运行。',
       'graphs.empty': '还没有实验。新建一个，添加模块并用端口连线。',
       'graphs.new': '新建实验',
+      'graphs.demo': '示例实验',
+      'graphs.demoCreating': '生成中…',
       'graphs.open': '打开实验',
       'graphs.copyId': '复制实验 id',
       'graphs.deleteExperiment': '删除实验',
@@ -163,6 +165,17 @@ window.__ModuleLoader__.load({
       'graphs.nodeLabel': '显示名称',
       'graphs.nodeLabelPlaceholder': '默认使用模块名称',
       'graphs.nodeModule': '使用模块',
+      'graphs.nodeRole': '节点类型',
+      'graphs.nodeRoleDefault': '默认（按模块类型）',
+      'graphs.nodeRoleHint': '仅影响画布颜色与标签，不改变执行逻辑。',
+      'nodeRole.input': '输入',
+      'nodeRole.process': '处理',
+      'nodeRole.validate': '校验',
+      'nodeRole.transform': '转换',
+      'nodeRole.aggregate': '聚合',
+      'nodeRole.output': '输出',
+      'nodeRole.notify': '通知',
+      'nodeRole.subgraph': '子图',
       'graphs.nodeDeps': '连线',
       'graphs.addDep': '添加连线',
       'graphs.depPlaceholder': '选择上游模块',
@@ -191,6 +204,7 @@ window.__ModuleLoader__.load({
       'graphs.removeEdge': '删除连线',
       'canvas.tidy': '整理',
       'canvas.reset': '复位',
+      'canvas.resetHint': '复位布局并统一节点大小',
       'canvas.zoomIn': '放大',
       'canvas.zoomOut': '缩小',
       'canvas.zoomReset': '恢复 100%',
@@ -360,6 +374,7 @@ window.__ModuleLoader__.load({
       'common.paramValue': '值',
       'common.noParams': '没有参数',
       'toast.saved': '已保存',
+      'toast.demoCreated': '已生成示例实验',
       'toast.savedAs': '已另存为新实验「{name}」',
       'toast.mergedSubgraph': '已合并为子图，保存实验后生效',
       'toast.flattenedSubgraph': '已展平子图，保存实验后生效',
@@ -538,6 +553,8 @@ window.__ModuleLoader__.load({
       'graphs.subtitle': 'An experiment is a DAG: add module usages, connect input and output ports, save, then run it.',
       'graphs.empty': 'No experiments yet. Create one, add modules and connect their ports.',
       'graphs.new': 'New experiment',
+      'graphs.demo': 'Demo experiment',
+      'graphs.demoCreating': 'Creating…',
       'graphs.open': 'Open experiment',
       'graphs.copyId': 'Copy experiment id',
       'graphs.deleteExperiment': 'Delete experiment',
@@ -552,6 +569,17 @@ window.__ModuleLoader__.load({
       'graphs.nodeLabel': 'Display name',
       'graphs.nodeLabelPlaceholder': 'Defaults to the module name',
       'graphs.nodeModule': 'Module usage',
+      'graphs.nodeRole': 'Node type',
+      'graphs.nodeRoleDefault': 'Default (by module kind)',
+      'graphs.nodeRoleHint': 'Only changes canvas color and label; execution semantics are unchanged.',
+      'nodeRole.input': 'Input',
+      'nodeRole.process': 'Process',
+      'nodeRole.validate': 'Validate',
+      'nodeRole.transform': 'Transform',
+      'nodeRole.aggregate': 'Aggregate',
+      'nodeRole.output': 'Output',
+      'nodeRole.notify': 'Notify',
+      'nodeRole.subgraph': 'Subgraph',
       'graphs.nodeDeps': 'Connections',
       'graphs.addDep': 'Add connection',
       'graphs.depPlaceholder': 'Choose an upstream module',
@@ -580,6 +608,7 @@ window.__ModuleLoader__.load({
       'graphs.removeEdge': 'Remove edge',
       'canvas.tidy': 'Tidy',
       'canvas.reset': 'Reset',
+      'canvas.resetHint': 'Reset layout and unify node sizes',
       'canvas.zoomIn': 'Zoom in',
       'canvas.zoomOut': 'Zoom out',
       'canvas.zoomReset': 'Reset to 100%',
@@ -749,6 +778,7 @@ window.__ModuleLoader__.load({
       'common.paramValue': 'Value',
       'common.noParams': 'No parameters',
       'toast.saved': 'Saved',
+      'toast.demoCreated': 'Demo experiment created',
       'toast.savedAs': 'Saved as a new experiment: {name}',
       'toast.mergedSubgraph': 'Merged into a subgraph; save the experiment to apply',
       'toast.flattenedSubgraph': 'Subgraph flattened; save the experiment to apply',
@@ -801,27 +831,37 @@ window.__ModuleLoader__.load({
 
     const STYLE = `
 .ath-root {
-  --ath-accent: #64748b;
-  --ath-accent-strong: #475569;
-  --ath-accent-soft: rgba(100, 116, 139, 0.10);
-  --ath-green: #22c55e;
-  --ath-yellow: #facc15;
-  --ath-red: #ef4444;
-  --ath-gray: #9ca3af;
-  --ath-green-40: rgba(34, 197, 94, 0.4);
-  --ath-yellow-40: rgba(250, 204, 21, 0.4);
-  --ath-red-40: rgba(239, 68, 68, 0.4);
-  --ath-gray-40: rgba(156, 163, 175, 0.4);
-  --ath-green-ink: #15803d;
-  --ath-yellow-ink: #a16207;
-  --ath-red-ink: #b91c1c;
-  --ath-gray-ink: #4b5563;
-  --ath-dataset-ink: #1e3a8a;
-  --ath-dataset: #1d4ed8;
-  --ath-dataset-40: rgba(29, 78, 216, 0.4);
-  --ath-edge: color-mix(in srgb, var(--dsw-alias-border-l2) 72%, transparent);
-  --ath-border-soft: color-mix(in srgb, var(--dsw-alias-border-l1) 82%, transparent);
-  --ath-shadow-soft: 0 2px 10px rgba(32, 43, 61, .05);
+  --ath-accent: #1456f0;
+  --ath-accent-strong: #0e3fbf;
+  --ath-accent-soft: #e8eefe;
+  --ath-green: #35bd4b;
+  --ath-yellow: #ffc60a;
+  --ath-red: #f54a45;
+  --ath-gray: #8f959e;
+  --ath-green-40: rgba(53, 189, 75, 0.4);
+  --ath-yellow-40: rgba(255, 198, 10, 0.4);
+  --ath-red-40: rgba(245, 74, 69, 0.4);
+  --ath-gray-40: rgba(143, 149, 158, 0.4);
+  --ath-green-ink: #32a645;
+  --ath-yellow-ink: #8a5d00;
+  --ath-red-ink: #f54a45;
+  --ath-gray-ink: #646a73;
+  --ath-dataset-ink: #1456f0;
+  --ath-dataset: #336df4;
+  --ath-dataset-40: rgba(51, 109, 244, 0.4);
+  --ath-edge: #bbbfc4;
+  --ath-border-soft: #dee0e3;
+  --ath-shadow-soft: 0 2px 8px rgba(31, 35, 41, .06);
+  /* 飞书中性色 / 表面色，覆盖插件内部的 DSH 主题别名 */
+  --dsw-alias-bg-base: #f5f6f7;
+  --dsw-alias-bg-layer-1: #ffffff;
+  --dsw-alias-bg-layer-2: #eff0f1;
+  --dsw-alias-bg-overlay: #ffffff;
+  --dsw-alias-label-primary: #1f2329;
+  --dsw-alias-label-secondary: #646a73;
+  --dsw-alias-label-tertiary: #8f959e;
+  --dsw-alias-border-l1: #d0d3d6;
+  --dsw-alias-border-l2: #dee0e3;
   height: 100%;
   min-height: 520px;
   display: flex;
@@ -1000,19 +1040,34 @@ window.__ModuleLoader__.load({
   display: inline-flex; align-items: center; gap: 5px; font-size: 11px; white-space: nowrap;
   padding: 1px 7px; border-radius: 999px; border: 1px solid transparent; font-weight: 500;
 }
-.ath-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.ath-status::before {
+  content: ""; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--ath-status-dot, currentColor);
+}
 .ath-status[data-status="running"] {
-  color: var(--ath-yellow-ink); background: var(--ath-yellow-40); border-color: var(--ath-yellow-40);
+  --ath-status-dot: var(--ath-yellow);
+  color: var(--ath-yellow-ink);
+  background: color-mix(in srgb, var(--ath-yellow) 14%, #fff);
+  border-color: color-mix(in srgb, var(--ath-yellow) 30%, #dee0e3);
 }
 .ath-status[data-status="succeeded"] {
-  color: var(--ath-green-ink); background: var(--ath-green-40); border-color: var(--ath-green-40);
+  --ath-status-dot: var(--ath-green);
+  color: var(--ath-green-ink);
+  background: color-mix(in srgb, var(--ath-green) 12%, #fff);
+  border-color: color-mix(in srgb, var(--ath-green) 24%, #dee0e3);
 }
 .ath-status[data-status="failed"] {
-  color: var(--ath-red-ink); background: var(--ath-red-40); border-color: var(--ath-red-40);
+  --ath-status-dot: var(--ath-red);
+  color: var(--ath-red-ink);
+  background: color-mix(in srgb, var(--ath-red) 12%, #fff);
+  border-color: color-mix(in srgb, var(--ath-red) 24%, #dee0e3);
 }
 .ath-status[data-status="pending"], .ath-status[data-status="skipped"],
 .ath-status[data-status="cancelled"] {
-  color: var(--ath-gray-ink); background: var(--ath-gray-40); border-color: var(--ath-gray-40);
+  --ath-status-dot: var(--ath-gray);
+  color: var(--ath-gray-ink);
+  background: color-mix(in srgb, var(--ath-gray) 10%, #fff);
+  border-color: color-mix(in srgb, var(--ath-gray) 22%, #dee0e3);
 }
 .ath-muted { color: var(--dsw-alias-label-secondary); }
 .ath-error { color: var(--ath-red); font-size: 12px; }
@@ -1041,10 +1096,13 @@ window.__ModuleLoader__.load({
 .ath-hint { font-size: 11px; color: var(--dsw-alias-label-secondary); line-height: 1.5; }
 .ath-input, .ath-select, .ath-textarea {
   width: 100%; border: 1px solid var(--dsw-alias-border-l1);
-  background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary);
   border-radius: 8px; padding: 7px 9px; font-size: 12.5px;
 }
-.ath-input:focus, .ath-select:focus, .ath-textarea:focus { outline: 2px solid rgba(100, 116, 139, .22); outline-offset: -1px; border-color: #94a3b8; }
+.ath-input:focus, .ath-select:focus, .ath-textarea:focus {
+  outline: 2px solid rgba(20, 86, 240, .22); outline-offset: -1px;
+  border-color: var(--ath-accent);
+}
 .ath-textarea { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11.5px; line-height: 1.65; resize: vertical; min-height: 96px; }
 .ath-mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
 .ath-row { display: flex; align-items: center; gap: 8px; }
@@ -1056,7 +1114,10 @@ window.__ModuleLoader__.load({
   color: var(--dsw-alias-label-secondary); border-radius: 999px;
   padding: 3px 10px; font-size: 11.5px; cursor: pointer;
 }
-.ath-chip[data-active="true"] { color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); font-weight: 600; }
+.ath-chip[data-active="true"] {
+  color: var(--ath-accent-strong); border-color: color-mix(in srgb, var(--ath-accent) 35%, var(--dsw-alias-border-l1));
+  background: var(--ath-accent-soft); font-weight: 600;
+}
 .ath-empty {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
   min-height: 220px; padding: 28px; text-align: center;
@@ -1078,15 +1139,18 @@ window.__ModuleLoader__.load({
 }
 .ath-run-item:last-child { border-bottom: 0; }
 .ath-run-item:hover { background: var(--dsw-alias-bg-layer-2); }
-.ath-run-item[data-active="true"] { background: var(--dsw-alias-bg-layer-2); box-shadow: inset 2px 0 0 #94a3b8; }
+.ath-run-item[data-active="true"] { background: var(--ath-accent-soft); box-shadow: inset 2px 0 0 var(--ath-accent); }
 .ath-run-title { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; min-width: 0; }
 .ath-run-title > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ath-run-meta { display: flex; align-items: center; gap: 8px; font-size: 10.5px; color: var(--dsw-alias-label-secondary); }
 .ath-progress { height: 4px; border-radius: 999px; overflow: hidden; background: var(--dsw-alias-bg-layer-2); }
-.ath-progress > i { display: block; height: 100%; background: #64748b; transition: width .3s ease; }
+.ath-progress > i { display: block; height: 100%; background: var(--ath-accent); transition: width .3s ease; }
+.ath-progress[data-status="running"] > i { background: var(--ath-yellow); }
 .ath-progress[data-status="succeeded"] > i { background: var(--ath-green); }
 .ath-progress[data-status="failed"] > i { background: var(--ath-red); }
-.ath-progress[data-status="cancelled"] > i { background: var(--ath-gray); }
+.ath-progress[data-status="pending"] > i,
+.ath-progress[data-status="cancelled"] > i,
+.ath-progress[data-status="skipped"] > i { background: var(--ath-gray); }
 .ath-detail { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .ath-detail-head { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
 .ath-detail-title { margin: 0; font-size: 16px; font-weight: 650; overflow-wrap: anywhere; }
@@ -1107,7 +1171,7 @@ window.__ModuleLoader__.load({
 .ath-node-kv { font-size: 8.5px; color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ath-resize-handle {
   position: absolute; z-index: 4; width: 9px; height: 9px; border-radius: 2px;
-  background: var(--dsw-alias-bg-overlay); border: 1px solid #64748b;
+  background: var(--dsw-alias-bg-overlay); border: 1px solid var(--ath-edge);
   box-shadow: 0 1px 2px rgba(15, 23, 42, .12);
 }
 .ath-resize-nw { left: -5px; top: -5px; cursor: nwse-resize; }
@@ -1122,7 +1186,7 @@ window.__ModuleLoader__.load({
 .ath-check { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--dsw-alias-label-primary); cursor: pointer; }
 .ath-check input { accent-color: var(--ath-accent); }
 .ath-chip-radio { display: inline-flex; align-items: center; gap: 5px; position: relative; }
-.ath-chip-radio:focus-within { outline: 2px solid rgba(100, 116, 139, .22); outline-offset: 1px; }
+.ath-chip-radio:focus-within { outline: 2px solid rgba(20, 86, 240, .22); outline-offset: 1px; }
 .ath-radio-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .ath-type-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .ath-type-card {
@@ -1141,7 +1205,7 @@ window.__ModuleLoader__.load({
 .ath-module-desc { font-size: 11.5px; color: var(--dsw-alias-label-secondary); min-height: 34px; overflow-wrap: anywhere; }
 .ath-graph-card { width: 100%; text-align: left; color: inherit; cursor: pointer; appearance: none; }
 .ath-graph-card:hover { background: var(--dsw-alias-bg-layer-2); }
-.ath-graph-card:focus-visible { outline: 2px solid rgba(100, 116, 139, .28); outline-offset: 1px; }
+.ath-graph-card:focus-visible { outline: 2px solid rgba(20, 86, 240, .32); outline-offset: 1px; }
 .ath-graph-id, .ath-module-id { font-size: 10px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
 .ath-module-foot { display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 3px; }
 .ath-module-foot .ath-actions { margin-left: auto; }
@@ -1329,9 +1393,12 @@ window.__ModuleLoader__.load({
 .ath-seg-btn[data-active="true"] {
   background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font-weight: 600;
 }
-.ath-layout-toggle { background: #fff; border-color: #d1d5db; }
-.ath-layout-toggle .ath-seg-btn { background: #fff; color: #4b5563; }
-.ath-layout-toggle .ath-seg-btn[data-active="true"] { background: #fff; color: #111827; box-shadow: inset 0 0 0 1px #d1d5db; }
+.ath-layout-toggle { background: var(--dsw-alias-bg-layer-1); border-color: var(--dsw-alias-border-l1); }
+.ath-layout-toggle .ath-seg-btn { background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-secondary); }
+.ath-layout-toggle .ath-seg-btn[data-active="true"] {
+  background: var(--ath-accent-soft); color: var(--ath-accent-strong);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ath-accent) 30%, transparent);
+}
 .ath-palette {
   display: flex; flex-direction: column; gap: 7px; flex: 0 0 auto;
   min-height: 0; max-height: calc(100% - 160px);
@@ -1536,39 +1603,42 @@ window.__ModuleLoader__.load({
   position: fixed; inset: 0; z-index: 1410;
   display: flex; align-items: flex-start; justify-content: center;
   padding: 8vh 16px 16px;
-  background: rgba(35, 47, 62, .26);
+  background: rgba(31, 35, 41, .28);
   backdrop-filter: blur(2px);
 }
 .ath-modal {
   width: min(620px, 100%); max-height: 84vh; display: flex; flex-direction: column;
   background: var(--dsw-alias-bg-overlay); color: var(--dsw-alias-label-primary);
   border: 1px solid var(--ath-border-soft); border-radius: 14px;
-  box-shadow: 0 10px 30px rgba(32, 43, 61, .12);
+  box-shadow: 0 10px 30px rgba(31, 35, 41, .16);
   overflow: hidden;
 }
 .ath-modal[data-wide="true"] { width: min(860px, 100%); }
-.ath-modal.ath-resource-modal { background: #fff; color: #111827; }
-.ath-resource-modal .ath-modal-head { border-bottom-color: #e5e7eb; }
-.ath-resource-modal .ath-modal-head h3 { color: #111827; }
-.ath-resource-modal .ath-modal-foot { background: #fff; border-top-color: #e5e7eb; }
-.ath-resource-modal .ath-label { color: #374151; }
-.ath-resource-modal .ath-hint { color: #6b7280; }
-.ath-resource-modal .ath-chip { color: #4b5563; }
-.ath-resource-modal .ath-chip[data-active="true"] { color: #111827; background: #f3f4f6; border-color: #9ca3af; }
-.ath-resource-modal .ath-asset-chip { background: #f9fafb; }
-.ath-resource-modal .ath-btn-ghost { color: #374151; }
-.ath-resource-modal .ath-icon-btn { color: #6b7280; }
-.ath-resource-modal .ath-icon-btn:hover { color: #111827; background: #f3f4f6; border-color: #d1d5db; }
+.ath-modal.ath-resource-modal { background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); }
+.ath-resource-modal .ath-modal-head { border-bottom-color: var(--dsw-alias-border-l1); }
+.ath-resource-modal .ath-modal-head h3 { color: var(--dsw-alias-label-primary); }
+.ath-resource-modal .ath-modal-foot { background: var(--dsw-alias-bg-layer-1); border-top-color: var(--dsw-alias-border-l1); }
+.ath-resource-modal .ath-label { color: var(--dsw-alias-label-secondary); }
+.ath-resource-modal .ath-hint { color: var(--dsw-alias-label-secondary); }
+.ath-resource-modal .ath-chip { color: var(--dsw-alias-label-secondary); }
+.ath-resource-modal .ath-chip[data-active="true"] {
+  color: var(--ath-accent-strong); background: var(--ath-accent-soft);
+  border-color: color-mix(in srgb, var(--ath-accent) 35%, var(--dsw-alias-border-l1));
+}
+.ath-resource-modal .ath-asset-chip { background: var(--dsw-alias-bg-layer-2); }
+.ath-resource-modal .ath-btn-ghost { color: var(--dsw-alias-label-secondary); }
+.ath-resource-modal .ath-icon-btn { color: var(--dsw-alias-label-secondary); }
+.ath-resource-modal .ath-icon-btn:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2); border-color: var(--dsw-alias-border-l1); }
 .ath-resource-modal .ath-input,
-.ath-resource-modal .ath-select { background: #fff; color: #111827; border-color: #d1d5db; }
+.ath-resource-modal .ath-select { background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l1); }
 .ath-resource-config-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .ath-resource-config {
-  padding: 10px; border: 1px solid #e5e7eb; border-radius: 10px;
-  background: #f8fafc; box-shadow: none;
+  padding: 10px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px;
+  background: var(--dsw-alias-bg-layer-2); box-shadow: none;
 }
 .ath-resource-config-wide { grid-column: 1 / -1; }
 .ath-resource-config-head { display: flex; align-items: center; gap: 6px; margin-bottom: 7px; }
-.ath-resource-config-head .ath-section-title { margin: 0; font-size: 12px; color: #111827; }
+.ath-resource-config-head .ath-section-title { margin: 0; font-size: 12px; color: var(--dsw-alias-label-primary); }
 .ath-resource-config-head .ath-hint { margin-left: auto; }
 .ath-resource-config-head .ath-icon-btn { width: 22px; height: 22px; }
 .ath-resource-config-row {
@@ -1642,6 +1712,159 @@ window.__ModuleLoader__.load({
   .ath-node-row { grid-template-columns: minmax(110px, 1.4fr) 84px 56px 52px; }
   .ath-node-row > :nth-child(2), .ath-node-row > :nth-child(4) { display: none; }
   .ath-grid-2 { grid-template-columns: minmax(0, 1fr); }
+}
+/* ---------------------------------------------------------- 节点风格 C：白底 + 左侧 8 色类型色条；运行画布用底色表示状态 */
+.ath-node-card {
+  --ath-node-rail: #35bd4b;
+  --ath-node-rail-ink: #1f2329;
+  border: 1px solid #dee0e3;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(31, 35, 41, .06);
+}
+.ath-node-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--ath-node-rail);
+  border-radius: 7px 0 0 7px;
+  pointer-events: none;
+  z-index: 0;
+}
+.ath-node-card[data-kind="dataset"] {
+  border-color: #dee0e3;
+  background: #fff;
+}
+.ath-node-card[data-kind="dataset"] .ath-node-head {
+  border-bottom-color: color-mix(in srgb, var(--ath-node-rail) 18%, transparent);
+}
+.ath-node-card[data-kind="dataset"] .ath-node-tag {
+  color: var(--ath-node-rail-ink);
+}
+.ath-node-card[data-role="input"] {
+  --ath-node-rail: #336df4;
+}
+.ath-node-card[data-role="process"] {
+  --ath-node-rail: #35bd4b;
+}
+.ath-node-card[data-role="validate"] {
+  --ath-node-rail: #f54a45;
+}
+.ath-node-card[data-role="transform"] {
+  --ath-node-rail: #ffc60a;
+}
+.ath-node-card[data-role="aggregate"] {
+  --ath-node-rail: #1fa18f;
+}
+.ath-node-card[data-role="output"] {
+  --ath-node-rail: #db7018;
+}
+.ath-node-card[data-role="notify"] {
+  --ath-node-rail: #df58a5;
+}
+.ath-node-card[data-role="subgraph"] {
+  --ath-node-rail: #8c55ec;
+}
+.ath-node-card .ath-node-head {
+  border-bottom-color: color-mix(in srgb, var(--ath-node-rail) 18%, transparent);
+}
+.ath-node-card:hover {
+  border-color: color-mix(in srgb, var(--ath-node-rail) 55%, #8f959e);
+}
+.ath-node-card .ath-node-tag {
+  color: var(--ath-node-rail-ink);
+  border-color: color-mix(in srgb, var(--ath-node-rail) 38%, #dee0e3);
+  background: color-mix(in srgb, var(--ath-node-rail) 8%, #fff);
+  border-radius: 999px;
+  padding: 0 5px;
+}
+.ath-node-card .ath-node-title {
+  color: #1f2329;
+}
+.ath-node-card .ath-node-sub {
+  color: #646a73;
+}
+.ath-node-card .ath-node-id,
+.ath-node-card .ath-node-kv {
+  color: #646a73;
+}
+.ath-node-card .ath-port-dot {
+  border-color: var(--ath-node-rail);
+}
+.ath-node-card .ath-port-dot.ath-port-required {
+  border-color: var(--ath-node-rail);
+  background: color-mix(in srgb, var(--ath-node-rail) 12%, #fff);
+}
+.ath-node-card[data-selected="true"] {
+  border-color: var(--ath-node-rail);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ath-node-rail) 26%, transparent);
+}
+
+/* 运行画布：底色统一白色；左侧色条表示类型，右上圆点表示状态 */
+.ath-node-card.ath-run-node[data-group="succeeded"] {
+  --ath-status: #35bd4b;
+  --ath-status-ink: #32a645;
+}
+.ath-node-card.ath-run-node[data-group="running"] {
+  --ath-status: #ffc60a;
+  --ath-status-ink: #8a5d00;
+}
+.ath-node-card.ath-run-node[data-group="failed"] {
+  --ath-status: #f54a45;
+  --ath-status-ink: #f54a45;
+}
+.ath-node-card.ath-run-node[data-group="pending"] {
+  --ath-status: #8f959e;
+  --ath-status-ink: #646a73;
+}
+.ath-node-card.ath-run-node[data-group="dataset"] {
+  --ath-status: #8f959e;
+  --ath-status-ink: #646a73;
+}
+.ath-node-card.ath-run-node {
+  border-color: #dee0e3;
+  background: #fff;
+}
+.ath-node-card.ath-run-node:hover {
+  border-color: #8f959e;
+}
+.ath-node-card.ath-run-node .ath-node-head {
+  padding-right: 22px;
+  border-bottom-color: color-mix(in srgb, var(--ath-node-rail) 18%, transparent);
+}
+.ath-node-card.ath-run-node .ath-node-sub {
+  color: var(--ath-status-ink);
+  font-weight: 600;
+}
+.ath-node-card.ath-run-node[data-kind="dataset"] .ath-node-sub {
+  color: var(--ath-node-rail-ink);
+}
+.ath-node-card.ath-run-node .ath-port-dot {
+  border-color: var(--ath-node-rail);
+}
+.ath-node-card.ath-run-node[data-selected="true"] {
+  border-color: var(--ath-node-rail);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ath-node-rail) 26%, transparent);
+}
+.ath-node-card.ath-run-node[data-kind="dataset"]:hover {
+  border-color: #8f959e;
+}
+.ath-run-status-dot {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ath-status);
+  box-shadow: 0 0 0 2px #fff, 0 0 0 3px color-mix(in srgb, var(--ath-status) 24%, transparent);
+  z-index: 3;
+}
+.ath-node-card.ath-run-node[data-group="running"] .ath-run-status-dot {
+  animation: ath-run-pulse 1.8s ease-out infinite;
 }
     `;
 
@@ -1766,6 +1989,42 @@ window.__ModuleLoader__.load({
       }
       return id;
     }
+
+    const NODE_ROLE_IDS = [
+      'input',
+      'process',
+      'validate',
+      'transform',
+      'aggregate',
+      'output',
+      'notify',
+      'subgraph',
+    ];
+
+    function effectiveNodeRole(node, module) {
+      const role = node && NODE_ROLE_IDS.includes(node.role) ? node.role : '';
+      if (role) return role;
+      if (module && module.kind === 'dataset') return 'input';
+      if (module && module.kind === 'graph') return 'subgraph';
+      return 'process';
+    }
+
+    function readLayoutPreference() {
+      try {
+        return localStorage.getItem('aether.layout') === 'horizontal' ? 'horizontal' : 'vertical';
+      } catch {
+        return 'vertical';
+      }
+    }
+
+    function writeLayoutPreference(direction) {
+      try {
+        localStorage.setItem('aether.layout', direction === 'horizontal' ? 'horizontal' : 'vertical');
+      } catch {
+        // localStorage may be unavailable; layout still works for this tab.
+      }
+    }
+
 
     function clone(value) {
       return JSON.parse(JSON.stringify(value));
@@ -3523,7 +3782,7 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
     // ---------------------------------------------------------- 图列表
 
 // ---- client/src/55-graphs.js ----
-    function GraphsView({ t, data, onNew, onEdit, onCopy, onDelete }) {
+    function GraphsView({ t, data, onNew, onDemo, demoSaving, onEdit, onCopy, onDelete }) {
       const [menu, setMenu] = useState(null);
       const showMenu = (graph, x, y) => {
         setMenu({
@@ -3553,6 +3812,11 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
             'div',
             { className: 'ath-actions' },
             h('button', { type: 'button', className: 'ath-btn ath-btn-primary', onClick: onNew }, t('graphs.new')),
+            h(
+              'button',
+              { type: 'button', className: 'ath-btn ath-btn-ghost', disabled: demoSaving, onClick: onDemo },
+              demoSaving ? t('graphs.demoCreating') : t('graphs.demo'),
+            ),
           ),
         ),
         (data.graphs || []).length === 0
@@ -4305,6 +4569,7 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
                   const position = positions.get(node.path) || { x: 0, y: 0 };
                   const size = sizes.get(node.path) || nodeSizeFor(module, direction, node);
                   const group = node.kind === 'dataset' ? 'dataset' : RUN_STATUS_GROUP[node.status] || 'pending';
+                  const role = effectiveNodeRole(node, module || { kind: node.kind });
                   const rows = Math.max(ports.inputs.length, ports.outputs.length);
                   const requiredInputs = new Set(module && Array.isArray(module.requiredInputs) ? module.requiredInputs : []);
                   return h(
@@ -4314,6 +4579,7 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
                       className: 'ath-node-card ath-run-node',
                       'data-selected': node.path === selectedPath ? 'true' : 'false',
                       'data-kind': node.kind || 'command',
+                      'data-role': role,
                       'data-direction': direction,
                       'data-group': group,
                       title: [
@@ -4336,11 +4602,16 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
                         });
                       },
                     },
+                    node.kind === 'dataset'
+                      ? null
+                      : h('span', {
+                          className: 'ath-run-status-dot',
+                          title: runStatusLabel(t, node.status),
+                        }),
                     h(
                       'div',
                       { className: 'ath-node-head' },
                       h('span', { className: 'ath-node-title' }, node.label || node.path),
-                      group === 'running' ? h('span', { className: 'ath-run-pulse' }) : null,
                       h(
                         'span',
                         { className: 'ath-node-sub' },
@@ -4528,11 +4799,17 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
                 type: 'button',
                 className: 'ath-btn ath-btn-ghost',
                 onClick: () => {
+                  const sizes = [...baseSizes.values()];
+                  const width = sizes.length ? Math.max(...sizes.map((size) => size.width)) : 200;
+                  const height = sizes.length ? Math.max(...sizes.map((size) => size.height)) : 94;
+                  const uniform = new Map(nodes.map((node) => [node.path, { width, height }]));
                   setOverrides({});
-                  setSizeOverrides({});
+                  setSizeOverrides(Object.fromEntries([...uniform]));
                   setSelectedPath('');
-                  requestAnimationFrame(() => fitTo(basePositions));
+                  const positions = layoutNodes(graphForLayout, modules, direction, uniform);
+                  requestAnimationFrame(() => fitTo(positions));
                 },
+                title: t('canvas.resetHint'),
               },
               t('canvas.reset'),
             ),
@@ -4898,18 +5175,34 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
       }, []);
 
       const applyLayout = useCallback(
-        (fit, clearSelection) => {
+        (fit, clearSelection, resetSizes = false) => {
           const nextDirection = directionRef.current;
-          const nextSizes = sizesRef.current;
-          const layout = layoutNodes(graphRef.current, moduleByIdRef.current, nextDirection, nextSizes);
           const current = draftRef.current;
+          let nextSizes = sizesRef.current;
+          if (resetSizes && current.graph.nodes.length) {
+            const defaults = current.graph.nodes.map((node) =>
+              nodeSizeFor(moduleByIdRef.current.get(node.moduleId), nextDirection),
+            );
+            const width = Math.max(...defaults.map((size) => size.width));
+            const height = Math.max(...defaults.map((size) => size.height));
+            nextSizes = new Map(current.graph.nodes.map((node) => [node.id, { width, height }]));
+          }
+          const layout = layoutNodes(current.graph, moduleByIdRef.current, nextDirection, nextSizes);
           onDraftChange({
             ...current,
             graph: {
               ...current.graph,
               nodes: current.graph.nodes.map((node) => {
                 const position = layout.get(node.id);
-                return position ? { ...node, x: position.x, y: position.y } : node;
+                const size = resetSizes ? nextSizes.get(node.id) : null;
+                return position
+                  ? {
+                      ...node,
+                      x: position.x,
+                      y: position.y,
+                      ...(size ? { width: size.width, height: size.height } : {}),
+                    }
+                  : node;
               }),
             },
           });
@@ -4921,6 +5214,7 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
 
       const setDirection = (nextDirection) => {
         if (nextDirection === direction) return;
+        writeLayoutPreference(nextDirection);
         const current = draftRef.current;
         const nextSizes = new Map(
           current.graph.nodes.map((node) => [
@@ -5850,6 +6144,7 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
                   const requiredInputs = new Set(module && Array.isArray(module.requiredInputs) ? module.requiredInputs : []);
                   const moduleName = module ? module.name : node.moduleId;
                   const nodeSub = moduleName;
+                  const role = effectiveNodeRole(node, module);
                   const infoTitle = [
                     `id=${node.moduleId}`,
                     ...nodeInfoPairs(module, node).map(([key, value]) => `${key}=${value}`),
@@ -5862,6 +6157,7 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
                       className: 'ath-node-card',
                       'data-selected': selected ? 'true' : 'false',
                       'data-kind': module ? module.kind : 'command',
+                      'data-role': role,
                       'data-direction': direction,
                       title: infoTitle,
                       style: { left: position.x, top: position.y, width: size.width, height: size.height },
@@ -5872,7 +6168,7 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
                       'div',
                       { className: 'ath-node-head' },
                       h('span', { className: 'ath-node-title' }, node.label || (module ? module.name : node.moduleId)),
-                      module && module.kind !== 'command' ? h('span', { className: 'ath-node-tag' }, t(`modules.kind.${module.kind}`)) : null,
+                      module ? h('span', { className: 'ath-node-tag' }, t(`nodeRole.${role}`)) : null,
                       h('span', { className: 'ath-node-sub' }, nodeSub),
                     ),
                     h(NodeInfo, { node, module, rows, direction, height: size.height }),
@@ -5900,9 +6196,7 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
                                     `${port}${requiredInputs.has(port) ? ' *' : ''}`,
                                   ),
                                 )
-                              : ports.outputs.length
-                                ? null
-                                : h('span', { className: 'ath-vport-empty' }, t('canvas.noPorts')),
+                              : null,
                           ),
                           h(
                             'div',
@@ -5964,7 +6258,7 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
                               ),
                             ),
                           )
-                        : h('div', { className: 'ath-node-noports' }, t('canvas.noPorts')),
+                        : null,
                     ports.inputs.map((port, index) =>
                       h('div', {
                         key: `in-${port}`,
@@ -6070,7 +6364,16 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
                 ),
                 h('span', { className: 'ath-tool-sep' }),
                 h('button', { type: 'button', className: 'ath-btn ath-btn-ghost', onClick: () => applyLayout(false, false) }, t('canvas.tidy')),
-                h('button', { type: 'button', className: 'ath-btn ath-btn-ghost', onClick: () => applyLayout(true, true) }, t('canvas.reset')),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'ath-btn ath-btn-ghost',
+                    onClick: () => applyLayout(true, true, true),
+                    title: t('canvas.resetHint'),
+                  },
+                  t('canvas.reset'),
+                ),
                 selectedCount
                   ? h(
                       'button',
@@ -6258,13 +6561,22 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
                               )
                             : null,
                         ),
-                        h(
-                          'div',
-                          { className: 'ath-hint' },
-                          `${t('canvas.inputs')}: ${ports.inputs.length ? ports.inputs.join(', ') : t('canvas.none')} · ${t(
-                            'canvas.outputs',
-                          )}: ${ports.outputs.length ? ports.outputs.join(', ') : t('canvas.none')}`,
-                        ),
+                        ports.inputs.length || ports.outputs.length
+                          ? h(
+                              'div',
+                              { className: 'ath-hint' },
+                              [
+                                ports.inputs.length
+                                  ? `${t('canvas.inputs')}: ${ports.inputs.join(', ')}`
+                                  : null,
+                                ports.outputs.length
+                                  ? `${t('canvas.outputs')}: ${ports.outputs.join(', ')}`
+                                  : null,
+                              ]
+                                .filter(Boolean)
+                                .join(' · '),
+                            )
+                          : null,
                         h(
                           'div',
                           { className: 'ath-param-summary' },
@@ -6289,6 +6601,24 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
                         maxLength: 120,
                         onChange: (event) => patchNode(singleNode.id, { label: event.target.value }),
                       }),
+                    ),
+                    h(
+                      'div',
+                      { className: 'ath-field' },
+                      h('label', { className: 'ath-label' }, t('graphs.nodeRole')),
+                      h(
+                        'select',
+                        {
+                          className: 'ath-select',
+                          value: NODE_ROLE_IDS.includes(singleNode.role) ? singleNode.role : '',
+                          onChange: (event) => patchNode(singleNode.id, { role: event.target.value }),
+                        },
+                        h('option', { value: '' }, t('graphs.nodeRoleDefault')),
+                        NODE_ROLE_IDS.map((role) =>
+                          h('option', { key: role, value: role }, t(`nodeRole.${role}`)),
+                        ),
+                      ),
+                      h('div', { className: 'ath-hint', style: { marginTop: 4 } }, t('graphs.nodeRoleHint')),
                     ),
                     h(
                       'div',
@@ -7087,6 +7417,9 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
 // ---- client/src/90-panel.js ----
     // ---------------------------------------------------------- 主面板
 
+    const DEMO_GRAPH_NAME = 'Aether 示例 · 八色节点';
+    const DEMO_FLAG = 'aether.demo.v2';
+
     function AetherPanel({ t: hostT }) {
       const [data, setData] = useState(null);
       const [dataRevision, setDataRevision] = useState(0);
@@ -7133,6 +7466,8 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
       const graphDraft = activeEditor ? activeEditor.draft : null;
       const [graphErrors, setGraphErrors] = useState([]);
       const [graphSaving, setGraphSaving] = useState(false);
+      const [demoSaving, setDemoSaving] = useState(false);
+      const demoAttemptedRef = useRef(false);
       const [moduleDraft, setModuleDraft] = useState(null);
       const [newModuleOpen, setNewModuleOpen] = useState(false);
       const [newResourceBusy, setNewResourceBusy] = useState(false);
@@ -7423,6 +7758,7 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
               nodes: (run.nodes || []).map((node) => ({
                 id: ids.get(node.path),
                 moduleId: node.moduleId,
+                role: node.role || '',
                 label: node.label || '',
                 params: { ...(node.params || {}) },
                 x: null,
@@ -7589,9 +7925,178 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
             fail(error);
           }
         } else {
-          openEditorTab({ id: '', name: '', description: '', layout: 'vertical', nodes: [], edges: [] });
+          openEditorTab({ id: '', name: '', description: '', layout: readLayoutPreference(), nodes: [], edges: [] });
         }
       };
+
+      const seedDemoExperiment = async () => {
+        if (demoSaving) return;
+        setDemoSaving(true);
+        const usedModuleNames = new Set((data && data.modules ? data.modules : []).map((module) => module.name.toLowerCase()));
+        const usedGraphNames = new Set((data && data.graphs ? data.graphs : []).map((graph) => graph.name.toLowerCase()));
+        const unique = (base, used) => {
+          const stem = String(base || '示例');
+          let name = stem;
+          let index = 2;
+          while (used.has(name.toLowerCase())) {
+            name = `${stem} ${index}`;
+            index += 1;
+          }
+          used.add(name.toLowerCase());
+          return name;
+        };
+        const createCommand = async (base, inputs, outputs, requiredInputs = []) =>
+          (
+            await request('/modules', {
+              method: 'POST',
+              body: {
+                create: true,
+                module: {
+                  name: unique(base, usedModuleNames),
+                  kind: 'command',
+                  command: "node -e \"console.log('aether demo')\"",
+                  inputs,
+                  inputTypes: Object.fromEntries(inputs.map((port) => [port, 'file'])),
+                  requiredInputs,
+                  outputs,
+                  outputTypes: Object.fromEntries(outputs.map((port) => [port, 'file'])),
+                  params: {},
+                  paramTypes: {},
+                  environmentId: 'local',
+                },
+              },
+            })
+          ).module;
+        try {
+          const clean = await createCommand('示例 · 数据清洗', ['rows'], ['clean'], ['rows']);
+          const report = await createCommand('示例 · 生成报告', ['result'], ['report'], ['result']);
+          const inner = await createCommand('示例 · 子图内部步骤', ['rows'], ['result'], []);
+          const decor = await createCommand('示例 · 角色展示', [], []);
+          const existingDataset = (data && data.modules ? data.modules : []).find(
+            (module) =>
+              module.kind === 'dataset' &&
+              (module.outputs || []).some((port) => module.outputTypes && module.outputTypes[port] === 'file'),
+          );
+          let dataset = existingDataset || null;
+          let datasetPort = existingDataset
+            ? (existingDataset.outputs || []).find(
+                (port) => existingDataset.outputTypes && existingDataset.outputTypes[port] === 'file',
+              ) || existingDataset.outputs[0]
+            : 'rows';
+          if (!dataset) {
+            dataset = (
+              await request('/modules', {
+                method: 'POST',
+                body: {
+                  create: true,
+                  module: {
+                    name: unique('示例 · 样本数据', usedModuleNames),
+                    kind: 'dataset',
+                    datasetUri: 'datasets/aether-style-demo.jsonl',
+                    datasetFormat: 'jsonl',
+                    inputs: [],
+                    outputs: ['rows'],
+                    outputTypes: { rows: 'file' },
+                    params: {},
+                    paramTypes: {},
+                    environmentId: 'local',
+                  },
+                },
+              })
+            ).module;
+          }
+          const childGraph = (
+            await request('/graphs', {
+              method: 'POST',
+              body: {
+                asSubgraph: true,
+                graph: {
+                  name: unique('示例 · 子图定义', usedGraphNames),
+                  layout: readLayoutPreference(),
+                  nodes: [{ id: 'inner', moduleId: inner.id, x: null, y: null, width: 0, height: 0 }],
+                  edges: [],
+                },
+              },
+            })
+          ).graph;
+          const pipeline = (
+            await request('/modules', {
+              method: 'POST',
+              body: {
+                create: true,
+                module: {
+                  name: unique('示例 · 处理子图', usedModuleNames),
+                  kind: 'graph',
+                  graphId: childGraph.id,
+                  inputs: ['rows'],
+                  inputTypes: { rows: 'file' },
+                  requiredInputs: ['rows'],
+                  outputs: ['result'],
+                  outputTypes: { result: 'file' },
+                  params: {},
+                  paramTypes: {},
+                  environmentId: 'local',
+                },
+              },
+            })
+          ).module;
+          const graph = (
+            await request('/graphs', {
+              method: 'POST',
+              body: {
+                graph: {
+                  name: unique(DEMO_GRAPH_NAME, usedGraphNames),
+                  description: 'Aether 节点类型示例：覆盖输入、处理、校验、转换、聚合、输出、通知、子图八种角色与颜色',
+                  layout: readLayoutPreference(),
+                  nodes: [
+                    { id: 'source', moduleId: dataset.id, role: 'input', x: null, y: null, width: 0, height: 0 },
+                    { id: 'clean', moduleId: clean.id, role: 'process', x: null, y: null, width: 0, height: 0 },
+                    { id: 'pipeline', moduleId: pipeline.id, role: 'subgraph', x: null, y: null, width: 0, height: 0 },
+                    { id: 'report', moduleId: report.id, role: 'output', x: null, y: null, width: 0, height: 0 },
+                    { id: 'validate', moduleId: decor.id, role: 'validate', x: null, y: null, width: 0, height: 0 },
+                    { id: 'transform', moduleId: decor.id, role: 'transform', x: null, y: null, width: 0, height: 0 },
+                    { id: 'aggregate', moduleId: decor.id, role: 'aggregate', x: null, y: null, width: 0, height: 0 },
+                    { id: 'notify', moduleId: decor.id, role: 'notify', x: null, y: null, width: 0, height: 0 },
+                  ],
+                  edges: [
+                    { id: 'e-source-clean', from: 'source', to: 'clean', fromPort: datasetPort, toPort: 'rows' },
+                    { id: 'e-clean-pipeline', from: 'clean', to: 'pipeline', fromPort: 'clean', toPort: 'rows' },
+                    { id: 'e-pipeline-report', from: 'pipeline', to: 'report', fromPort: 'result', toPort: 'result' },
+                  ],
+                },
+              },
+            })
+          ).graph;
+          localStorage.setItem(DEMO_FLAG, 'done');
+          await loadState(true);
+          openEditorTab(graph);
+          pushToast(t('toast.demoCreated'));
+        } catch (error) {
+          localStorage.removeItem(DEMO_FLAG);
+          fail(error);
+        } finally {
+          setDemoSaving(false);
+        }
+      };
+
+      useEffect(() => {
+        if (!data || phase !== 'ready' || tab !== 'experiments' || demoAttemptedRef.current) return;
+        try {
+          if (localStorage.getItem(DEMO_FLAG) === 'done') return;
+        } catch {
+          return;
+        }
+        if ((data.graphs || []).some((graph) => graph.name === DEMO_GRAPH_NAME)) {
+          try {
+            localStorage.setItem(DEMO_FLAG, 'done');
+          } catch {
+            // Ignore storage failures; the existing demo is enough.
+          }
+          return;
+        }
+        demoAttemptedRef.current = true;
+        void seedDemoExperiment();
+      }, [data, phase, tab]);
 
       const saveGraph = async (options = {}) => {
         if (!graphDraft) return;
@@ -8212,6 +8717,8 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
             t,
             data,
             onNew: () => void startGraph(''),
+            onDemo: () => void seedDemoExperiment(),
+            demoSaving,
             onEdit: (id) => void startGraph(id),
             onCopy: copyModuleId,
             onDelete: deleteGraph,

@@ -1,5 +1,8 @@
     // ---------------------------------------------------------- 主面板
 
+    const DEMO_GRAPH_NAME = 'Aether 示例 · 八色节点';
+    const DEMO_FLAG = 'aether.demo.v2';
+
     function AetherPanel({ t: hostT }) {
       const [data, setData] = useState(null);
       const [dataRevision, setDataRevision] = useState(0);
@@ -46,6 +49,8 @@
       const graphDraft = activeEditor ? activeEditor.draft : null;
       const [graphErrors, setGraphErrors] = useState([]);
       const [graphSaving, setGraphSaving] = useState(false);
+      const [demoSaving, setDemoSaving] = useState(false);
+      const demoAttemptedRef = useRef(false);
       const [moduleDraft, setModuleDraft] = useState(null);
       const [newModuleOpen, setNewModuleOpen] = useState(false);
       const [newResourceBusy, setNewResourceBusy] = useState(false);
@@ -336,6 +341,7 @@
               nodes: (run.nodes || []).map((node) => ({
                 id: ids.get(node.path),
                 moduleId: node.moduleId,
+                role: node.role || '',
                 label: node.label || '',
                 params: { ...(node.params || {}) },
                 x: null,
@@ -502,9 +508,178 @@
             fail(error);
           }
         } else {
-          openEditorTab({ id: '', name: '', description: '', layout: 'vertical', nodes: [], edges: [] });
+          openEditorTab({ id: '', name: '', description: '', layout: readLayoutPreference(), nodes: [], edges: [] });
         }
       };
+
+      const seedDemoExperiment = async () => {
+        if (demoSaving) return;
+        setDemoSaving(true);
+        const usedModuleNames = new Set((data && data.modules ? data.modules : []).map((module) => module.name.toLowerCase()));
+        const usedGraphNames = new Set((data && data.graphs ? data.graphs : []).map((graph) => graph.name.toLowerCase()));
+        const unique = (base, used) => {
+          const stem = String(base || '示例');
+          let name = stem;
+          let index = 2;
+          while (used.has(name.toLowerCase())) {
+            name = `${stem} ${index}`;
+            index += 1;
+          }
+          used.add(name.toLowerCase());
+          return name;
+        };
+        const createCommand = async (base, inputs, outputs, requiredInputs = []) =>
+          (
+            await request('/modules', {
+              method: 'POST',
+              body: {
+                create: true,
+                module: {
+                  name: unique(base, usedModuleNames),
+                  kind: 'command',
+                  command: "node -e \"console.log('aether demo')\"",
+                  inputs,
+                  inputTypes: Object.fromEntries(inputs.map((port) => [port, 'file'])),
+                  requiredInputs,
+                  outputs,
+                  outputTypes: Object.fromEntries(outputs.map((port) => [port, 'file'])),
+                  params: {},
+                  paramTypes: {},
+                  environmentId: 'local',
+                },
+              },
+            })
+          ).module;
+        try {
+          const clean = await createCommand('示例 · 数据清洗', ['rows'], ['clean'], ['rows']);
+          const report = await createCommand('示例 · 生成报告', ['result'], ['report'], ['result']);
+          const inner = await createCommand('示例 · 子图内部步骤', ['rows'], ['result'], []);
+          const decor = await createCommand('示例 · 角色展示', [], []);
+          const existingDataset = (data && data.modules ? data.modules : []).find(
+            (module) =>
+              module.kind === 'dataset' &&
+              (module.outputs || []).some((port) => module.outputTypes && module.outputTypes[port] === 'file'),
+          );
+          let dataset = existingDataset || null;
+          let datasetPort = existingDataset
+            ? (existingDataset.outputs || []).find(
+                (port) => existingDataset.outputTypes && existingDataset.outputTypes[port] === 'file',
+              ) || existingDataset.outputs[0]
+            : 'rows';
+          if (!dataset) {
+            dataset = (
+              await request('/modules', {
+                method: 'POST',
+                body: {
+                  create: true,
+                  module: {
+                    name: unique('示例 · 样本数据', usedModuleNames),
+                    kind: 'dataset',
+                    datasetUri: 'datasets/aether-style-demo.jsonl',
+                    datasetFormat: 'jsonl',
+                    inputs: [],
+                    outputs: ['rows'],
+                    outputTypes: { rows: 'file' },
+                    params: {},
+                    paramTypes: {},
+                    environmentId: 'local',
+                  },
+                },
+              })
+            ).module;
+          }
+          const childGraph = (
+            await request('/graphs', {
+              method: 'POST',
+              body: {
+                asSubgraph: true,
+                graph: {
+                  name: unique('示例 · 子图定义', usedGraphNames),
+                  layout: readLayoutPreference(),
+                  nodes: [{ id: 'inner', moduleId: inner.id, x: null, y: null, width: 0, height: 0 }],
+                  edges: [],
+                },
+              },
+            })
+          ).graph;
+          const pipeline = (
+            await request('/modules', {
+              method: 'POST',
+              body: {
+                create: true,
+                module: {
+                  name: unique('示例 · 处理子图', usedModuleNames),
+                  kind: 'graph',
+                  graphId: childGraph.id,
+                  inputs: ['rows'],
+                  inputTypes: { rows: 'file' },
+                  requiredInputs: ['rows'],
+                  outputs: ['result'],
+                  outputTypes: { result: 'file' },
+                  params: {},
+                  paramTypes: {},
+                  environmentId: 'local',
+                },
+              },
+            })
+          ).module;
+          const graph = (
+            await request('/graphs', {
+              method: 'POST',
+              body: {
+                graph: {
+                  name: unique(DEMO_GRAPH_NAME, usedGraphNames),
+                  description: 'Aether 节点类型示例：覆盖输入、处理、校验、转换、聚合、输出、通知、子图八种角色与颜色',
+                  layout: readLayoutPreference(),
+                  nodes: [
+                    { id: 'source', moduleId: dataset.id, role: 'input', x: null, y: null, width: 0, height: 0 },
+                    { id: 'clean', moduleId: clean.id, role: 'process', x: null, y: null, width: 0, height: 0 },
+                    { id: 'pipeline', moduleId: pipeline.id, role: 'subgraph', x: null, y: null, width: 0, height: 0 },
+                    { id: 'report', moduleId: report.id, role: 'output', x: null, y: null, width: 0, height: 0 },
+                    { id: 'validate', moduleId: decor.id, role: 'validate', x: null, y: null, width: 0, height: 0 },
+                    { id: 'transform', moduleId: decor.id, role: 'transform', x: null, y: null, width: 0, height: 0 },
+                    { id: 'aggregate', moduleId: decor.id, role: 'aggregate', x: null, y: null, width: 0, height: 0 },
+                    { id: 'notify', moduleId: decor.id, role: 'notify', x: null, y: null, width: 0, height: 0 },
+                  ],
+                  edges: [
+                    { id: 'e-source-clean', from: 'source', to: 'clean', fromPort: datasetPort, toPort: 'rows' },
+                    { id: 'e-clean-pipeline', from: 'clean', to: 'pipeline', fromPort: 'clean', toPort: 'rows' },
+                    { id: 'e-pipeline-report', from: 'pipeline', to: 'report', fromPort: 'result', toPort: 'result' },
+                  ],
+                },
+              },
+            })
+          ).graph;
+          localStorage.setItem(DEMO_FLAG, 'done');
+          await loadState(true);
+          openEditorTab(graph);
+          pushToast(t('toast.demoCreated'));
+        } catch (error) {
+          localStorage.removeItem(DEMO_FLAG);
+          fail(error);
+        } finally {
+          setDemoSaving(false);
+        }
+      };
+
+      useEffect(() => {
+        if (!data || phase !== 'ready' || tab !== 'experiments' || demoAttemptedRef.current) return;
+        try {
+          if (localStorage.getItem(DEMO_FLAG) === 'done') return;
+        } catch {
+          return;
+        }
+        if ((data.graphs || []).some((graph) => graph.name === DEMO_GRAPH_NAME)) {
+          try {
+            localStorage.setItem(DEMO_FLAG, 'done');
+          } catch {
+            // Ignore storage failures; the existing demo is enough.
+          }
+          return;
+        }
+        demoAttemptedRef.current = true;
+        void seedDemoExperiment();
+      }, [data, phase, tab]);
 
       const saveGraph = async (options = {}) => {
         if (!graphDraft) return;
@@ -1125,6 +1300,8 @@
             t,
             data,
             onNew: () => void startGraph(''),
+            onDemo: () => void seedDemoExperiment(),
+            demoSaving,
             onEdit: (id) => void startGraph(id),
             onCopy: copyModuleId,
             onDelete: deleteGraph,

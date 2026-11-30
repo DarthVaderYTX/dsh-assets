@@ -119,6 +119,42 @@
       return id;
     }
 
+    const NODE_ROLE_IDS = [
+      'input',
+      'process',
+      'validate',
+      'transform',
+      'aggregate',
+      'output',
+      'notify',
+      'subgraph',
+    ];
+
+    function effectiveNodeRole(node, module) {
+      const role = node && NODE_ROLE_IDS.includes(node.role) ? node.role : '';
+      if (role) return role;
+      if (module && module.kind === 'dataset') return 'input';
+      if (module && module.kind === 'graph') return 'subgraph';
+      return 'process';
+    }
+
+    function readLayoutPreference() {
+      try {
+        return localStorage.getItem('aether.layout') === 'horizontal' ? 'horizontal' : 'vertical';
+      } catch {
+        return 'vertical';
+      }
+    }
+
+    function writeLayoutPreference(direction) {
+      try {
+        localStorage.setItem('aether.layout', direction === 'horizontal' ? 'horizontal' : 'vertical');
+      } catch {
+        // localStorage may be unavailable; layout still works for this tab.
+      }
+    }
+
+
     function clone(value) {
       return JSON.parse(JSON.stringify(value));
     }

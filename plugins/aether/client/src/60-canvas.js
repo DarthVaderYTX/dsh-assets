@@ -686,6 +686,7 @@
                   const position = positions.get(node.path) || { x: 0, y: 0 };
                   const size = sizes.get(node.path) || nodeSizeFor(module, direction, node);
                   const group = node.kind === 'dataset' ? 'dataset' : RUN_STATUS_GROUP[node.status] || 'pending';
+                  const role = effectiveNodeRole(node, module || { kind: node.kind });
                   const rows = Math.max(ports.inputs.length, ports.outputs.length);
                   const requiredInputs = new Set(module && Array.isArray(module.requiredInputs) ? module.requiredInputs : []);
                   return h(
@@ -695,6 +696,7 @@
                       className: 'ath-node-card ath-run-node',
                       'data-selected': node.path === selectedPath ? 'true' : 'false',
                       'data-kind': node.kind || 'command',
+                      'data-role': role,
                       'data-direction': direction,
                       'data-group': group,
                       title: [
@@ -717,11 +719,16 @@
                         });
                       },
                     },
+                    node.kind === 'dataset'
+                      ? null
+                      : h('span', {
+                          className: 'ath-run-status-dot',
+                          title: runStatusLabel(t, node.status),
+                        }),
                     h(
                       'div',
                       { className: 'ath-node-head' },
                       h('span', { className: 'ath-node-title' }, node.label || node.path),
-                      group === 'running' ? h('span', { className: 'ath-run-pulse' }) : null,
                       h(
                         'span',
                         { className: 'ath-node-sub' },
@@ -909,11 +916,17 @@
                 type: 'button',
                 className: 'ath-btn ath-btn-ghost',
                 onClick: () => {
+                  const sizes = [...baseSizes.values()];
+                  const width = sizes.length ? Math.max(...sizes.map((size) => size.width)) : 200;
+                  const height = sizes.length ? Math.max(...sizes.map((size) => size.height)) : 94;
+                  const uniform = new Map(nodes.map((node) => [node.path, { width, height }]));
                   setOverrides({});
-                  setSizeOverrides({});
+                  setSizeOverrides(Object.fromEntries([...uniform]));
                   setSelectedPath('');
-                  requestAnimationFrame(() => fitTo(basePositions));
+                  const positions = layoutNodes(graphForLayout, modules, direction, uniform);
+                  requestAnimationFrame(() => fitTo(positions));
                 },
+                title: t('canvas.resetHint'),
               },
               t('canvas.reset'),
             ),

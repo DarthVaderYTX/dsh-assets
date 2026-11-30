@@ -20,6 +20,16 @@ export const DEFAULT_INPUT_PORTS = ['input'];
 export const DEFAULT_OUTPUT_PORTS = ['output'];
 export const VALUE_TYPES = ['string', 'number', 'boolean', 'json', 'file', 'directory'];
 export const PARAM_TYPES = ['string', 'number', 'boolean', 'json'];
+export const NODE_ROLES = [
+  'input',
+  'process',
+  'validate',
+  'transform',
+  'aggregate',
+  'output',
+  'notify',
+  'subgraph',
+];
 export const LAYOUT_DIRECTIONS = ['vertical', 'horizontal'];
 
 const VALUE_TYPE_LABELS = {
@@ -240,6 +250,7 @@ export function normalizeGraph(raw) {
     .map((node, index) => ({
       id: String(node.id || `node-${index + 1}`).trim().slice(0, 64),
       moduleId: String(node.moduleId == null ? '' : node.moduleId).trim(),
+      role: NODE_ROLES.includes(node.role) ? node.role : '',
       label: String(node.label == null ? '' : node.label).trim().slice(0, 120),
       params: normalizeParams(node.params),
       x: normalizeCoordinate(node.x),
@@ -821,6 +832,7 @@ export function expandGraph(graph, moduleList = [], graphList = [], options = {}
         path: pathId,
         nodeId: node.id,
         moduleId: node.moduleId,
+        role: node.role || '',
         moduleName: module ? module.name : node.moduleId,
         kind: module ? module.kind : 'missing',
         label: node.label || (module ? module.name : node.id),

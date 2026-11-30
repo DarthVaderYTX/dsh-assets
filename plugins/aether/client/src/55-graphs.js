@@ -1,4 +1,4 @@
-    function GraphsView({ t, data, onNew, onEdit, onCopy, onDelete }) {
+    function GraphsView({ t, data, onNew, onDemo, demoSaving, onEdit, onCopy, onDelete }) {
       const [menu, setMenu] = useState(null);
       const showMenu = (graph, x, y) => {
         setMenu({
@@ -28,6 +28,11 @@
             'div',
             { className: 'ath-actions' },
             h('button', { type: 'button', className: 'ath-btn ath-btn-primary', onClick: onNew }, t('graphs.new')),
+            h(
+              'button',
+              { type: 'button', className: 'ath-btn ath-btn-ghost', disabled: demoSaving, onClick: onDemo },
+              demoSaving ? t('graphs.demoCreating') : t('graphs.demo'),
+            ),
           ),
         ),
         (data.graphs || []).length === 0
