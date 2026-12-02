@@ -64,11 +64,14 @@ skills/ai-creator/
 ```bash
 cd skills/ai-creator
 
-# 平面设计分类，滚动 3 屏（每屏约 20 条），下载原图
-node scripts/collect-images.mjs --category 平面设计 --screens 3
+# 全部图片子 tab，每个子 tab 滚动 10 屏（默认）
+node scripts/collect-images.mjs
 
-# 只看看有哪些作品，不下载
-node scripts/collect-images.mjs --category 影视作品 --dry-run
+# 只采「海报」子 tab，滚动 3 屏
+node scripts/collect-images.mjs --scene 海报 --screens 3
+
+# 只看看前 20 条，不下载
+node scripts/collect-images.mjs --limit 20 --dry-run
 ```
 
 ### 3. 开始创作
@@ -102,15 +105,31 @@ node scripts/collect-images.mjs --category 影视作品 --dry-run
 
 ## 数据采集
 
-### 来源
+### 来源与图片子 tab
 
 即梦探索页的公开接口：
 
 - 页面：<https://jimeng.jianying.com/ai-tool/explore>
-- 分类：`POST /mweb/v1/get_explore_category_list`，6 个分类（短剧漫剧、影视作品、动画动漫、广告营销、平面设计、电商）
-- 列表：`POST /mweb/v1/get_explore`，参数 `offset / count / category_id`，每页 20 条
+- 分类树：`POST /mweb/v1/get_explore_category_list`，返回分类及其 `scene_list` 子 tab
+- 列表：`POST /mweb/v1/get_explore`，参数 `offset / count / category_id`（`category_id` 传子 tab 的 scene id），每页 20 条
 
-采集器以「滚动屏幕」的方式理解分页：**一屏 = 一页 20 条**，`--screens` 控制滚动几屏，最多 10 屏。这是接口层的滚动，不启动浏览器。
+图片子 tab 由 `item_type_list` 含 `9` 或 `109` 识别，采集器自动发现，无需手填：
+
+| 分类 | 图片子 tab |
+| --- | --- |
+| 影视作品 | 视觉设定 |
+| 动画动漫 | 视觉设定 |
+| 平面设计 | 海报、品牌设计 |
+| 电商 | 电商头图 |
+
+默认遍历全部图片子 tab，**每个子 tab 滚动 10 屏**（一屏 = 一页 20 条），最多 10 屏；这是接口层的滚动，不启动浏览器。
+
+### 去重
+
+- 以作品 ID 为准，记录在 `data/images/index.json`。
+- 只有当 **ID 在索引中且原图文件存在**时才跳过；图片缺失会重新下载补齐。
+- 同一作品出现在多个子 tab，只下载一次（本次运行内用 scheduled 集合，跨运行用索引）。
+- `--force` 忽略索引与本地文件，强制重新下载。
 
 ### 原图策略
 
@@ -123,9 +142,9 @@ node scripts/collect-images.mjs --category 影视作品 --dry-run
 ```text
 data/images/<作品ID>/
   image.png|jpg|webp   # 原图
-  meta.json            # prompt、model、params、author、stats、image.urls、references
+  meta.json            # prompt、model、params、author、stats、image.urls、references、scene
   README.md            # 提示词 + 参数表 + 来源 + 版权说明
-data/images/index.json # 索引
+data/images/index.json # 索引（id、子 tab、模型、比例、尺寸、作者）
 ```
 
 `meta.json` 的关键字段：
@@ -135,6 +154,7 @@ data/images/index.json # 索引
 | `prompt` / `reference_prompt` | 原始提示词 / 平台改写版 |
 | `model.name` / `req_key` | 例如 Seedream 4.7 / `high_aes_general_v43` |
 | `params` | 比例、宽高、步数、参考强度、格式 |
+| `scene` | 所属分类与图片子 tab |
 | `author` | 昵称、uid、主页 |
 | `stats` | 点赞、收藏、使用数 |
 | `image.original_url` | 原图地址 |
@@ -143,29 +163,31 @@ data/images/index.json # 索引
 ### 命令与参数
 
 ```bash
-node scripts/collect-images.mjs --category 平面设计 --screens 2
-node scripts/collect-images.mjs --category all --screens 1 --limit 20
-node scripts/collect-images.mjs --category 影视作品 --dry-run
+node scripts/collect-images.mjs                          # 全部图片子 tab × 10 屏
+node scripts/collect-images.mjs --scene 海报 --screens 3
+node scripts/collect-images.mjs --category 平面设计 --limit 30
+node scripts/collect-images.mjs --limit 20 --dry-run
 ```
 
 | 参数 | 默认 | 说明 |
 | --- | --- | --- |
-| `--category` | 平面设计 | 分类名或 id，`all` 为全部分类 |
-| `--screens` | 1 | 每个分类滚动几屏（1–10，每屏约 20 条） |
+| `--screens` | 10 | 每个图片子 tab 滚动几屏（1–10，每屏约 20 条） |
+| `--scene` | 全部 | 只采指定子 tab（名称或 id），如「海报」 |
+| `--category` | 全部 | 只采指定分类（名称或 id） |
 | `--concurrency` | 3 | 原图并发下载数（1–6）；API 分页始终串行 |
-| `--limit` | 0 | 最多采集多少张，0 不限 |
+| `--limit` | 0 | 总量上限，0 不限 |
 | `--out` | `data/images` | 输出目录 |
-| `--delay` | 400 | 请求间隔毫秒 |
-| `--force` | 关 | 已存在也重新下载 |
+| `--delay` | 400 | 每张图完成后的随机等待基准（毫秒） |
+| `--force` | 关 | 忽略已有数据，强制重下 |
 | `--dry-run` | 关 | 只打印，不写文件 |
 
-一次 `--screens 10` 会翻 200 条/分类，原图可能达数 GB，按需使用 `--limit`。
+默认是 5 个子 tab × 10 屏 ≈ 1000 条，原图可能达数 GB；首次建议先用 `--limit 20` 或 `--scene` 试跑。
 
 ### 并发与风控
 
 - **API 串行**：分类与分页请求一次只发一个，最小间隔 0.9s + 抖动；这是最敏感的部分，不做并发。
 - **下载并发**：`--concurrency` 控制同时下载的原图数，默认 3、最大 6；全局每张间隔 ≥0.35s，并在每张完成后加 `--delay` 随机等待。
-- **重试**：429/403/412 与 5xx 指数退避（0.8s → 8s，最多 3 次）；API 返回风控错误时立即停止并返回码 2。
+- **重试**：429/5xx 指数退避（0.8s → 8s，最多 3 次）；403/412 视为风控立即停止并返回码 2。
 - **建议**：默认参数即可；遇到失败先降并发到 1、加大 `--delay`，隔一段时间再跑，不要连续重试。
 
 ## 提示词与模板

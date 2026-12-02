@@ -4,6 +4,10 @@
 
 ## 目录格式
 
+数据源是即梦探索页的图片子 tab（影视作品/视觉设定、动画动漫/视觉设定、平面设计/海报、平面设计/品牌设计、电商/电商头图）。默认每个子 tab 滚动 10 屏。
+
+**去重**：按作品 ID 记录在 `index.json`，ID 已在索引且原图存在时跳过；同一作品出现在多个子 tab 也只下载一次；`--force` 强制重下。
+
 每个作品一个独立文件夹，文件夹名是作品 ID：
 
 ```text
@@ -58,20 +62,21 @@ data/images/
 ```bash
 cd skills/ai-creator
 
-# 采集 8 张平面设计原图
-node scripts/collect-images.mjs --category 平面设计 --screens 1 --limit 8
+# 全部图片子 tab，每个 10 屏（默认）
+node scripts/collect-images.mjs
 
-# 全部 6 个分类，各滚动 2 屏
-node scripts/collect-images.mjs --category all --screens 2
+# 只采「海报」，滚动 3 屏
+node scripts/collect-images.mjs --scene 海报 --screens 3
 
-# 只看不下载
-node scripts/collect-images.mjs --category 影视作品 --dry-run
+# 只看前 20 条，不下载
+node scripts/collect-images.mjs --limit 20 --dry-run
 ```
 
 | 参数 | 默认 | 说明 |
 | --- | --- | --- |
-| `--category` | 平面设计 | 分类名或 id：短剧漫剧 / 影视作品 / 动画动漫 / 广告营销 / 平面设计 / 电商；`all` 为全部 |
-| `--screens` | 1 | 每个分类滚动几屏（一屏约 20 条，最多 10 屏）；`--pages` 为旧别名 |
+| `--scene` | 全部 | 只采指定图片子 tab（名称或 id），如「海报」「视觉设定」 |
+| `--category` | 全部 | 只采指定分类（名称或 id），如「平面设计」 |
+| `--screens` | 10 | 每个图片子 tab 滚动几屏（一屏约 20 条，最多 10 屏） |
 | `--concurrency` | 3 | 同时下载几张原图（1–6）；API 分页仍串行 |
 | `--limit` | 0 | 最多采集多少张，0 为不限 |
 | `--out` | `data/images` | 输出目录 |

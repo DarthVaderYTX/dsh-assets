@@ -97,7 +97,16 @@ whenToUse: 用户想用 AI 生成图片、配音/音乐/音效或视频，需要
 
 ## 六、数据采集（图片）
 
-`scripts/collect-images.mjs` 从即梦探索页公开接口抓取作品，**每个作品一个文件夹**：
+数据源是即梦探索页下的**图片子 tab**，从官方分类树自动识别（`scene_list` 里 `item_type_list` 含 `9` 或 `109`）：
+
+| 分类 | 图片子 tab |
+| --- | --- |
+| 影视作品 | 视觉设定 |
+| 动画动漫 | 视觉设定 |
+| 平面设计 | 海报、品牌设计 |
+| 电商 | 电商头图 |
+
+采集器默认遍历全部 5 个图片子 tab，**每个子 tab 向下滚动 10 屏**（一屏 20 条，最多 10 屏），即最多约 1000 条。每个作品一个文件夹：
 
 ```text
 data/images/<作品ID>/
@@ -107,17 +116,22 @@ data/images/<作品ID>/
 data/images/index.json # 全部作品的索引
 ```
 
-采集器按「一屏 = 一页 20 条」模拟向下滚动，最多 10 屏；**只下载原图**：没有 `large_images` 原始地址的作品会被跳过，不会回退到缩略图。原图单张通常 1–20 MB，因此仓库只提交元数据与说明，`data/images/*/image.*` 已在 `.gitignore` 中忽略，原图保存在本地。
+规则：
+
+- **只下载原图**：使用 `large_images[0].image_url`（`0:0` 原始文件）；没有原图地址的作品跳过，不回退缩略图。
+- **去重**：按作品 ID 记录在 `index.json`；ID 已在索引且原图文件存在时直接跳过，同一作品出现在多个子 tab 也只下载一次。`--force` 可强制重下。
+- **风控**：分页 API 串行（≥0.9s 间隔），图片并发默认 3（最大 6）且全局限速；429 退避重试，403/412 视为风控立即停止。
+- 原图单张通常 1–20 MB，`data/images/*/image.*` 已在 `.gitignore` 忽略：仓库提交元数据与说明，原图保存在本地。
 
 常用命令：
 
 ```bash
-node scripts/collect-images.mjs --category 平面设计 --screens 3
-node scripts/collect-images.mjs --category all --limit 20
-node scripts/collect-images.mjs --category 影视作品 --dry-run   # 只看不下载
+node scripts/collect-images.mjs                          # 全部图片子 tab，各 10 屏
+node scripts/collect-images.mjs --scene 海报 --screens 3  # 只采「海报」，3 屏
+node scripts/collect-images.mjs --limit 20 --dry-run      # 只看前 20 条，不下载
 ```
 
-参数：`--category`（分类名或 id，`all` 为全部）、`--screens`（滚动几屏，1–10，默认 1，每屏约 20 条）、`--concurrency`（并发下载数，1–6，默认 3）、`--limit`、`--out`、`--delay`、`--force`、`--dry-run`。API 分页始终串行（≥0.9s 间隔），图片请求全局限速并带抖动；429 退避重试，403/412 视为风控立即停止并提示。分类：短剧漫剧、影视作品、动画动漫、广告营销、平面设计、电商。
+参数：`--category`（按分类过滤）、`--scene`（按子 tab 名或 id 过滤）、`--screens`（每个子 tab 滚动几屏，1–10，默认 10）、`--concurrency`（并发下载，1–6，默认 3）、`--limit`（总量上限）、`--out`、`--delay`、`--force`、`--dry-run`。
 
 **用法**：翻 `data/images/` 找同类作品 → 读 `README.md` 的提示词与参数 → 改成自己的 brief。**不要直接复用他人提示词发布作品**；图片与提示词版权归原作者，采集仅作学习参考，商用需授权。
 
