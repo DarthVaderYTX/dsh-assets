@@ -26,7 +26,9 @@ skills/ai-creator/
 ├── SKILL.md                      # 入口：何时用、怎么问、怎么路由
 ├── README.md                     # 本文件：完整说明
 ├── scripts/
-│   └── collect-images.mjs        # 即梦探索图片采集器（零依赖，Node 18+）
+│   ├── README.md                 # 脚本清单与约定（所有代码都在 scripts/ 内）
+│   ├── collect-images.mjs        # 即梦探索图片采集器（零依赖，Node 18+）
+│   └── verify-data.mjs           # 数据一致性校验
 ├── references/
 │   ├── image.md                  # 图片提示词、模型、参数、失败修复
 │   ├── audio.md                  # 音乐/配音/音效与混音
@@ -182,6 +184,13 @@ node scripts/collect-images.mjs --limit 20 --dry-run
 | `--dry-run` | 关 | 只打印，不写文件 |
 
 默认是 5 个子 tab × 1 屏 ≈ 100 条；要更多数据用 `--screens 10` 放到约 1000 条（原图可能达数 GB）。
+
+采集后校验：
+
+```bash
+node scripts/verify-data.mjs          # 索引/文件夹/meta 一致性，缺原图只警告
+node scripts/verify-data.mjs --strict # 缺原图也算失败
+```
 
 ### 并发与风控
 
