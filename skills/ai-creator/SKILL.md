@@ -133,6 +133,8 @@ node scripts/collect-images.mjs --limit 20 --dry-run      # 只看前 20 条，�
 
 参数：`--category`（按分类过滤）、`--scene`（按子 tab 名或 id 过滤）、`--screens`（每个子 tab 滚动几屏，1–10，默认 1）、`--concurrency`（并发下载，1–6，默认 3）、`--limit`（总量上限）、`--out`、`--delay`、`--force`、`--dry-run`。
 
+排查数据源：`node scripts/check-source.mjs`（列出图片子 tab；加 `--scene 海报` 抽样一页，确认提示词、模型与原图链接仍可用）。
+
 校验数据：`node scripts/verify-data.mjs`（检查索引重复、文件夹缺失、meta 不一致；缺原图默认只警告，`--strict` 视为失败）。
 
 本 skill 的所有可执行代码都在 `scripts/` 内（见 [scripts/README.md](scripts/README.md)），不依赖仓库外的临时脚本。

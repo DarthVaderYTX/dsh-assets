@@ -5,6 +5,7 @@
 | 脚本 | 用途 |
 | --- | --- |
 | `collect-images.mjs` | 从即梦探索页的 5 个图片子 tab 采集原图 + 提示词 + 参数，按作品一文件夹存放，默认每个子 tab 1 屏、自动去重 |
+| `check-source.mjs` | 检查数据源：列出分类与图片子 tab，抽样一页确认提示词/模型/原图链接仍可用 |
 | `verify-data.mjs` | 校验 `data/images`：索引重复、文件夹缺失、meta 不一致、原图缺失 |
 
 ## collect-images.mjs
@@ -33,6 +34,16 @@ node scripts/collect-images.mjs --limit 10 --dry-run
 
 风控保护：分页 API 串行（≥0.9s + 抖动），图片全局限速 ≥0.35s，429 退避重试，403/412 立即停止。
 
+## check-source.mjs
+
+```bash
+node scripts/check-source.mjs                  # 列出分类与图片子 tab
+node scripts/check-source.mjs --scene 海报     # 抽样一页，检查提示词/模型/原图
+node scripts/check-source.mjs --json           # 机器可读
+```
+
+站点改版或采集报错时先跑它：确认 5 个图片子 tab 仍能被识别、列表接口仍返回 `prompt`、`model`、`large_images`。
+
 ## verify-data.mjs
 
 ```bash
@@ -40,7 +51,7 @@ node scripts/verify-data.mjs          # 缺原图只警告
 node scripts/verify-data.mjs --strict # 缺原图也算失败
 ```
 
-退出码：`0` 一致（可能有警告），`2` 存在问题。
+检查索引重复 id、作品文件夹缺失、`meta.json` 解析与 id 一致、原图文件缺失、索引与文件夹是否对应。退出码：`0` 一致（可能有警告），`2` 存在问题。
 
 ## 约定
 
