@@ -1,0 +1,66 @@
+{
+  "id": "7569664332535958794",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7569664332535958794",
+  "scene": {
+    "id": 19442373121804,
+    "name": "视觉设定",
+    "category": "影视作品",
+    "category_id": 19315253762828
+  },
+  "created_at": "2025-11-06T17:23:54.000Z",
+  "title": "",
+  "prompt": "第一人称电影视角，我睁开眼，眼前一片模糊，远处有一些发光的门。我低头看自己坐在床上，伸出手弯曲手指，确认是不是梦。\n光线暗淡阴沉，奇幻诡异的风格。图片中人物保持动态模糊，数字矩阵中交织着噪点与频谱美学。超现实主义。幻想。暗黑美学，生物学，实验，数字，函数。模糊处理，暗调，恢宏史诗级震撼美学，oc渲染，c4d，高分辨率。神话，幻想。光线追踪，动态模糊，景深，超现实主义，深灰，画面通过细腻的丰富的色彩层次塑造主体与场景，质感真实，暗黑风背景的光影效果营造出氛围，整体兼具艺术幻想感，夸张的广角透视效果，耀光，反射，",
+  "reference_prompt": "",
+  "model": {
+    "name": "Seedream 3.1",
+    "req_key": "high_aes_general_v30l_art_fangzhou:general_v3.0_18b",
+    "tip": "丰富的美学多样性，画面更鲜明生动"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 936,
+    "height": 1664,
+    "steps": 16,
+    "sample_strength": 0.3,
+    "format": "png"
+  },
+  "author": {
+    "name": "观星舟",
+    "uid": "3411103340573008",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAgjPikmJTt1BDCA4iTfPMve62jV4B7BfvvwnN7IwzF56N0KrDBYiHZEWp7ZjKbThT"
+  },
+  "stats": {
+    "favorites": 181,
+    "uses": 82,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 322553,
+    "original_url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/3132af159fc34a7280b1bea4cac87c06~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=acTo1pzYMw9TKCw785q%2Fccuq8vg%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/3132af159fc34a7280b1bea4cac87c06~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=GePwxTBZlvM5ZVNkZXZbddO%2FWE4%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/3132af159fc34a7280b1bea4cac87c06~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=ITD53JEVRVIC2lKUeMTsKXQVuPM%3D",
+      "720": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/3132af159fc34a7280b1bea4cac87c06~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=g6kTjE5%2FLcQ0l%2Bphl2XXPLX3JhY%3D",
+      "1080": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/3132af159fc34a7280b1bea4cac87c06~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=VbNpvGkC9hcE7sDwV6g6JbodFUs%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/3132af159fc34a7280b1bea4cac87c06~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=8JivwBl%2FkZKb%2B%2BXe%2BrPZ2EAZ%2B%2B4%3D",
+      "4096": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/3132af159fc34a7280b1bea4cac87c06~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=C7f0%2Fc2uu%2BoOBL85XvzaFSL%2FS7g%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 1429065,
+      "url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/3132af159fc34a7280b1bea4cac87c06~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=acTo1pzYMw9TKCw785q%2Fccuq8vg%3D",
+      "original": true
+    }
+  },
+  "references": [
+    {
+      "id": "7564754892871470363",
+      "cover": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/275979d2e1c9482f8e4f3b6d8d32e541~tplv-tb4s082cfz-aigc_resize:640:640.jpeg?lk3s=4fa96020&x-expires=1827764876&x-signature=yLZFJDV%2BiII16NWlA2fGVZi8trA%3D",
+      "author": "Orion",
+      "author_uid": "3150528637055595"
+    }
+  ],
+  "categories": []
+}

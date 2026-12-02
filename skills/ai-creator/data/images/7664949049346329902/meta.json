@@ -1,0 +1,66 @@
+{
+  "id": "7664949049346329902",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7664949049346329902",
+  "scene": {
+    "id": 19442373129228,
+    "name": "视觉设定",
+    "category": "动画动漫",
+    "category_id": 19315253765900
+  },
+  "created_at": "2026-07-21T11:57:12.000Z",
+  "title": "",
+  "prompt": "在广袤无垠、绿草如茵的草原之上，小王子与狐狸并肩而立，微风轻拂着他们的发丝，他们的身影被夕阳的余晖温柔地笼罩，画面充满诗意与梦幻，以冰蓝的浪漫诗意视觉风格，冷暖光交织的梦幻唯美场景，来采用OC渲染的朦胧光影氛围、C4D渲染刻画的精准纹理细节、结合UE5渲染达成的自然全局光感，三者协作呈现，画面通过强烈的明暗对比交织出朦胧诗意的氛围，诉说一段如梦境般的小王子的治愈时光叙事故事。超高清画质，富有艺术感的电影画面。",
+  "reference_prompt": "在广袤无垠、绿草如茵的草原之上，小王子与狐狸并肩而立，微风轻拂着他们的发丝，他们的身影被夕阳的余晖温柔地笼罩，画面充满诗意与梦幻，以冰蓝的浪漫诗意视觉风格，冷暖光交织的梦幻唯美场景，来采用OC渲染的朦胧光影氛围、C4D渲染刻画的精准纹理细节、结合UE5渲染达成的自然全局光感，三者协作呈现，画面通过强烈的明暗对比交织出朦胧诗意的氛围，诉说一段如梦境般的小王子的治愈时光叙事故事。超高清画质，富有艺术感的电影画面。",
+  "model": {
+    "name": "Seedream 5.0 Lite",
+    "req_key": "high_aes_general_v50",
+    "tip": "指令响应更精准，生成效果更智能"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 2880,
+    "height": 5120,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "用户3410487532021",
+    "uid": "416048360469811",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAHcmBY3p4XFTzucmcLiX4CTIKbOM7mEOaqMFALA-1Cyo"
+  },
+  "stats": {
+    "favorites": 344,
+    "uses": 70,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 14762306,
+    "original_url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8c7e2ee99c82460a9fff16cd1a9aa03b~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=TU7mMyRkURHupIJJV5nSPvSmIII%3D",
+    "urls": {
+      "360": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8c7e2ee99c82460a9fff16cd1a9aa03b~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=KzthDHXJzlbXRy15PnQAJRU1JXc%3D",
+      "480": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8c7e2ee99c82460a9fff16cd1a9aa03b~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=QrN9MQBxLNp9PKV6Cr66oH2qY1k%3D",
+      "720": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8c7e2ee99c82460a9fff16cd1a9aa03b~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=KQUdlU3SEgWnVCuPu6QrLHfzNdc%3D",
+      "1080": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8c7e2ee99c82460a9fff16cd1a9aa03b~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=mEGx%2F9zIiBtcspNAeQiR5wt%2FIQY%3D",
+      "2400": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8c7e2ee99c82460a9fff16cd1a9aa03b~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=musXDBu%2FmhaPV8CSfKQ%2FN8I88Ws%3D",
+      "4096": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8c7e2ee99c82460a9fff16cd1a9aa03b~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=uFaV0vwpPuDtBbmeK%2FuF0yt%2BKkI%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 13726716,
+      "url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8c7e2ee99c82460a9fff16cd1a9aa03b~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=TU7mMyRkURHupIJJV5nSPvSmIII%3D",
+      "original": true
+    }
+  },
+  "references": [
+    {
+      "id": "7624117853091810587",
+      "cover": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/5fe73f71db83437e8b69bd7cb571accd~tplv-tb4s082cfz-aigc_resize:640:640.jpeg?lk3s=4fa96020&x-expires=1827764884&x-signature=vwog3pEJvD4amWFlbrB9UmZRNBM%3D",
+      "author": "哈尔的小橘",
+      "author_uid": "1629915101805611"
+    }
+  ],
+  "categories": []
+}

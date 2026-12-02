@@ -1,0 +1,66 @@
+{
+  "id": "7592632778592668978",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7592632778592668978",
+  "scene": {
+    "id": 19442373124108,
+    "name": "品牌设计",
+    "category": "平面设计",
+    "category_id": 19315253763852
+  },
+  "created_at": "2026-01-07T14:53:13.000Z",
+  "title": "粘土字体",
+  "prompt": "##保持原有造型和比例，色彩：淡米色背景。呈现效果：由红色、橙色、黄色柔和色调的黏土粗糙质感形状的3D文字，文字表面有触感，灯光均匀，阴影在画面下方，字体设计，特写，俏皮风格，类似儿童艺术，明亮色彩，运动感，大胆丰富抽象，元素动态分布。变形可爱。",
+  "reference_prompt": "淡米色背景，画面中有红色、橙色、黄色柔和色调的黏土粗糙质感形状的3D“盲盒交友行动”文字，文字表面有触感，上方蓝色对话框内有“叮咚！”文字，右下角有绿色票形元素，整体呈现均匀灯光、画面下方阴影、俏皮儿童艺术风格、元素动态分布、变形可爱效果。",
+  "model": {
+    "name": "Seedream 4.0",
+    "req_key": "high_aes_general_v40",
+    "tip": "即将下线，如有限免权益将迁移至5.0 Flash"
+  },
+  "params": {
+    "ratio_code": 1,
+    "ratio": "1:1",
+    "width": 2048,
+    "height": 2048,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "莓莓星冰乐",
+    "uid": "520490376238248",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAA-IlMRUYJPIg-AFx4uNXmosWRThHejHhcc4RJY-CN_rg"
+  },
+  "stats": {
+    "favorites": 2415,
+    "uses": 100,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 802064,
+    "original_url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/bfce09ed66d145c8a004f464b7fb3789~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=yVK6QivgbWWf5qwY6W0GcuMUJnE%3D",
+    "urls": {
+      "360": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/bfce09ed66d145c8a004f464b7fb3789~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=YZZP9Ib0bq163QOsG42sUCLSZLM%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/bfce09ed66d145c8a004f464b7fb3789~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=0mB2VPfWoSZpf2hwvCXRNFb6K08%3D",
+      "720": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/bfce09ed66d145c8a004f464b7fb3789~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=g9SfzlT3t1BIKps8G1mKA7QlKM0%3D",
+      "1080": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/bfce09ed66d145c8a004f464b7fb3789~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=kklefB%2FeI3B5umhFz7AFkXm3UNk%3D",
+      "2400": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/bfce09ed66d145c8a004f464b7fb3789~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=FnqTWEzOA3sEYK%2FumScDeQeV138%3D",
+      "4096": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/bfce09ed66d145c8a004f464b7fb3789~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=hxG%2Ba9AxuIRMjoss756RyUQwieo%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 3577858,
+      "url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/bfce09ed66d145c8a004f464b7fb3789~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=yVK6QivgbWWf5qwY6W0GcuMUJnE%3D",
+      "original": true
+    }
+  },
+  "references": [
+    {
+      "id": "7573562345696333066",
+      "cover": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/b9c8d4917dd94b85a314844e68e15c38~tplv-tb4s082cfz-aigc_resize:640:640.jpeg?lk3s=4fa96020&x-expires=1827764897&x-signature=jSfK6tFTYlvRg1P34OjXsmiu0Ho%3D",
+      "author": "猛奇版式课",
+      "author_uid": "2665696839598216"
+    }
+  ],
+  "categories": []
+}

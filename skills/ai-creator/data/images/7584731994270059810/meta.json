@@ -1,0 +1,66 @@
+{
+  "id": "7584731994270059810",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7584731994270059810",
+  "scene": {
+    "id": 19442373125132,
+    "name": "电商头图",
+    "category": "电商",
+    "category_id": 19315253764876
+  },
+  "created_at": "2025-12-17T07:58:56.000Z",
+  "title": "特仑苏场景海报",
+  "prompt": "现实主义利乐钻包装牛奶设计，产品主体小一点，自然有机，高奢质感，画面清透质感，纵深感，居中对称构图，早餐背景，微距镜头，莫兰迪色调，色彩明亮，对比强烈，8k高清，轻松愉悦。",
+  "reference_prompt": "现实主义风格，利乐钻包装牛奶设计，产品主体小，自然有机，高奢质感，画面清透质感，纵深感，居中对称构图，早餐背景，微距镜头，莫兰迪色调，色彩明亮，对比强烈，8k高清，轻松愉悦。",
+  "model": {
+    "name": "Seedream 4.0",
+    "req_key": "high_aes_general_v40",
+    "tip": "即将下线，如有限免权益将迁移至5.0 Flash"
+  },
+  "params": {
+    "ratio_code": 6,
+    "ratio": "2:3",
+    "width": 1664,
+    "height": 2496,
+    "steps": 25,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "欢喜",
+    "uid": "3421334059118839",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAUINF7BQzJuvnKxgC1n3ls7RH405tKjGb9foSP89_LjU3dk7TawhdAv6vjlIQubVn"
+  },
+  "stats": {
+    "favorites": 242,
+    "uses": 43,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 893801,
+    "original_url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/5444257fef144ba68372955dab63c482~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=01p03TSjCkVVfL%2B6K3PEuz4YffU%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/5444257fef144ba68372955dab63c482~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=8hhMXM4ug2gzhX0wmMo42Tyvfz0%3D",
+      "480": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/5444257fef144ba68372955dab63c482~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=lcVouwWiTxdJLH4t8CEkFaYA7cg%3D",
+      "720": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/5444257fef144ba68372955dab63c482~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=eZlV1CQNJ%2BiY97wEAqpQjZahmpE%3D",
+      "1080": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/5444257fef144ba68372955dab63c482~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=vJc%2BxDOgFn917oGzNiVB3fsjjSA%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/5444257fef144ba68372955dab63c482~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=HQ3GqkBZOdPNXVfKVdE4g6qOpsw%3D",
+      "4096": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/5444257fef144ba68372955dab63c482~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=aQijWxf1deSA4ZH3gOpJvMpF%2BV8%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 4188280,
+      "url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/5444257fef144ba68372955dab63c482~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=01p03TSjCkVVfL%2B6K3PEuz4YffU%3D",
+      "original": true
+    }
+  },
+  "references": [
+    {
+      "id": "7571718889550155018",
+      "cover": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/216ff120590f465090217d2da2251ccf~tplv-tb4s082cfz-aigc_resize:640:640.png?lk3s=4fa96020&x-expires=1827764906&x-signature=zmyhZX3WGs2I9QBQWw5506WHj9M%3D",
+      "author": "解影猫菲菲",
+      "author_uid": "3327542028408627"
+    }
+  ],
+  "categories": []
+}

@@ -1,0 +1,59 @@
+{
+  "id": "7670804534637235502",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7670804534637235502",
+  "scene": {
+    "id": 19442373123084,
+    "name": "海报",
+    "category": "平面设计",
+    "category_id": 19315253763852
+  },
+  "created_at": "2026-08-06T06:39:21.000Z",
+  "title": "拼贴海报",
+  "prompt": "这是一张上海城市漫游主题拼贴海报，画面融合了东方明珠广播电视塔、外滩和平饭店、上海中心大厦、武康大楼等上海标志性地标建筑，并将这些建筑进行完整拼贴展示。文字部分包含醒目的中文主标题「上海城市漫游」、英文「ShanghaiCityWander」，以及顶部小字「Citywalk」rShang-haiLujiazui The Bund」，底部还有「随心」「热爱¥「漫无目的」「外滩」「陆家嘴」「摩登」等生活态度与城市记忆关键词及对应英文。整体采用复古拼贴风+酸性设计+蒸汽波风格，以藏蓝色半色调网点纹理为底，叠加鎏金暖橙不规则撕裂色块(适配上海海派摩登与老月份牌的复古质感)，建筑照片带有老上海胶片质感的做旧颗粒与轻微褪色感，文字错落拼贴排布，营造出90年代海派复古印刷品的视觉氛围，传递自由、随性、沉浸于上海摩登都市与烟火旧时光交织的城市漫步情绪。\n",
+  "reference_prompt": "复古拼贴风+酸性设计+蒸汽波风格上海城市漫游主题海报，藏蓝色半色调网点纹理为底，叠加鎏金暖橙不规则撕裂色块，画面融合东方明珠广播电视塔、外滩和平饭店、上海中心大厦、武康大楼等上海标志性地标建筑，建筑照片带老上海胶片质感做旧颗粒与轻微褪色感。文字部分：醒目的中文主标题\"上海城市漫游\"、英文\"ShanghaiCityWander\"；顶部小字\"Citywalk\"、\"Shang-haiLujiazui The Bund\"；底部\"随心\"、\"热爱¥\"、\"漫无目的\"、\"外滩\"、\"陆家嘴\"、\"摩登\"及对应英文。文字错落拼贴排布，90年代海派复古印刷品视觉氛围，传递自由、随性、沉浸于上海摩登都市与烟火旧时光交织的城市漫步情绪。",
+  "model": {
+    "name": "Seedream 4.7",
+    "req_key": "high_aes_general_v43",
+    "tip": "画质全面优化，指令响应能力再次提升"
+  },
+  "params": {
+    "ratio_code": 6,
+    "ratio": "2:3",
+    "width": 1664,
+    "height": 2496,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "用户7291279226140",
+    "uid": "4393288222653832",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAmvRZVH44MGgWC0Ng4dQvM9Si2C4krCEqZSae8jZCqmoDSQH4hqRFMJf5VZP4hMbD"
+  },
+  "stats": {
+    "favorites": 2399,
+    "uses": 221,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 3351047,
+    "original_url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8e409c03474143de8949077f0538f399~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=e2UDsGvOfYGG64%2FTbEQqNtBi8po%3D",
+    "urls": {
+      "360": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8e409c03474143de8949077f0538f399~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=54k%2Fvc%2BkXw2YmyLcVpnzSaS2DEk%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8e409c03474143de8949077f0538f399~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=RH59U0iE2eJ1xlSGVKyiQEdhCUI%3D",
+      "720": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8e409c03474143de8949077f0538f399~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=Fw2%2FdCjDKhwsFrBep01h2bixQPE%3D",
+      "1080": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8e409c03474143de8949077f0538f399~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=tCSdzvA9AUPlxHqa4vxz64aDBSg%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8e409c03474143de8949077f0538f399~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=6VQJysqQCkmLmqDn%2Ff%2BLHKT5Cwg%3D",
+      "4096": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8e409c03474143de8949077f0538f399~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=i467LEUYSpKD7XlEgjFvSQf6Zwg%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 8713473,
+      "url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8e409c03474143de8949077f0538f399~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=e2UDsGvOfYGG64%2FTbEQqNtBi8po%3D",
+      "original": true
+    }
+  },
+  "references": [],
+  "categories": []
+}

@@ -1,0 +1,59 @@
+{
+  "id": "7681561564196900121",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7681561564196900121",
+  "scene": {
+    "id": 19442373125132,
+    "name": "电商头图",
+    "category": "电商",
+    "category_id": 19315253764876
+  },
+  "created_at": "2026-09-04T06:27:16.000Z",
+  "title": "香水静物摄影",
+  "prompt": "##画面以一只修长比例的瓶身及其同款包装盒为绝对视觉焦点。围绕主体，散落着弯曲的枯木枝条与松针枝叶，构成自然主义的陪衬语汇。背景处理为一段温和的色相渐变：从深棕徐徐推入近黑棕，过渡自然。色调整体压低饱和，仅由棕、黑两大主色支撑，呈现高端奢侈品牌摄影的经典语言。整体基调传递出静谧、沉稳、自然质感的空间气息，隐喻着回归本源、舒缓心绪的产品哲学，与治愈系高端香水的品牌调性精准契合，同时不失一丝自由浪漫的香氛想象。呈现规格：Octane 渲染引擎、64K 超高分辨率、材质与肌理细节拉满、抽象艺术化处理、诗意留白、大师级色彩体系与版面构成、获奖级静物摄影质感、结构布局协调统一。",
+  "reference_prompt": "##画面以一只修长比例的瓶身及其同款包装盒为绝对视觉焦点。围绕主体，散落着弯曲的枯木枝条与松针枝叶，构成自然主义的陪衬语汇。背景处理为一段温和的色相渐变：从深棕徐徐推入近黑棕，过渡自然。色调整体压低饱和，仅由棕、黑两大主色支撑，呈现高端奢侈品牌摄影的经典语言。整体基调传递出静谧、沉稳、自然质感的空间气息，隐喻着回归本源、舒缓心绪的产品哲学，与治愈系高端香水的品牌调性精准契合，同时不失一丝自由浪漫的香氛想象。呈现规格：Octane 渲染引擎、64K 超高分辨率、材质与肌理细节拉满、抽象艺术化处理、诗意留白、大师级色彩体系与版面构成、获奖级静物摄影质感、结构布局协调统一。",
+  "model": {
+    "name": "Seedream 5.0 Pro",
+    "req_key": "high_aes_general_v50p_large",
+    "tip": "商业设计、影视、高密度图文等场景效果全面提升"
+  },
+  "params": {
+    "ratio_code": 3,
+    "ratio": "16:9",
+    "width": 2560,
+    "height": 1440,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "即梦AI",
+    "uid": "3389173376777104",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAK3Pp1S89nK6OGyN2ueXIGl8-NbgGwh7mNf0CDBMHwA3hevh6XXkyWYKANP67A9Ig"
+  },
+  "stats": {
+    "favorites": 191,
+    "uses": 3,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 318721,
+    "original_url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7ef237a7456c4a37a8ce00448001dfce~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=jpKbSWvhwePHpxjBAIn6TLS6CVo%3D",
+    "urls": {
+      "360": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7ef237a7456c4a37a8ce00448001dfce~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=QClUfADhtzY13KocmpW0DdQPE8E%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7ef237a7456c4a37a8ce00448001dfce~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=uVln3dbKoToVvXMMPUVVKH91YcQ%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7ef237a7456c4a37a8ce00448001dfce~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=oHBW2TOFAUWvFrZFsTHBza4wcEU%3D",
+      "1080": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7ef237a7456c4a37a8ce00448001dfce~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=IkM4JWFGGF3jNdZc9jpGehJIZMc%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7ef237a7456c4a37a8ce00448001dfce~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=LE9LSfiu5KAzKn%2BRSs5JOA3kkxg%3D",
+      "4096": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7ef237a7456c4a37a8ce00448001dfce~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=gzM1p3UxnGMPV5P1CV018QOUThw%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 1930974,
+      "url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7ef237a7456c4a37a8ce00448001dfce~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=jpKbSWvhwePHpxjBAIn6TLS6CVo%3D",
+      "original": true
+    }
+  },
+  "references": [],
+  "categories": []
+}

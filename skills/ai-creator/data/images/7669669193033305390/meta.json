@@ -1,0 +1,59 @@
+{
+  "id": "7669669193033305390",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7669669193033305390",
+  "scene": {
+    "id": 19442373124108,
+    "name": "品牌设计",
+    "category": "平面设计",
+    "category_id": 19315253763852
+  },
+  "created_at": "2026-08-03T05:13:40.000Z",
+  "title": "生成一张「栖云小院」原创东方民宿酒店字标",
+  "prompt": "空间设定：生成一张「栖云小院」原创东方民宿酒店字标标志合集板，竖版3:4，纯白背景，3列×4行共12枚。\n视觉风格：山野度假民宿的安静、雅致与人情味，现代东方感、平面矢量、高留白，不做仿古旅游海报。\n主体内容：拼音副标“QI YUN COURTYARD”，核心概念为屋檐、院门、云气、窗格和山中灯火。12枚使用屋檐构成“栖”字上部、院门负空间、云线连笔、细线建筑字、现代宋体、方印结构、圆窗徽记、竖排中文、中文与拼音横向锁定、首字母QY几何组合、灯笼圆点融入字腔、极简庭院平面图符号。\n版式：专业酒店品牌概念提案，不出现客房实景或招牌样机；各标志尺寸均衡、留白充足，适合门牌、洗护包装、布草和导视。\n色彩材质：黑灰为主，最多两枚加小朱红方印；保持单色印刷适配，不使用浮雕、金属或渐变。\n画面要求：平面矢量、高清4K，底部安全区域加入低对比度小号“数字游民 Tomda”作者标识，不遮挡主体。\n避免项：避免复刻现有民宿酒店、古建筑素材拼贴、廉价仿古、毛笔字套模板、3D和乱码。\n```",
+  "reference_prompt": "空间设定：生成一张「栖云小院」原创东方民宿酒店字标标志合集板，竖版3:4，纯白背景，3列×4行共12枚。\n视觉风格：山野度假民宿的安静、雅致与人情味，现代东方感、平面矢量、高留白，不做仿古旅游海报。\n主体内容：拼音副标“QI YUN COURTYARD”，核心概念为屋檐、院门、云气、窗格和山中灯火。12枚使用屋檐构成“栖”字上部、院门负空间、云线连笔、细线建筑字、现代宋体、方印结构、圆窗徽记、竖排中文、中文与拼音横向锁定、首字母QY几何组合、灯笼圆点融入字腔、极简庭院平面图符号。\n版式：专业酒店品牌概念提案，不出现客房实景或招牌样机；各标志尺寸均衡、留白充足，适合门牌、洗护包装、布草和导视。\n色彩材质：黑灰为主，最多两枚加小朱红方印；保持单色印刷适配，不使用浮雕、金属或渐变。\n画面要求：平面矢量、高清4K，底部安全区域加入低对比度小号“数字游民 Tomda”作者标识，不遮挡主体。\n避免项：避免复刻现有民宿酒店、古建筑素材拼贴、廉价仿古、毛笔字套模板、3D和乱码。\n```",
+  "model": {
+    "name": "Seedream 5.0 Pro",
+    "req_key": "high_aes_general_v50p_large",
+    "tip": "商业设计、影视、高密度图文等场景效果全面提升"
+  },
+  "params": {
+    "ratio_code": 2,
+    "ratio": "3:4",
+    "width": 1728,
+    "height": 2304,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "数字游民Tomda",
+    "uid": "325044299630723",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAATa4EH4JHfu13p3JO2y09uTdwD1BWwcL3dUxPLt-0m0M"
+  },
+  "stats": {
+    "favorites": 750,
+    "uses": 310,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 227313,
+    "original_url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/ca1620f317d0441e9237e836f21a5caa~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=PMQXoB1P22SfpPQylVJuPRl2jHo%3D",
+    "urls": {
+      "360": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/ca1620f317d0441e9237e836f21a5caa~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=xZ219QEoF%2FLp3YY9hVxRZEMKMcI%3D",
+      "480": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/ca1620f317d0441e9237e836f21a5caa~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=vj2HZkIazhCWwOy2Yhws9H1APzQ%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/ca1620f317d0441e9237e836f21a5caa~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=mMpboIN6F%2BDaz5EJueHhxFXRt2k%3D",
+      "1080": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/ca1620f317d0441e9237e836f21a5caa~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=hfyeLR8eaUV2qvFhjWqfqfX0P14%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/ca1620f317d0441e9237e836f21a5caa~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=uIUTaINZ20qpiD1F4JJs4IhxBPU%3D",
+      "4096": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/ca1620f317d0441e9237e836f21a5caa~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=Wa5Xw8dFrvziDV3ozhAX5SKGnRU%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 636578,
+      "url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/ca1620f317d0441e9237e836f21a5caa~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=PMQXoB1P22SfpPQylVJuPRl2jHo%3D",
+      "original": true
+    }
+  },
+  "references": [],
+  "categories": []
+}

@@ -1,0 +1,66 @@
+{
+  "id": "7653172280058596646",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7653172280058596646",
+  "scene": {
+    "id": 19442373129228,
+    "name": "视觉设定",
+    "category": "动画动漫",
+    "category_id": 19315253765900
+  },
+  "created_at": "2026-06-19T18:17:30.000Z",
+  "title": "",
+  "prompt": "复古科幻基底，极繁主义装置细节+极简留白构图结合，不对称动态构图。 核心主体：半人半机械少女全景，眼神空洞无神，仿佛机械，包含小腿，脚部都为机械结构，短发，面部一半机械一半人类，脸部局部残缺，磨砂质感；身体灰色，黑色流线形哑光设计赛博朋克人型（极繁管线、机械结构）， 氛围：神秘诡异的新神秘主义，突出再生、进化、无限、震撼的史诗感，液体朦胧泛光，营造强烈视觉冲击力。动态光影与金属的质感对比。白色昏暗背景，暗色调，少女抬头望天，面向右边跪坐在地上，背后被打开像机器一样插入大量繁复的电线有粗有细以及管道，三浦健太郎线稿风格，动画电影级别上色 右上角用科技风禁欲风的艺术字体书写“神秘剧场版”的日语片假名字样，字号较大比较显眼",
+  "reference_prompt": "复古科幻基底，极繁主义装置细节+极简留白构图结合，不对称动态构图。 核心主体：半人半机械少女全景，眼神空洞无神，仿佛机械，包含小腿，脚部都为机械结构，短发，面部一半机械一半人类，脸部局部残缺，磨砂质感；身体灰色，黑色流线形哑光设计赛博朋克人型（极繁管线、机械结构）， 氛围：神秘诡异的新神秘主义，突出再生、进化、无限、震撼的史诗感，液体朦胧泛光，营造强烈视觉冲击力。动态光影与金属的质感对比。白色昏暗背景，暗色调，少女抬头望天，面向右边跪坐在地上，背后被打开像机器一样插入大量繁复的电线有粗有细以及管道，三浦健太郎线稿风格，动画电影级别上色 右上角用科技风禁欲风的艺术字体书写“神秘剧场版”的日语片假名字样，字号较大比较显眼",
+  "model": {
+    "name": "Seedream 5.0 Lite",
+    "req_key": "high_aes_general_v50",
+    "tip": "指令响应更精准，生成效果更智能"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 1440,
+    "height": 2560,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "久远寺月火",
+    "uid": "159886032504442",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAeo-Ej-o36CIt8LJR7A1MCG5UVlGLvYgk0XCOlHLVueY"
+  },
+  "stats": {
+    "favorites": 319,
+    "uses": 122,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 647464,
+    "original_url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7ac83c1d381f4421a4856c04ff327aaa~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=TGvbEJGVP1ZF8CJ7nhOsqY34%2Bhg%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7ac83c1d381f4421a4856c04ff327aaa~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=2PYLOsQs10oymtNd7fMNVDb7tf4%3D",
+      "480": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7ac83c1d381f4421a4856c04ff327aaa~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=Obpup%2FN7K5jLz2eh%2BZOAvVJOkiE%3D",
+      "720": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7ac83c1d381f4421a4856c04ff327aaa~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=4jlKaaXv7GYwRqcI0Dx0dGJV6F0%3D",
+      "1080": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7ac83c1d381f4421a4856c04ff327aaa~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=%2Bi1jtzqakjdO8VW8T5DBQn4rP%2Fg%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7ac83c1d381f4421a4856c04ff327aaa~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=5MFwBWVpUEiu3esv9O85%2FSOXYnw%3D",
+      "4096": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7ac83c1d381f4421a4856c04ff327aaa~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=vtWnK6hORmmSPgBrajjnojJ7tnE%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 3770137,
+      "url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7ac83c1d381f4421a4856c04ff327aaa~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=TGvbEJGVP1ZF8CJ7nhOsqY34%2Bhg%3D",
+      "original": true
+    }
+  },
+  "references": [
+    {
+      "id": "7642157260231265582",
+      "cover": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/798d869455b24f9e8cb70fdc60f51bd6~tplv-tb4s082cfz-aigc_resize:640:640.jpeg?lk3s=4fa96020&x-expires=1827764884&x-signature=bkobu8flqZ0iCGsY9MxBrOnRwJo%3D",
+      "author": "Jork.JC",
+      "author_uid": "105532163785"
+    }
+  ],
+  "categories": []
+}

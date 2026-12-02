@@ -1,0 +1,66 @@
+{
+  "id": "7653473771029826867",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7653473771029826867",
+  "scene": {
+    "id": 19442373129228,
+    "name": "视觉设定",
+    "category": "动画动漫",
+    "category_id": 19315253765900
+  },
+  "created_at": "2026-06-20T13:47:22.000Z",
+  "title": "",
+  "prompt": "真人，真实，照片质感，少女游牧人，白色凌乱短发，白色机械肩甲，白色机械手套，露脐，薄肌，长腿，长靴，旧腰包，旧水壶，破斗篷，全身裹卡其色破旧布料。站在未来科幻单人大型重力舢板上，手扶着金属桅杆。整个船入镜，乳白色大号破旧风帆，全身像，不对称，背景是白色荒漠，地平线的废墟，敞篷，机械美学，旧金属碎片拼接设计，高饱和，冲击力和叛逆感，末日美学，怪诞美学，艺术作品，顺光，胶片摄影，专业摄影作品，高质量，大师级杰作，达芬奇大师后期调色，精密机械结构，大全景俯拍，舢板占画面的10%",
+  "reference_prompt": "真人，真实，照片质感，少女游牧人，白色凌乱短发，白色机械肩甲，白色机械手套，露脐，薄肌，长腿，长靴，旧腰包，旧水壶，破斗篷，全身裹卡其色破旧布料。站在未来科幻单人大型重力舢板上，手扶着金属桅杆。整个船入镜，乳白色大号破旧风帆，全身像，不对称，背景是白色荒漠，地平线的废墟，敞篷，机械美学，旧金属碎片拼接设计，高饱和，冲击力和叛逆感，末日美学，怪诞美学，艺术作品，顺光，胶片摄影，专业摄影作品，高质量，大师级杰作，达芬奇大师后期调色，精密机械结构，大全景俯拍，舢板占画面的10%",
+  "model": {
+    "name": "Seedream 5.0 Lite",
+    "req_key": "high_aes_general_v50",
+    "tip": "指令响应更精准，生成效果更智能"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 2304,
+    "height": 4096,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "小骨",
+    "uid": "2598865003623854",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAA7IDoJyeH-Pq0l79IUIWfq54T2QQATBG3vxtEJCswDYoUCZgIqB6u_esdibzruJxz"
+  },
+  "stats": {
+    "favorites": 121,
+    "uses": 5,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 1130721,
+    "original_url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/dea7f59b355c43d0b3acead936d5c89f~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=zv5ROrYkHab%2F8RCH49nNMaYuCCg%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/dea7f59b355c43d0b3acead936d5c89f~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=LlNK%2F4EvNW5XFBVKW4tW1CaQI2I%3D",
+      "480": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/dea7f59b355c43d0b3acead936d5c89f~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=EN0%2B7B5GQV5qK4QTClSyLCbPj9k%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/dea7f59b355c43d0b3acead936d5c89f~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=AyNIe0cmamKsa0u4jVPDX00Z%2Ba0%3D",
+      "1080": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/dea7f59b355c43d0b3acead936d5c89f~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=q76ML%2ButX1lLkPl8kNFJLcsdDls%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/dea7f59b355c43d0b3acead936d5c89f~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=OX6DU3eisErBnuE19%2BlrHL6wQOY%3D",
+      "4096": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/dea7f59b355c43d0b3acead936d5c89f~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=kCr%2FmhJHGvPW%2BIU9fwwQJ8RZOA0%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 10030834,
+      "url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/dea7f59b355c43d0b3acead936d5c89f~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=zv5ROrYkHab%2F8RCH49nNMaYuCCg%3D",
+      "original": true
+    }
+  },
+  "references": [
+    {
+      "id": "7651096810169191726",
+      "cover": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/fd981cfc0a154616a59aee14fac18bbe~tplv-tb4s082cfz-aigc_resize:640:640.jpeg?lk3s=4fa96020&x-expires=1827764884&x-signature=PrXVgYfZPQvTM4IeXud%2FiKz6cog%3D",
+      "author": "小骨",
+      "author_uid": "2598865003623854"
+    }
+  ],
+  "categories": []
+}

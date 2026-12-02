@@ -1,0 +1,66 @@
+{
+  "id": "7600044079782677810",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7600044079782677810",
+  "scene": {
+    "id": 19442373121804,
+    "name": "视觉设定",
+    "category": "影视作品",
+    "category_id": 19315253762828
+  },
+  "created_at": "2026-01-27T14:12:56.000Z",
+  "title": "",
+  "prompt": "在这幅具有恢宏油画效果的作品中，展现的是大明朝风雪中的上朝之路。\n \n极目远眺，天地间一片银白。铅灰色的天空沉重地压下来，与洁白的雪地在遥远的天际线交汇。远处，紫禁城的轮廓在风雪中影影绰绰，高大的宫墙和宫殿的飞檐被白雪覆盖，只隐隐透出威严庄重的气势。\n \n宽阔的御道上，张居正孤独的背影显得那么渺小。超远镜头，他身着红色的朝服，雪花纷纷扬扬地落在上面，却无法掩盖那挺直的脊梁。朝服的红色在洁白的雪地里显得格外深沉，如同他肩负的大明江山的重任。\n \n他迈着沉稳的步伐，一步一步踏在积雪上，身后留下一串深深浅浅的脚印，很快又被新的雪花掩埋。漫天的风雪呼啸着，似要将他单薄的身影吞噬，但他却毫不退缩，坚定地朝着紫禁城的方向前行。\n \n画面整体色调偏冷，以白、灰、黑为主，强化了孤独、冷峻的氛围。细节处，如张居正红色官服被风刮起，雪花的质感，都用细腻笔触精心描绘，营造出高深孤独的意境，展现他在大明复杂局势中，独力支撑的艰难与坚毅。\n整体宏大，庄重，压抑，大师级构图，电影质感",
+  "reference_prompt": "油画风格，冷色调，白灰黑主色，超远镜头，风雪中的大明朝上朝之路。铅灰色天空压向银白雪地，远处紫禁城轮廓被白雪覆盖，宫墙飞檐威严庄重。御道上张居正穿红色朝服，雪花落衣，脊梁挺直，沉稳步伐踏雪留痕，新雪掩埋旧印。风雪呼啸似吞噬身影，朝服被风刮起，雪花质感细腻，大师级构图，电影质感，孤独冷峻压抑氛围，高深意境，展现独力支撑的艰难与坚毅。",
+  "model": {
+    "name": "Seedream 4.0",
+    "req_key": "high_aes_general_v40",
+    "tip": "即将下线，如有限免权益将迁移至5.0 Flash"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 1440,
+    "height": 2560,
+    "steps": 25,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "四躬",
+    "uid": "3483672528311316",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAea-TsVFutc-3i7SJOUtxTP3vKOneqBkx5FSwU8CWiSjeczPjIZ6B0KQAFnyyh2SK"
+  },
+  "stats": {
+    "favorites": 369,
+    "uses": 15,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 967127,
+    "original_url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/cf4cdc5a62d8481eab5f7d6807d013b1~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=A%2BdTtDnpcoBZFhK4CItVMryto0g%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/cf4cdc5a62d8481eab5f7d6807d013b1~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=HfAzZq20%2B0M08wV1XPYdjb2uIYs%3D",
+      "480": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/cf4cdc5a62d8481eab5f7d6807d013b1~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=VktpsYBaNqOVWs3HvewKhJX2ayA%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/cf4cdc5a62d8481eab5f7d6807d013b1~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=ttjjDpXmKtnC6%2BetVcmzxT0imfI%3D",
+      "1080": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/cf4cdc5a62d8481eab5f7d6807d013b1~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=6Vr63IkcO2vS0pGUcxldYXqFCFk%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/cf4cdc5a62d8481eab5f7d6807d013b1~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=VRFOaE58axMt%2BJzkZBu187tBySs%3D",
+      "4096": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/cf4cdc5a62d8481eab5f7d6807d013b1~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=bEHXpKjVvwrNXeFHDxzuRMO42k4%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 3437668,
+      "url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/cf4cdc5a62d8481eab5f7d6807d013b1~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=A%2BdTtDnpcoBZFhK4CItVMryto0g%3D",
+      "original": true
+    }
+  },
+  "references": [
+    {
+      "id": "7584122746792086811",
+      "cover": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/be6b455e8501415e9233d42f76438367~tplv-tb4s082cfz-aigc_resize:640:640.jpeg?lk3s=4fa96020&x-expires=1827764876&x-signature=MqjpuGOVKQj0JNB4NscNDW0s4OE%3D",
+      "author": "即梦瞬间",
+      "author_uid": "3125286664671856"
+    }
+  ],
+  "categories": []
+}

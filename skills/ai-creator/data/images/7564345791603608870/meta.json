@@ -1,0 +1,59 @@
+{
+  "id": "7564345791603608870",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7564345791603608870",
+  "scene": {
+    "id": 19442373125132,
+    "name": "电商头图",
+    "category": "电商",
+    "category_id": 19315253764876
+  },
+  "created_at": "2025-10-23T09:25:03.000Z",
+  "title": "海报设计",
+  "prompt": "海报设计。农民回头开心的笑（人物上身近景特写，人物在画面右侧），带着大草帽，脖子上挂着毛巾，垂落的手拎着锄头，农民身前摆着两大筐果冻橙，装的满满的。背景是巨大的橙子园，阳光穿过树叶照射到地面上。画面前景左上角几片叶子。大字报文案：“咬下一口爆汁的甜，连呼吸都染上了阳光的味道”加粗放大，粗狂飞白笔刷。左下角创意标签：“果冻橙新鲜上市 汁水充盈”。印章标签：“XYTSMILE DESIGN”。",
+  "reference_prompt": "海报设计，农民上身近景特写，位于画面右侧，回头开心笑，戴大草帽，脖子挂毛巾，垂落的手拎锄头，身前摆两大筐满满果冻橙。背景为巨大橙子园，阳光穿过树叶照射地面，画面前景左上角有几片叶子。大字报文案\"咬下一口爆汁的甜，连呼吸都染上了阳光的味道\"加粗放大，粗狂飞白笔刷；左下角创意标签\"果冻橙新鲜上市 汁水充盈\"；印章标签\"XYTSMILE DESIGN\"。暖黄色调，光影斑驳，丰收氛围。",
+  "model": {
+    "name": "Seedream 4.0",
+    "req_key": "high_aes_general_v40",
+    "tip": "即将下线，如有限免权益将迁移至5.0 Flash"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 1440,
+    "height": 2560,
+    "steps": 25,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "萧萧smile酱",
+    "uid": "264300156949640",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAGJuzHY16_vDbLruKjUL959Kjpi3pxB9jTwr4kxlSTq4"
+  },
+  "stats": {
+    "favorites": 177,
+    "uses": 118,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 1242190,
+    "original_url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/82823118d0954f8e8043677c1db51f4c~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=Uoz%2BC3ogU7IMCQj28kGKSjD2TpE%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/82823118d0954f8e8043677c1db51f4c~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=6meVhiWZkVe6OKfHm6UhOgUH%2BNo%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/82823118d0954f8e8043677c1db51f4c~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=ez1vRKI2iQJJg7KtU1q%2FSA3OKao%3D",
+      "720": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/82823118d0954f8e8043677c1db51f4c~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=BI7C7HJNLD0GImVMgqdbrYveguU%3D",
+      "1080": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/82823118d0954f8e8043677c1db51f4c~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=x5L%2B8JLx44XF1PjtGEH2AMJKQgE%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/82823118d0954f8e8043677c1db51f4c~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=OvaePLcQknMSJ5NZN39zY7INWek%3D",
+      "4096": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/82823118d0954f8e8043677c1db51f4c~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=EpU%2BjRArke6%2FByS6hfmav5TuTpU%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 5239379,
+      "url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/82823118d0954f8e8043677c1db51f4c~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=Uoz%2BC3ogU7IMCQj28kGKSjD2TpE%3D",
+      "original": true
+    }
+  },
+  "references": [],
+  "categories": []
+}

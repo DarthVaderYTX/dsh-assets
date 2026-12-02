@@ -1,0 +1,66 @@
+{
+  "id": "7645889738653617458",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7645889738653617458",
+  "scene": {
+    "id": 19442373129228,
+    "name": "视觉设定",
+    "category": "动画动漫",
+    "category_id": 19315253765900
+  },
+  "created_at": "2026-05-31T03:17:14.000Z",
+  "title": "",
+  "prompt": "2.0pro风格钢笔插画，森林里的小人国在采集小野果，绿色，白色小花花，清晨，阳光，露珠，果子晶莹剔透的，早安，温馨，治愈风格，氛围感，细节精致丰富，超清晰画质呈现",
+  "reference_prompt": "2.0pro风格钢笔插画，绿色调，白色小花点缀，清晨柔和阳光，露珠反光，果子晶莹剔透。森林里的小人国在采集小野果，小人们穿着精致的衣服，有的踮脚摘果，有的弯腰捡拾，周围有蘑菇、藤蔓等森林元素。细节精致丰富，超清晰画质，温馨治愈氛围，早安主题。",
+  "model": {
+    "name": "Seedream 4.5",
+    "req_key": "high_aes_general_v40l",
+    "tip": "强化一致性、风格与图文响应"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 1440,
+    "height": 2560,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "时光治愈插画",
+    "uid": "3711593440368024",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAEuWvw7vHiC6-8lUoho0GwRBFF9jZfDkDl7pwBtj7jRWBaQtvCKsoR7mK1ZvEfnJr"
+  },
+  "stats": {
+    "favorites": 257,
+    "uses": 63,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 1040041,
+    "original_url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/d6856db0855f46dda61e6e2c83577f6f~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=s7eZfMnxubnzzoyqEnWH1Lm%2F4hA%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/d6856db0855f46dda61e6e2c83577f6f~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=hgGaW%2Fvdj9j5dVrPw90iTYV6Mqk%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/d6856db0855f46dda61e6e2c83577f6f~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=pyg1BWL4b2F%2BZ1tjUmDW0Mwe4BQ%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/d6856db0855f46dda61e6e2c83577f6f~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=u3AVH31XsePsU37GwFKPr1vbc%2BU%3D",
+      "1080": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/d6856db0855f46dda61e6e2c83577f6f~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=ks9joPC3HtdEYwD1NyA1wHY06IE%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/d6856db0855f46dda61e6e2c83577f6f~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=so8X7SE%2FWEh99j7ohp3xWxdVK8I%3D",
+      "4096": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/d6856db0855f46dda61e6e2c83577f6f~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=yQSNlpQG04REEn%2FlaOvxUQkWbZE%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 4334867,
+      "url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/d6856db0855f46dda61e6e2c83577f6f~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=s7eZfMnxubnzzoyqEnWH1Lm%2F4hA%3D",
+      "original": true
+    }
+  },
+  "references": [
+    {
+      "id": "7629997474832207155",
+      "cover": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7e27aab1131e4c85871b6a32a11f7bd8~tplv-tb4s082cfz-aigc_resize:640:640.jpeg?lk3s=4fa96020&x-expires=1827764884&x-signature=xuTpYcgUqoJoZE9uESceZFxsufk%3D",
+      "author": "风雨桐江",
+      "author_uid": "2344600796926855"
+    }
+  ],
+  "categories": []
+}

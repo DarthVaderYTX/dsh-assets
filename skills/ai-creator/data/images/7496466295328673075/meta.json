@@ -1,0 +1,66 @@
+{
+  "id": "7496466295328673075",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7496466295328673075",
+  "scene": {
+    "id": 19442373121804,
+    "name": "视觉设定",
+    "category": "影视作品",
+    "category_id": 19315253762828
+  },
+  "created_at": "2025-04-23T11:18:22.000Z",
+  "title": "",
+  "prompt": "夜幕下的千年古刹兰若寺，青石台阶布满青苔蜿蜒向上，两侧扭曲苍松的枝干在黑雾中伸展，阴风卷着枯叶掠过石阶。仰视视角中宁采臣穿着靛蓝布衣背着竹书箱，灯笼在狂风中剧烈晃动，汗珠从下巴滴落浸湿衣领。写实CG风格8K画质，暗黑基调透出青灰冷调光线，松针纹理与布衣纤维超清晰，动态雨雾粒子环绕台阶，徐克电影式诡异光影在寺庙飞檐处流动。",
+  "reference_prompt": "",
+  "model": {
+    "name": "Seedream 3.0",
+    "req_key": "high_aes_general_v30l:general_v3.0_18b",
+    "tip": "影视质感，文字更准，直出2k高清图"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 1872,
+    "height": 3328,
+    "steps": 16,
+    "sample_strength": 0.3,
+    "format": "png"
+  },
+  "author": {
+    "name": "斜陽 未来律动",
+    "uid": "1440824818673466",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAh3miCUuP-2y2tZi4rmNzu4BTWKzNa7WVwp9LOzzfSJetOFIW7uOvfVgsg-psf6FZ"
+  },
+  "stats": {
+    "favorites": 1144,
+    "uses": 1987,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 7573733,
+    "original_url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/a15b04c08048441c8e910b3d8d23d3ba~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=YFVSkYsg%2B8Hg0scu9e9qh%2FGKbyQ%3D",
+    "urls": {
+      "360": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/a15b04c08048441c8e910b3d8d23d3ba~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=8W0QH62ylhrw1MbsIeVsASHSIWg%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/a15b04c08048441c8e910b3d8d23d3ba~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=2HKbjTo9cWGOEXSezV7D0ScbVcg%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/a15b04c08048441c8e910b3d8d23d3ba~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=uWqQ2Krwdula2BdD6Toj9%2B4qk8M%3D",
+      "1080": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/a15b04c08048441c8e910b3d8d23d3ba~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=K8F2H7B2h%2FISbs0KJXsCLaXY6vA%3D",
+      "2400": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/a15b04c08048441c8e910b3d8d23d3ba~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=m5ze9onWtc8cNi0BddU6tuTs1IA%3D",
+      "4096": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/a15b04c08048441c8e910b3d8d23d3ba~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=s8%2BIaMx7MGUmnBvoC3LGWHMRUmM%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 7260516,
+      "url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/a15b04c08048441c8e910b3d8d23d3ba~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=YFVSkYsg%2B8Hg0scu9e9qh%2FGKbyQ%3D",
+      "original": true
+    }
+  },
+  "references": [
+    {
+      "id": "7496082549085654310",
+      "cover": "https://p6-heycan-hgt-sign.byteimg.com/tos-cn-p-148450/okIMMo1HmBmyfgBspMQSYFEAKxDu2BBLBfSnVD~tplv-3jr8j4ixpe-resize:200:200.png?lk3s=4fa96020&x-expires=1827764876&x-signature=8h8IX0cftQmhytys5aP790U7VD8%3D",
+      "author": "༄༊࿆千面天王ོྂཾ࿆༊࿆",
+      "author_uid": "110938294110"
+    }
+  ],
+  "categories": []
+}

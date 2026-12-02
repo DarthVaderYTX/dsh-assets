@@ -1,0 +1,66 @@
+{
+  "id": "7587854269139750194",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7587854269139750194",
+  "scene": {
+    "id": 19442373124108,
+    "name": "品牌设计",
+    "category": "平面设计",
+    "category_id": 19315253763852
+  },
+  "created_at": "2025-12-25T17:50:31.000Z",
+  "title": "清香型白酒标签",
+  "prompt": "Ornate Vintage Emblem，复古徽标风格,黑色色背景，主体为白色元素构成的对称式徽标：顶部金色矩形区域 “HAITIAN” 文字,主体边框复古标签，左侧竖排英文 “Superior Light Soy Sauce”，中间大号黑色毛笔书法风格“清香大曲”，右侧 “酒精度：53%VOI   净含量:500mL”文字，左侧和右侧分别有中国传统清香型白酒酿造场景的线描插画（左侧含酿酒工艺图，右侧含酒坛,酿造工具)，底部“清香大曲” 文字，整体呈现经典质感，融合传统线描插画与书法字体，突出复古包装的徽标氛围，字体质感具书法韵味，插画如传统版画般细腻。小字包装设计：梁小千",
+  "reference_prompt": "复古徽标风格，黑色背景，主体为白色元素构成的对称式徽标。顶部金色矩形区域\"HAITIAN\"文字，主体边框为复古标签样式。左侧竖排英文\"Superior Light Soy Sauce\"，中间大号黑色毛笔书法风格\"清香大曲\"，右侧\"酒精度：53%VOI 净含量:500mL\"文字。左侧含酿酒工艺图的中国传统清香型白酒酿造场景线描插画，右侧含酒坛、酿造工具的同类型线描插画。底部\"清香大曲\"文字。融合传统线描插画与书法字体，经典质感，复古包装徽标氛围，字体质感具书法韵味，插画如传统版画般细腻。底部小字\"梁小千\"。",
+  "model": {
+    "name": "Seedream 4.0",
+    "req_key": "high_aes_general_v40",
+    "tip": "即将下线，如有限免权益将迁移至5.0 Flash"
+  },
+  "params": {
+    "ratio_code": 2,
+    "ratio": "3:4",
+    "width": 1728,
+    "height": 2304,
+    "steps": 25,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "创意包装梁小千",
+    "uid": "111534947451",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAS5ZfeT4da8zaU6X_72KX5hK71xsTeEnMQNGl6DlHTGo"
+  },
+  "stats": {
+    "favorites": 751,
+    "uses": 97,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 975714,
+    "original_url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/2704babc76574fd98cf6e945201de68a~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=FURo0%2FGaXMFuulJFexYOVJ08B9Q%3D",
+    "urls": {
+      "360": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/2704babc76574fd98cf6e945201de68a~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=N1LltvFRbjnpltLmgC9Qr192MoA%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/2704babc76574fd98cf6e945201de68a~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=R2bebNUTC84Ybtlu3DptsRfpsWk%3D",
+      "720": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/2704babc76574fd98cf6e945201de68a~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=QxUdmF8VPvhV20dzao2wQqV5KBk%3D",
+      "1080": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/2704babc76574fd98cf6e945201de68a~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=JSMuG3IzczFkS9pWutim9B4otKs%3D",
+      "2400": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/2704babc76574fd98cf6e945201de68a~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=CGLKnFXB7Yix8V%2B%2BKVUT2ecoJwI%3D",
+      "4096": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/2704babc76574fd98cf6e945201de68a~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=P3iF5oP8L5dm0%2B1luSJufAsojSs%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 3632126,
+      "url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/2704babc76574fd98cf6e945201de68a~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=FURo0%2FGaXMFuulJFexYOVJ08B9Q%3D",
+      "original": true
+    }
+  },
+  "references": [
+    {
+      "id": "7586644458419146022",
+      "cover": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/e46c5ee51b734b52be3bb890ed79bc81~tplv-tb4s082cfz-aigc_resize:640:640.jpeg?lk3s=4fa96020&x-expires=1827764897&x-signature=yq9aTSYHY%2BjLINX4ei5%2BNf87E9k%3D",
+      "author": "VISION",
+      "author_uid": "3382527285278734"
+    }
+  ],
+  "categories": []
+}

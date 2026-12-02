@@ -1,0 +1,59 @@
+{
+  "id": "7524566456525262134",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7524566456525262134",
+  "scene": {
+    "id": 19442373121804,
+    "name": "视觉设定",
+    "category": "影视作品",
+    "category_id": 19315253762828
+  },
+  "created_at": "2025-07-08T04:41:07.000Z",
+  "title": "",
+  "prompt": "一幅意识流、暗黑系风格的超现实主义拼贴艺术作品，采用印象派的细腻笔触和色调，融合超现实主义的奇幻美学。画面中展现出宏大的反乌托邦场景，城市建筑破败不堪，天空中弥漫着诡异的色彩。利用电影级照明捕捉到黄金时刻，光线从画面的一侧斜射而来，双重曝光的效果让画面显得斑驳陆离，仿佛是现实与虚幻的交织。运用ISO400胶片质感，强化了画面的颗粒感和噪点，留白构图中大面积的留白，给人以无尽的遐想空间。高饱和对比与低饱和度的冷暖色彩交织在一起，光影效果极为突出，充满电影质感的光线营造出一种史诗级的氛围，通过色彩叙事来表达时光流逝和万物变化的情绪，让人感受到一种深深的沧桑感。",
+  "reference_prompt": "",
+  "model": {
+    "name": "Seedream 3.1",
+    "req_key": "high_aes_general_v30l_art_fangzhou:general_v3.0_18b",
+    "tip": "丰富的美学多样性，画面更鲜明生动"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 936,
+    "height": 1664,
+    "steps": 16,
+    "sample_strength": 0.3,
+    "format": "png"
+  },
+  "author": {
+    "name": "明心",
+    "uid": "2619503111577068",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAANJXsljcgtQef9T_W8VmVnF8WElZC4C7AQczHN_hXGDt8UmqFPpkELWUmJU-W76dO"
+  },
+  "stats": {
+    "favorites": 165,
+    "uses": 35,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 422032,
+    "original_url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8140abb3fcf84402931ea6cff001f66d~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=T%2Bah67VJfcdXqvhCE5cTgG59SpM%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8140abb3fcf84402931ea6cff001f66d~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=zAdnOqezvChMQeQ4RGcu02LTRSw%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8140abb3fcf84402931ea6cff001f66d~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=N3G7ENpzrb26J7IKceV9xS1MyDA%3D",
+      "720": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8140abb3fcf84402931ea6cff001f66d~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=V3qcAeSsIUTxbZpARxM4CSYk4hY%3D",
+      "1080": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8140abb3fcf84402931ea6cff001f66d~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=2W1NeLc4ij9ldq%2BiUX0R6KMh18c%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8140abb3fcf84402931ea6cff001f66d~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=UB0SmyYSxsezB3Cq8snewBjKe%2BQ%3D",
+      "4096": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8140abb3fcf84402931ea6cff001f66d~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=Efd696vxvB6uGccrFMiWiscduYI%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 1764064,
+      "url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8140abb3fcf84402931ea6cff001f66d~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=T%2Bah67VJfcdXqvhCE5cTgG59SpM%3D",
+      "original": true
+    }
+  },
+  "references": [],
+  "categories": []
+}

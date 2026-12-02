@@ -1,0 +1,59 @@
+{
+  "id": "7563199425426853146",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7563199425426853146",
+  "scene": {
+    "id": 19442373121804,
+    "name": "视觉设定",
+    "category": "影视作品",
+    "category_id": 19315253762828
+  },
+  "created_at": "2025-10-20T07:16:36.000Z",
+  "title": "风吹过",
+  "prompt": "低饱和绿色色调，风吹过草地，长焦镜头特写，俯视视角，蓝调时刻，画面寂静而孤独，画面里一个极小的带红围巾人，治愈系，胶片感，粗颗粒质感，杂志封面，获奖摄影作品，底部居中极小手写签名Joanna  ",
+  "reference_prompt": "治愈系胶片感摄影，低饱和绿色调，蓝调时刻，俯视视角，长焦镜头特写，风吹过草地，画面中一个极小的带红围巾人，寂静孤独氛围，粗颗粒质感，杂志封面构图，获奖摄影作品风格，底部居中极小手写签名\"Joanna\"。",
+  "model": {
+    "name": "Seedream 4.0",
+    "req_key": "high_aes_general_v40",
+    "tip": "即将下线，如有限免权益将迁移至5.0 Flash"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 1440,
+    "height": 2560,
+    "steps": 25,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "Joanna...z",
+    "uid": "2370193765184984",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAu4O-fMZ_pwelc9EQi2MUobvecyz7HmH0pa0UMgj1kv4PvDV_yHXRRqHwq56K1F1r"
+  },
+  "stats": {
+    "favorites": 3451,
+    "uses": 1946,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 1166466,
+    "original_url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/02ab3f0ee60e465d9a5a0f17ab4c59bd~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=WoIWumsqJYHbov2w6NjApPguqUQ%3D",
+    "urls": {
+      "360": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/02ab3f0ee60e465d9a5a0f17ab4c59bd~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=pcnGnGFl4jXY5Me3ZfguYqmBEmg%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/02ab3f0ee60e465d9a5a0f17ab4c59bd~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=e%2BXM%2BLchWA30POyupqFR8TFRCwk%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/02ab3f0ee60e465d9a5a0f17ab4c59bd~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=nXoNF7bF2Tyu8m4It1mqL0GZoIk%3D",
+      "1080": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/02ab3f0ee60e465d9a5a0f17ab4c59bd~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=xry2UzQ08j1bA8saeOj4Ut8IJJ0%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/02ab3f0ee60e465d9a5a0f17ab4c59bd~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=luD3uDXCRUx30JnK6GvQi8Cqxu8%3D",
+      "4096": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/02ab3f0ee60e465d9a5a0f17ab4c59bd~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=wZj%2BcX9N8QAaXLqmk%2BTvqoxuVl0%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 4617741,
+      "url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/02ab3f0ee60e465d9a5a0f17ab4c59bd~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=WoIWumsqJYHbov2w6NjApPguqUQ%3D",
+      "original": true
+    }
+  },
+  "references": [],
+  "categories": []
+}

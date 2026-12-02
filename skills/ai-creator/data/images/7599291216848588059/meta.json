@@ -1,0 +1,59 @@
+{
+  "id": "7599291216848588059",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7599291216848588059",
+  "scene": {
+    "id": 19442373124108,
+    "name": "品牌设计",
+    "category": "平面设计",
+    "category_id": 19315253763852
+  },
+  "created_at": "2026-01-25T13:31:32.000Z",
+  "title": "国潮礼盒标签 宁夏红枸杞 养生 徽章",
+  "prompt": "以暗红色底为背景的复古国潮新年宁夏红枸杞礼盒标识，整体对称层叠徽章构图； 外框： 多层圆形百草纹装饰边框（亮金色勾边 + 正红色填底，云纹内侧饰草药叶片金纹）； 核心： 中央是艺术字体“宁夏红枸杞”（正红色字体，每笔笔画嵌金色暗纹，字体带自然飘逸线条设计），旁配红金枸杞鲜果、枝叶、药篓组合剪影（线条写实生动）； 布局： 顶部弧形框写“药食同源”（金色字体衬正红底），底部弧形框写“乙已纳福•粒粒黄金”（正红色字体衬金色底）。",
+  "reference_prompt": "复古国潮风格新年宁夏红枸杞礼盒标识，暗红色背景，整体对称层叠徽章构图。外框为多层圆形百草纹装饰边框，亮金色勾边，正红色填底，云纹内侧饰草药叶片金纹。核心中央是艺术字体\"宁夏红枸杞\"，正红色字体，每笔笔画嵌金色暗纹，字体带自然飘逸线条设计，旁配红金枸杞鲜果、枝叶、药篓组合剪影，线条写实生动。顶部弧形框写\"药食同源\"，金色字体衬正红底；底部弧形框写\"乙已纳福•粒粒黄金\"，正红色字体衬金色底。",
+  "model": {
+    "name": "Seedream 4.5",
+    "req_key": "high_aes_general_v40l",
+    "tip": "强化一致性、风格与图文响应"
+  },
+  "params": {
+    "ratio_code": 1,
+    "ratio": "1:1",
+    "width": 2048,
+    "height": 2048,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "林挠挠",
+    "uid": "1560928389432292",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAfsprOiRJ9N8st-SJoxAvfg6jQBfAb2muiFh9HVNv0ic4xm4IsQDF-vKrztWCr3Jx"
+  },
+  "stats": {
+    "favorites": 184,
+    "uses": 6,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 1202615,
+    "original_url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/5bbea7972c9244568714162d048ef882~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=thYIvYaH42UllVU%2BVkl3qTV%2BOUw%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/5bbea7972c9244568714162d048ef882~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=BKDvW0gQT7ugWfQ5heM3G4UgWlA%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/5bbea7972c9244568714162d048ef882~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=6GiSvuDThq57sjDiGYa9xb00ajI%3D",
+      "720": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/5bbea7972c9244568714162d048ef882~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=NoV1fNkBT4lcZpxt3O%2BMBuKzT2o%3D",
+      "1080": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/5bbea7972c9244568714162d048ef882~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=KxRn6f5WCTr7ZiJdMu66GAUjrLM%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/5bbea7972c9244568714162d048ef882~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=AbP9Cf0%2F1D3CCBby5vXaJMz0KQg%3D",
+      "4096": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/5bbea7972c9244568714162d048ef882~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=xvgbSmlUzr%2Fn5r0FIpKS4Z0EXC8%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 5221749,
+      "url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/5bbea7972c9244568714162d048ef882~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=thYIvYaH42UllVU%2BVkl3qTV%2BOUw%3D",
+      "original": true
+    }
+  },
+  "references": [],
+  "categories": []
+}

@@ -1,0 +1,59 @@
+{
+  "id": "7662661522233085222",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7662661522233085222",
+  "scene": {
+    "id": 19442373123084,
+    "name": "海报",
+    "category": "平面设计",
+    "category_id": 19315253763852
+  },
+  "created_at": "2026-07-15T08:00:17.000Z",
+  "title": "广告创意",
+  "prompt": "主体为 “花海果酒” 广告创意，以花海与花丛形成果酒瓶轮廓的负空间，内部展现花海景观（各色鲜花、蜜蜂、花田、远处花丘）；画面风格是超现实合成的写实摄影风，风格参考花海酒类广告设计；场景设定为绚烂的花海世界，光线从酒瓶轮廓顶部洒入，营造通透感；构图视角为平视角度，采用中心对称构图；画面排版是品牌信息（“FLOWER FRUIT WINE”“FLOWER” 字样、蝴蝶标志）置于酒瓶轮廓中心，底部有 “Fresh flower essence” 标语；细节补充包括花卉的丰富层次（不同种类的鲜花、花茎、花叶）、花丛的繁茂质感、光线的明暗对比（轮廓外的深粉与轮廓内的明亮花彩），整体呈现花海与产品融合的超现实广告风格。",
+  "reference_prompt": "主体为 “花海果酒” 广告创意，以花海与花丛形成果酒瓶轮廓的负空间，内部展现花海景观（各色鲜花、蜜蜂、花田、远处花丘）；画面风格是超现实合成的写实摄影风，风格参考花海酒类广告设计；场景设定为绚烂的花海世界，光线从酒瓶轮廓顶部洒入，营造通透感；构图视角为平视角度，采用中心对称构图；画面排版是品牌信息（“FLOWER FRUIT WINE”“FLOWER” 字样、蝴蝶标志）置于酒瓶轮廓中心，底部有 “Fresh flower essence” 标语；细节补充包括花卉的丰富层次（不同种类的鲜花、花茎、花叶）、花丛的繁茂质感、光线的明暗对比（轮廓外的深粉与轮廓内的明亮花彩），整体呈现花海与产品融合的超现实广告风格。",
+  "model": {
+    "name": "Seedream 5.0 Lite",
+    "req_key": "high_aes_general_v50",
+    "tip": "指令响应更精准，生成效果更智能"
+  },
+  "params": {
+    "ratio_code": 1,
+    "ratio": "2:3",
+    "width": 1664,
+    "height": 2496,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "cici",
+    "uid": "2075467077139512",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAqHYhejSXTW8O1TSmrApJl8IUpjT2k-L2bY3fjf0sFtg1CNNn58i8d37aooF9vXvl"
+  },
+  "stats": {
+    "favorites": 2869,
+    "uses": 410,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 821028,
+    "original_url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/d9b15525bda143f3b51d8125a4574106~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=tcgN1dMaQXCMlqj3dk6uwHbZ%2FME%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/d9b15525bda143f3b51d8125a4574106~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=SwhWZwEsXsvhu4oOP4Ngpb%2BIGg0%3D",
+      "480": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/d9b15525bda143f3b51d8125a4574106~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=lQ0ARrtCDv0jvBgSmxLRBQfPXxs%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/d9b15525bda143f3b51d8125a4574106~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=4m7QqXN%2BkQ37ermj9X7asDTdXYQ%3D",
+      "1080": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/d9b15525bda143f3b51d8125a4574106~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=Mk1%2F7OZ57reLpx5vyGh%2FyUsyj3E%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/d9b15525bda143f3b51d8125a4574106~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=x%2BnOLv9Fz8ts1XQbWcnqNvi4vDo%3D",
+      "4096": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/d9b15525bda143f3b51d8125a4574106~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=aikQRxy%2FLpOVS4tuElpufLWgJ4Y%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 5983960,
+      "url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/d9b15525bda143f3b51d8125a4574106~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=tcgN1dMaQXCMlqj3dk6uwHbZ%2FME%3D",
+      "original": true
+    }
+  },
+  "references": [],
+  "categories": []
+}

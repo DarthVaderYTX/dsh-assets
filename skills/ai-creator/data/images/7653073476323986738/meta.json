@@ -1,0 +1,66 @@
+{
+  "id": "7653073476323986738",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7653073476323986738",
+  "scene": {
+    "id": 19442373123084,
+    "name": "海报",
+    "category": "平面设计",
+    "category_id": 19315253763852
+  },
+  "created_at": "2026-06-19T11:54:01.000Z",
+  "title": "",
+  "prompt": "莫奈风格，梵高作品，伦勃朗画作，金箔岩彩画，完美融入摄影技法+油画技法+3D技法，绿白色氛围感高级艺术海报。极简主义、抽象表达、现代设计、高级感、柔和渐变。画面采用暖色调（不同色阶的蓝绿色为主），绿蓝色的朦胧质感，隐约看到蝴蝶形态。动感模糊，颜色饱满，朦胧美学。整体风格文艺雅致，富有香氛氛围感，突出诗意与意韵。细闪，细致笔触，极繁主义，超多细节，极繁风格，Octane 渲染，64K高清画质，用流动的毛笔手绘字体：“Don’t wait for inspiration”（纤细的笔画，笔画拉丝，灵动的曲线，有质感），极小的装饰性小字，极细无衬线小字体“202X”，白色极细无衬线字体水印\" LUOBOS \"+“ INSPIRATION ”+\" AIGC \"+\"Every great idea begins with a spark\"，质感，肌理感，梦幻的，耀变，反射，艺术抽象，诗意的，高级，杰作，极具视觉冲击力，获奖作品，大师级配色，大师级排版，高细节，高级感，超高清，布局协调。",
+  "reference_prompt": "莫奈风格结合梵高笔触、伦勃朗光影、金箔岩彩质感，融合摄影、油画、3D技法的高级艺术海报，极简主义、抽象表达、现代设计。暖色调（不同色阶蓝绿色为主），绿蓝色朦胧质感，隐约蝴蝶形态，动感模糊，颜色饱满，朦胧美学，文艺雅致，香氛氛围感，诗意与意韵。细闪，细致笔触，极繁主义，超多细节，Octane渲染，64K高清。流动毛笔手绘字体\"Don’t wait for inspiration\"（纤细笔画、笔画拉丝、灵动曲线、有质感），极小装饰性无衬线小字\"202X\"，白色极细无衬线字体水印\"LUOBOS\"+\"INSPIRATION\"+\"AIGC\"+\"Every great idea begins with a spark\"，质感，肌理感，梦幻，耀变，反射，艺术抽象，高级，杰作，极具视觉冲击力，获奖作品，大师级配色，大师级排版，高细节，高级感，超高清，布局协调。",
+  "model": {
+    "name": "Seedream 4.7",
+    "req_key": "high_aes_general_v43",
+    "tip": "画质全面优化，指令响应能力再次提升"
+  },
+  "params": {
+    "ratio_code": 6,
+    "ratio": "2:3",
+    "width": 1664,
+    "height": 2496,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "噜噜可-v-孤德",
+    "uid": "1338585102957352",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAABGepvwutuGHPbPjINhp54vkrkoOJKJm3EwgQuDRv_XkZq3PC1MwBX5gPMkf0adgS"
+  },
+  "stats": {
+    "favorites": 1825,
+    "uses": 126,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 1878894,
+    "original_url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/ac61e34a65434801bef2f7b328451396~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=IGtRPjj%2BEVrtyOjzijPEg3PKYN0%3D",
+    "urls": {
+      "360": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/ac61e34a65434801bef2f7b328451396~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=gkvA3DuMU3WlWkBWjz9mjJJmh9M%3D",
+      "480": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/ac61e34a65434801bef2f7b328451396~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=ziP4Std9RESX31iHJL08Yy1PjRo%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/ac61e34a65434801bef2f7b328451396~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=GcLGdX4TLrnhXqylpbWaArwVij0%3D",
+      "1080": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/ac61e34a65434801bef2f7b328451396~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=ZWZ5OmUHlkZ52SNuj44vr16HDkU%3D",
+      "2400": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/ac61e34a65434801bef2f7b328451396~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=e1EWNYPUk14mkR3cSpFQKpp4k2I%3D",
+      "4096": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/ac61e34a65434801bef2f7b328451396~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=NarKqo6AScovHgMFIl6dM9vXsxc%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 5598607,
+      "url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/ac61e34a65434801bef2f7b328451396~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=IGtRPjj%2BEVrtyOjzijPEg3PKYN0%3D",
+      "original": true
+    }
+  },
+  "references": [
+    {
+      "id": "7649002049895501065",
+      "cover": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7892d7a251de4986bcbe94d534db8457~tplv-tb4s082cfz-aigc_resize:640:640.jpeg?lk3s=4fa96020&x-expires=1827764891&x-signature=xTbNlbp1SbUoshrhLYuQl367sww%3D",
+      "author": "小蝴蝶",
+      "author_uid": "810804502613824"
+    }
+  ],
+  "categories": []
+}

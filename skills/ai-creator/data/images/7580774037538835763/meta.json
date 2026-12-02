@@ -1,0 +1,59 @@
+{
+  "id": "7580774037538835763",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7580774037538835763",
+  "scene": {
+    "id": 19442373124108,
+    "name": "品牌设计",
+    "category": "平面设计",
+    "category_id": 19315253763852
+  },
+  "created_at": "2025-12-06T15:55:19.000Z",
+  "title": "饰品包装设计",
+  "prompt": "包装设计，饰品品牌包装设计，大师作品，精致排版，简约高级，时尚，国潮风格，“云舒谣（Yunshu Yao）” 品牌包装，渐变蓝白卡纸（从浅蓝过渡到米白），压印流云暗纹，软质翻盖盒型，logo 采用飘逸行书中文 “云舒谣”+ 曲线英文 “Yunshu Yao”，正面左上侧放置品牌名，右侧弧形排列 slogan“云卷云舒，谣寄芳华（Clouds Roll & Unfold, Ballad Entrusts Youth）”，翻盖内侧标注产品信息 “银质云纹饰品（Silver Cloud Pattern Jewelry）”，弧形排版与流云纹理呼应，渐变色彩柔和，尽显飘逸灵动。",
+  "reference_prompt": "国潮风格饰品品牌包装设计，大师作品，精致排版，简约高级，时尚。渐变蓝白卡纸（浅蓝过渡到米白），压印流云暗纹，软质翻盖盒型。正面左上侧品牌名\"云舒谣（Yunshu Yao）\"（飘逸行书中文\"云舒谣\"+曲线英文\"Yunshu Yao\"），右侧弧形排列slogan\"云卷云舒，谣寄芳华（Clouds Roll & Unfold, Ballad Entrusts Youth）\"，翻盖内侧标注产品信息\"银质云纹饰品（Silver Cloud Pattern Jewelry）\"，弧形排版与流云纹理呼应。渐变色彩柔和，尽显飘逸灵动。",
+  "model": {
+    "name": "Seedream 4.1",
+    "req_key": "high_aes_general_v41",
+    "tip": "即将下线，如有限免权益将迁移至5.0 Flash"
+  },
+  "params": {
+    "ratio_code": 2,
+    "ratio": "3:4",
+    "width": 1728,
+    "height": 2304,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "金子@Designer",
+    "uid": "3654432174902925",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAANhFnsaxDrXG5AZTsIqUN7u_KMWqqw4m87tvrZGB6-hHq_P7ijIUDkT15le2C1tG4"
+  },
+  "stats": {
+    "favorites": 361,
+    "uses": 52,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 235512,
+    "original_url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/9df18c2f1fbf4e798fa667deab0900fb~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=KtIBEq2ONx6F84NheYV4E1ynMgE%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/9df18c2f1fbf4e798fa667deab0900fb~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=Hujs0zmYKm%2FoaF2AyhgaGqDzkZI%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/9df18c2f1fbf4e798fa667deab0900fb~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=atZJPai3Dq4MfRTiUtxUTzJryQo%3D",
+      "720": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/9df18c2f1fbf4e798fa667deab0900fb~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=flwkZZNhrRpBgWIHWeGOYN0g%2BQ0%3D",
+      "1080": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/9df18c2f1fbf4e798fa667deab0900fb~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=R4wgCk8iTOMgg6zt2zdhE0pXRg4%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/9df18c2f1fbf4e798fa667deab0900fb~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=gYTUGrCFUaY86e%2FaFWxLlYkeDR8%3D",
+      "4096": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/9df18c2f1fbf4e798fa667deab0900fb~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=HScumyUz3waVI8UcHJBb4XmlV2Q%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 2129244,
+      "url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/9df18c2f1fbf4e798fa667deab0900fb~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=KtIBEq2ONx6F84NheYV4E1ynMgE%3D",
+      "original": true
+    }
+  },
+  "references": [],
+  "categories": []
+}

@@ -1,0 +1,66 @@
+{
+  "id": "7673159292568079654",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7673159292568079654",
+  "scene": {
+    "id": 19442373121804,
+    "name": "视觉设定",
+    "category": "影视作品",
+    "category_id": 19315253762828
+  },
+  "created_at": "2026-08-12T14:57:11.000Z",
+  "title": "修真界",
+  "prompt": "【核心前缀】低角度仰拍，UE5 实时渲染，NASA 明亮滤镜风格，8K 超写实史诗概念艺术，宏大叙事，16:9 宽画幅，强烈明暗对比，无动漫风格\n【主体建筑】飞檐翘角清晰可见，附属建筑没有栏杆的平台上一位极度渺小古风修士剪影。背影清冷孤寂，裙摆曳地，零星点状灯光在建筑缝隙中闪烁，与巨大的主体形成极端比例反差\n【环境】前景是广阔的奶白色云海平原，场景照，古树，枝干绵延百里的巨型世界树 ，枝干为画框，树冠接天，云雾缭绕，仙气飘飘，整体冷色调 ，晨光，世界树枝条蔓延百里，背景是厚重灰黑云层半包裹地貌，云瀑飞流直下，云层缝隙透出冷调天光，照亮平原与建筑局部，形成强烈明暗对比；远处地平线与建筑底部融为一体，强化超巨构的庞大体量\n【光影与氛围】冷调天光与建筑灯光形成冷暖对比，建筑阴影在平原上投射出巨大扭曲的轮廓，云层边缘被天光勾勒出亮边，整体氛围压抑、神秘，充满史诗感\n【负面约束】无模糊画质，无现代元素，无过度饱和色彩，无 AI 生成痕迹，无漂浮感，保证建筑与地表的物理连接真实",
+  "reference_prompt": "【核心前缀】低角度仰拍，UE5 实时渲染，NASA 明亮滤镜风格，8K 超写实史诗概念艺术，宏大叙事，16:9 宽画幅，强烈明暗对比，无动漫风格\n【主体建筑】飞檐翘角清晰可见，附属建筑没有栏杆的平台上一位极度渺小古风修士剪影。背影清冷孤寂，裙摆曳地，零星点状灯光在建筑缝隙中闪烁，与巨大的主体形成极端比例反差\n【环境】前景是广阔的奶白色云海平原，场景照，古树，枝干绵延百里的巨型世界树 ，枝干为画框，树冠接天，云雾缭绕，仙气飘飘，整体冷色调 ，晨光，世界树枝条蔓延百里，背景是厚重灰黑云层半包裹地貌，云瀑飞流直下，云层缝隙透出冷调天光，照亮平原与建筑局部，形成强烈明暗对比；远处地平线与建筑底部融为一体，强化超巨构的庞大体量\n【光影与氛围】冷调天光与建筑灯光形成冷暖对比，建筑阴影在平原上投射出巨大扭曲的轮廓，云层边缘被天光勾勒出亮边，整体氛围压抑、神秘，充满史诗感\n【负面约束】无模糊画质，无现代元素，无过度饱和色彩，无 AI 生成痕迹，无漂浮感，保证建筑与地表的物理连接真实",
+  "model": {
+    "name": "Seedream 5.0 Lite",
+    "req_key": "high_aes_general_v50",
+    "tip": "指令响应更精准，生成效果更智能"
+  },
+  "params": {
+    "ratio_code": 3,
+    "ratio": "16:9",
+    "width": 2560,
+    "height": 1440,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "在上路单机",
+    "uid": "968041392777054",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAQjaxcYUApckwJykKJXqIG3D9fuOFeLeNKOAjtk7H4eE"
+  },
+  "stats": {
+    "favorites": 124,
+    "uses": 45,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 731268,
+    "original_url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/1cfb4d264bb54e42a5534bf2ca30240d~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=ftDQDkL%2Fb7uw%2FO6B5wAZ6w4wAz8%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/1cfb4d264bb54e42a5534bf2ca30240d~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=1L5dhPVc768KrvL6sH2ucwxZeGw%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/1cfb4d264bb54e42a5534bf2ca30240d~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=PVuwgrm863sj%2BKIRGxaOOBQoepc%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/1cfb4d264bb54e42a5534bf2ca30240d~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=P0DiXmVkjUvfAXgXmhN6M6UWsaY%3D",
+      "1080": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/1cfb4d264bb54e42a5534bf2ca30240d~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=TK8FtJnbNqTT%2BMPAy2kfArS02rU%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/1cfb4d264bb54e42a5534bf2ca30240d~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=ZzSr1OXa%2FFTtuoDNX06UcvHoitM%3D",
+      "4096": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/1cfb4d264bb54e42a5534bf2ca30240d~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=6WrR1zXPpBEZbcVdKO5D4QwPn2c%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 5037149,
+      "url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/1cfb4d264bb54e42a5534bf2ca30240d~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=ftDQDkL%2Fb7uw%2FO6B5wAZ6w4wAz8%3D",
+      "original": true
+    }
+  },
+  "references": [
+    {
+      "id": "7671417999768833290",
+      "cover": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/52c78346da7849ee9fd96018444021e3~tplv-tb4s082cfz-aigc_resize:640:640.jpeg?lk3s=4fa96020&x-expires=1827764876&x-signature=ibpnbBt%2FqdOVgOQ%2B4g9h%2FKj0oAg%3D",
+      "author": "班多咯",
+      "author_uid": "1875117567653723"
+    }
+  ],
+  "categories": []
+}

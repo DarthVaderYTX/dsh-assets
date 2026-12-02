@@ -1,0 +1,66 @@
+{
+  "id": "7613239411119066394",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7613239411119066394",
+  "scene": {
+    "id": 19442373121804,
+    "name": "视觉设定",
+    "category": "影视作品",
+    "category_id": 19315253762828
+  },
+  "created_at": "2026-03-04T03:37:14.000Z",
+  "title": "",
+  "prompt": "电影美术，概念设计，古代宫廷大殿，宫廷宴会，地上有丰富的细节，室内有屏风隔断，室内有很多绿植，丰富的细节，史诗感构图，电影感，影视感",
+  "reference_prompt": "",
+  "model": {
+    "name": "Seedream 3.1",
+    "req_key": "high_aes_general_v30l_art_fangzhou:general_v3.0_18b",
+    "tip": "丰富的美学多样性，画面更鲜明生动"
+  },
+  "params": {
+    "ratio_code": 8,
+    "ratio": "21:9",
+    "width": 2016,
+    "height": 864,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "审美体验馆",
+    "uid": "3833330364845754",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAABNoUFJQ8yZcMNMfril0qzDUZ6xIxNldhCSNXYSgdV219Rg3khPYD36LuHf6SeLkQ"
+  },
+  "stats": {
+    "favorites": 115,
+    "uses": 20,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 639646,
+    "original_url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/acd625681c6747afb7d0bb47c9eca5c5~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=wIZKrFY0843rYVpry8UgOm%2FJRO4%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/acd625681c6747afb7d0bb47c9eca5c5~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=Od0fcG1DWBNGgdB07k15TIJGZGU%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/acd625681c6747afb7d0bb47c9eca5c5~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=CMbQr0qRkjeEanVyRKezlEr3QL8%3D",
+      "720": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/acd625681c6747afb7d0bb47c9eca5c5~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=XsI8JpqRlearFLlfvAtSBVpgcvk%3D",
+      "1080": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/acd625681c6747afb7d0bb47c9eca5c5~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=LcWbYtytoOvA8iVdWMwSLvncDM4%3D",
+      "2400": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/acd625681c6747afb7d0bb47c9eca5c5~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=aY2agZVF3R1CV5Lw5WN8A1WbY9o%3D",
+      "4096": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/acd625681c6747afb7d0bb47c9eca5c5~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=Bdy46Cl7vadxT3aChQZJwglNCr0%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 2478393,
+      "url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/acd625681c6747afb7d0bb47c9eca5c5~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=wIZKrFY0843rYVpry8UgOm%2FJRO4%3D",
+      "original": true
+    }
+  },
+  "references": [
+    {
+      "id": "7608669878349761818",
+      "cover": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/055a948b03494342acb9f906c93907a7~tplv-tb4s082cfz-aigc_resize:640:640.png?lk3s=4fa96020&x-expires=1827764876&x-signature=N%2FDL9TcDYfdMxBDowYr95JzGC8s%3D",
+      "author": "胶片处方",
+      "author_uid": "578821922514284"
+    }
+  ],
+  "categories": []
+}

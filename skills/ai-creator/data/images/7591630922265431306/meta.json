@@ -1,0 +1,66 @@
+{
+  "id": "7591630922265431306",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7591630922265431306",
+  "scene": {
+    "id": 19442373125132,
+    "name": "电商头图",
+    "category": "电商",
+    "category_id": 19315253764876
+  },
+  "created_at": "2026-01-04T22:06:07.000Z",
+  "title": "",
+  "prompt": "创作一张餐饮春季菜品宣传海报，以“在山野”为品牌，主打“春天吃山野”主题。画面呈现山野自然场景，铺绿色苔藓、石块、笋壳等元素。摆放三盘春季特色菜：香椿炒蛋（色彩丰富，香椿翠绿、蛋金黄）、清炒蚕豆（豆粒饱满，带红椒点缀）、春笋炒腊肉（笋嫩肉香，色泽诱人）。上方用大字手写风格突出“春天到尝口鲜”及英文“INTHE SPRING”，右侧标注品牌“在山野 EAT BARBECUE”、标语“春日美味 ×不可错过”，菜品旁配对应名称标签。设金色“不时不食 春季菜”徽章强化时令感，整体营造自然清新、春季尝鲜的餐饮氛围",
+  "reference_prompt": "餐饮宣传海报设计，手写风格大字标题\"春天到尝口鲜\"及英文\"INTHE SPRING\"位于画面上方。画面主体为山野自然场景，铺绿色苔藓、石块、笋壳，摆放三盘春季特色菜：香椿炒蛋（香椿翠绿、蛋金黄，色彩丰富）、清炒蚕豆（豆粒饱满，带红椒点缀）、春笋炒腊肉（笋嫩肉香，色泽诱人）。菜品旁配对应名称标签\"香椿炒蛋\"\"清炒蚕豆\"\"春笋炒腊肉\"，右侧标注品牌\"在山野EAT BARBECUE\"、标语\"春日美味×不可错过\"，画面中设金色徽章\"不时不食 春季菜\"强化时令感。自然清新色调，春季尝鲜氛围。",
+  "model": {
+    "name": "Seedream 4.0",
+    "req_key": "high_aes_general_v40",
+    "tip": "即将下线，如有限免权益将迁移至5.0 Flash"
+  },
+  "params": {
+    "ratio_code": 2,
+    "ratio": "3:4",
+    "width": 1728,
+    "height": 2304,
+    "steps": 25,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "天下纵声 (欢迎用图，合作，记得点赞)",
+    "uid": "1910267411438300",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAR2tYBR_9dd4qH1h3LNXwdOTY1f97k1FQycY5ohcPQSWNWKLy9wsLQEehm3b3LYlu"
+  },
+  "stats": {
+    "favorites": 138,
+    "uses": 6,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 1439806,
+    "original_url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/6e2763cbb4f14a64a8a7b6f7cacf5570~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=16%2FzBY8UIboIxY47xebowolsy8M%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/6e2763cbb4f14a64a8a7b6f7cacf5570~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=AwIxEOoSerll1%2F%2B0xg5xlAsJUbw%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/6e2763cbb4f14a64a8a7b6f7cacf5570~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=tLcAF8%2F8rUGkYzWAUFNycAXwAQI%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/6e2763cbb4f14a64a8a7b6f7cacf5570~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=MnYVFbnCL7svvgSae4BHF6pgZdk%3D",
+      "1080": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/6e2763cbb4f14a64a8a7b6f7cacf5570~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=H0%2FeMJDtq68rVhol4qX12ESqTcs%3D",
+      "2400": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/6e2763cbb4f14a64a8a7b6f7cacf5570~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=MAk33EaRIi3thCMZ0BIWTopto%2Bk%3D",
+      "4096": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/6e2763cbb4f14a64a8a7b6f7cacf5570~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=JxJXJfskBjdoFncU7Vult%2B0RFoc%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 5766434,
+      "url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/6e2763cbb4f14a64a8a7b6f7cacf5570~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=16%2FzBY8UIboIxY47xebowolsy8M%3D",
+      "original": true
+    }
+  },
+  "references": [
+    {
+      "id": "7572097980010974491",
+      "cover": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/49baf7f35df3450aaa8955476e0d555d~tplv-tb4s082cfz-aigc_resize:640:640.jpeg?lk3s=4fa96020&x-expires=1827764906&x-signature=n9B06LPDay1Osf8ZRMvwjI3qldc%3D",
+      "author": "CHANG",
+      "author_uid": "2531499227227467"
+    }
+  ],
+  "categories": []
+}

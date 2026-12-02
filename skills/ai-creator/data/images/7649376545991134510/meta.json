@@ -1,0 +1,59 @@
+{
+  "id": "7649376545991134510",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7649376545991134510",
+  "scene": {
+    "id": 19442373129228,
+    "name": "视觉设定",
+    "category": "动画动漫",
+    "category_id": 19315253765900
+  },
+  "created_at": "2026-06-09T12:47:49.000Z",
+  "title": "",
+  "prompt": "漫威人物东方美丽女性，全身像，大号黑色防风镜，棕色凌乱长发，身穿黑色机械肩甲，机械手套，身体修长，细腰，长腿，露着腹肌，旧腰包，旧水壶，紧身裤子，衣服以红黑棕配色。身挂复杂机械装置，概念设计美学，钢笔描边，笔锋硬朗，超高饱和度，高噪点和胶片颗粒质感增强了画面的质感，超精细3d游戏cg。复古未来主义，空气能见度极高，复古科幻电影，精密的机械设计细节丰富，真实皮肤质感，真实金属质感，金属高反光，超多细节，高画质，电影质感，景深，阳光强烈，顺光，高对比度，超广角仰拍。",
+  "reference_prompt": "漫威人物东方美丽女性，全身像，大号黑色防风镜，棕色凌乱长发，身穿黑色机械肩甲，机械手套，身体修长，细腰，长腿，露着腹肌，旧腰包，旧水壶，紧身裤子，衣服以红黑棕配色。身挂复杂机械装置，概念设计美学，钢笔描边，笔锋硬朗，超高饱和度，高噪点和胶片颗粒质感增强了画面的质感，超精细3d游戏cg。复古未来主义，空气能见度极高，复古科幻电影，精密的机械设计细节丰富，真实皮肤质感，真实金属质感，金属高反光，超多细节，高画质，电影质感，景深，阳光强烈，顺光，高对比度，超广角仰拍。",
+  "model": {
+    "name": "Seedream 5.0 Lite",
+    "req_key": "high_aes_general_v50",
+    "tip": "指令响应更精准，生成效果更智能"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 1440,
+    "height": 2560,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "Frank",
+    "uid": "3378152744431383",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAA-cxJt30RGNQ5Fq8-5kmVIQpxmBqjZALZDBSdFF8WDn3lt5pk84Na4TcMvp5YGwXP"
+  },
+  "stats": {
+    "favorites": 406,
+    "uses": 36,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 731588,
+    "original_url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c153d2dc3b6749a292d065b20fa4da7c~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=UZCIn28liJOCn9eAUAF%2FfS2niL0%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c153d2dc3b6749a292d065b20fa4da7c~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=HKNh98bDBLffG6lTv6yoLShviSY%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c153d2dc3b6749a292d065b20fa4da7c~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=lZcMzLh1B6s9q2JeZ1WM7VLZARI%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c153d2dc3b6749a292d065b20fa4da7c~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=JVhuN%2B5lbxqA6Tiz6rpFqcJg9SY%3D",
+      "1080": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c153d2dc3b6749a292d065b20fa4da7c~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=KP3NCYpK%2BFKSm%2B%2BzLN3%2BKWKHdTc%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c153d2dc3b6749a292d065b20fa4da7c~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=%2F9pCq%2B1D27dFPGvA5TGTwZimdmY%3D",
+      "4096": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c153d2dc3b6749a292d065b20fa4da7c~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=foB8iKHM%2F4D2uoYKLQ2Wz4N27n8%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 4665901,
+      "url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c153d2dc3b6749a292d065b20fa4da7c~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=UZCIn28liJOCn9eAUAF%2FfS2niL0%3D",
+      "original": true
+    }
+  },
+  "references": [],
+  "categories": []
+}

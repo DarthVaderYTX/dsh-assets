@@ -1,0 +1,59 @@
+{
+  "id": "7575860385002032430",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7575860385002032430",
+  "scene": {
+    "id": 19442373121804,
+    "name": "视觉设定",
+    "category": "影视作品",
+    "category_id": 19315253762828
+  },
+  "created_at": "2025-11-23T10:07:42.000Z",
+  "title": "风暴之眼赛车",
+  "prompt": "风暴之眼赛车 – Cyclone Eye Car\n\n风格： 飓风旋转\n描述： 漩涡图腾、尾部空气旋转羽流。\n压迫感，史诗感，粒子特效，动态特效， 极致细节，超精细，超高质感，8K分辨率，高对比度，高饱和度，充满张力的镜头，视觉冲击力，夺目的视觉效果，震撼画面，缠绕感，强烈张力，杰作，最佳品质， 虚幻5引擎 ，HDR写实质感 ，UE5+Octane 渲染，8K分辨率，电影感，非对称式构图，细节清晰详尽，运用弥散光和轮廓光特写，高曝，过曝，暗调，伦勃朗光，强烈明暗对比，高反差，颓废，肌理质感，情绪氛围感拉满，慢快门，朦胧美学，层次感，完美构图，超现实摄影效果",
+  "reference_prompt": "",
+  "model": {
+    "name": "Seedream 3.1",
+    "req_key": "high_aes_general_v30l_art_fangzhou:general_v3.0_18b",
+    "tip": "丰富的美学多样性，画面更鲜明生动"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 936,
+    "height": 1664,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "realsimson",
+    "uid": "127999435873326",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAoDnz32xDao0xoivYiaetN-KuiElyz9G-TCY5MOvttck"
+  },
+  "stats": {
+    "favorites": 284,
+    "uses": 352,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 363935,
+    "original_url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/2d8c3ebb7b9d405daeeb2808b70767ea~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=PpkAEtCo%2BGCpksZZ%2BB1Ka4Dwvjg%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/2d8c3ebb7b9d405daeeb2808b70767ea~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=JpgnhFLbExOK9nDw0Mwybk3pZe8%3D",
+      "480": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/2d8c3ebb7b9d405daeeb2808b70767ea~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=tE96db%2FXUimB5p758x3Xu6elh0c%3D",
+      "720": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/2d8c3ebb7b9d405daeeb2808b70767ea~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=6N%2BI5nR687LtYlRGmRVyDqcwJEw%3D",
+      "1080": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/2d8c3ebb7b9d405daeeb2808b70767ea~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=KGOqnPKYGOMQ9%2FnXNs7Ptle4WIQ%3D",
+      "2400": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/2d8c3ebb7b9d405daeeb2808b70767ea~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=tZ7VLXkq70RMKXKnTIWPPvT%2BXe4%3D",
+      "4096": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/2d8c3ebb7b9d405daeeb2808b70767ea~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=GpGHe1zrH1ZPdEGJJt0jCdu8T1Q%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 1543460,
+      "url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/2d8c3ebb7b9d405daeeb2808b70767ea~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=PpkAEtCo%2BGCpksZZ%2BB1Ka4Dwvjg%3D",
+      "original": true
+    }
+  },
+  "references": [],
+  "categories": []
+}

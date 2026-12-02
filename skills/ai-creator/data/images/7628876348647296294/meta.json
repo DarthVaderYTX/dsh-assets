@@ -1,0 +1,59 @@
+{
+  "id": "7628876348647296294",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7628876348647296294",
+  "scene": {
+    "id": 19442373129228,
+    "name": "视觉设定",
+    "category": "动画动漫",
+    "category_id": 19315253765900
+  },
+  "created_at": "2026-04-15T06:56:31.000Z",
+  "title": "绘本",
+  "prompt": "清新水彩绘本，治愈系生活美学，采用让·雅克·桑贝和Yishi Chen风格的插画，白色简洁背景，运用彩铅与水彩混合媒介创作，丙烯厚涂，意境深远，色彩饱满，笔触细腻，水彩渲染，怪诞美学，梦幻，童话，传递出一种慢生活的治愈感，生活气息，海洋馆，旅行",
+  "reference_prompt": "",
+  "model": {
+    "name": "Seedream 3.1",
+    "req_key": "high_aes_general_v30l_art_fangzhou:general_v3.0_18b",
+    "tip": "丰富的美学多样性，画面更鲜明生动"
+  },
+  "params": {
+    "ratio_code": 6,
+    "ratio": "2:3",
+    "width": 1056,
+    "height": 1584,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "多云",
+    "uid": "160983251426152",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAA_GFeLQ9VWWWY7vgcPQcKJ7Rj9L_Gh7bHSh2Yd2nDfG8"
+  },
+  "stats": {
+    "favorites": 691,
+    "uses": 326,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 545276,
+    "original_url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/fd4cc621622e480bb65a9dff5bccf18e~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=quxNvHq3JmwWt7dbkRM0J2bQAvQ%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/fd4cc621622e480bb65a9dff5bccf18e~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=uYwYeLitebDSO%2BqjSmpk9TffwOw%3D",
+      "480": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/fd4cc621622e480bb65a9dff5bccf18e~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=DB%2FPLgQmrYOGoYCG%2FqSZHvaq8ZY%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/fd4cc621622e480bb65a9dff5bccf18e~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=FV9vXxK89CcfS2muxVqoiOJeqLM%3D",
+      "1080": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/fd4cc621622e480bb65a9dff5bccf18e~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=g1M8oEOtBbD0Xn40%2BuGrLamhvWs%3D",
+      "2400": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/fd4cc621622e480bb65a9dff5bccf18e~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=tOi%2BLORZEI5S9YeKfBUQmRwQJuA%3D",
+      "4096": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/fd4cc621622e480bb65a9dff5bccf18e~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=m%2B6EU4aumXdTvmc2MdCEsSSM0cY%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 2020929,
+      "url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/fd4cc621622e480bb65a9dff5bccf18e~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=quxNvHq3JmwWt7dbkRM0J2bQAvQ%3D",
+      "original": true
+    }
+  },
+  "references": [],
+  "categories": []
+}

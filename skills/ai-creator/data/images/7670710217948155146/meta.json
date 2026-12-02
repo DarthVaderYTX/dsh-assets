@@ -1,0 +1,59 @@
+{
+  "id": "7670710217948155146",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7670710217948155146",
+  "scene": {
+    "id": 19442373123084,
+    "name": "海报",
+    "category": "平面设计",
+    "category_id": 19315253763852
+  },
+  "created_at": "2026-08-06T00:33:24.000Z",
+  "title": "春季艾草面包新品海报",
+  "prompt": "春季艾草面包新品海报\n竖版烘焙新品商业海报，浅米色干净纯色背景，春日艾草主题，顶部文字 “春季上新、New Arrival、In Spring”，居中大号绿色手写字体标题「山野都会」；画面摆放四款艾草面包：艾草年糕松子吐司方块面包、切开的艾草辣笋芝士恰巴塔、艾草麻薯红豆大鼓，面包旁摆放新鲜艾草枝叶；每个面包配有对应中英文字标签，画面最下方绿色英文标识 “Cycle&Cycle”，柔和自然光，高清美食摄影，ins 简约清新风格，画面干净柔和，细节清晰，4K，浅绿暖调，精细面包肌理\n负面提示词\n水印、模糊、畸变、多余杂物、混乱背景、错误文字、人物、强烈阴影、暗沉色调、面包造型崩坏、多余水印 logo",
+  "reference_prompt": "春季艾草面包新品海报\n竖版烘焙新品商业海报，浅米色干净纯色背景，春日艾草主题，顶部文字 “春季上新、New Arrival、In Spring”，居中大号绿色手写字体标题「山野都会」；画面摆放四款艾草面包：艾草年糕松子吐司方块面包、切开的艾草辣笋芝士恰巴塔、艾草麻薯红豆大鼓，面包旁摆放新鲜艾草枝叶；每个面包配有对应中英文字标签，画面最下方绿色英文标识 “Cycle&Cycle”，柔和自然光，高清美食摄影，ins 简约清新风格，画面干净柔和，细节清晰，4K，浅绿暖调，精细面包肌理\n负面提示词\n水印、模糊、畸变、多余杂物、混乱背景、错误文字、人物、强烈阴影、暗沉色调、面包造型崩坏、多余水印 logo",
+  "model": {
+    "name": "Seedream 5.0 Pro",
+    "req_key": "high_aes_general_v50p_large",
+    "tip": "商业设计、影视、高密度图文等场景效果全面提升"
+  },
+  "params": {
+    "ratio_code": 6,
+    "ratio": "2:3",
+    "width": 1664,
+    "height": 2496,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "hw120708",
+    "uid": "816293369621721",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAATGPpgX8mX8Aeaqr5gLP1f2hRhvQcDef0iviXAWJT6W4"
+  },
+  "stats": {
+    "favorites": 1679,
+    "uses": 63,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 499979,
+    "original_url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/50effb15822b47ada557e7dbe28c1c84~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=Fw4V9Q9v4T4OUd%2FxDiu2uVP5KVc%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/50effb15822b47ada557e7dbe28c1c84~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=%2FgLSXxMSA%2B7bUCHrjIo3W4zZORk%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/50effb15822b47ada557e7dbe28c1c84~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=K9ivlZ16k5BzVP1QD8%2FeU9qREgY%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/50effb15822b47ada557e7dbe28c1c84~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=iBFDgUdYb61FSo1o%2BoARrK4PqdM%3D",
+      "1080": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/50effb15822b47ada557e7dbe28c1c84~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=JPwiN6Fzc9B85AsdCDQkpUQf2pk%3D",
+      "2400": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/50effb15822b47ada557e7dbe28c1c84~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=vvnjpu2CFq%2BdcyJfu%2BCT18UX%2BW0%3D",
+      "4096": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/50effb15822b47ada557e7dbe28c1c84~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=Od12T%2FKFkip1bknVNBD%2B9i1Z3Ck%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 3259222,
+      "url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/50effb15822b47ada557e7dbe28c1c84~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=Fw4V9Q9v4T4OUd%2FxDiu2uVP5KVc%3D",
+      "original": true
+    }
+  },
+  "references": [],
+  "categories": []
+}

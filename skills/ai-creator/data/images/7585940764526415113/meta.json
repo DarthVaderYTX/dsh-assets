@@ -1,0 +1,68 @@
+{
+  "id": "7585940764526415113",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7585940764526415113",
+  "scene": {
+    "id": 19442373121804,
+    "name": "视觉设定",
+    "category": "影视作品",
+    "category_id": 19315253762828
+  },
+  "created_at": "2025-12-20T14:04:40.000Z",
+  "title": "",
+  "prompt": "满脸沧桑的游侠，目光锐利，凌乱发丝，横着剑身金粉弥散，暗黑风格，构图采用黄金分割，强化人物情感，负空间策略性地烘托侠客的孤独与坚定。电影级高分辨率、大师级摄影、超现实细节、顶级影视海报美术平面设计艺术感",
+  "reference_prompt": "暗黑风格，电影级高分辨率，大师级摄影，超现实细节，顶级影视海报美术平面设计艺术感。满脸沧桑的游侠，目光锐利，凌乱发丝随风飘动，剑身横置，金粉在空气中弥散。黄金分割构图，强化人物情感，负空间策略性烘托侠客的孤独与坚定。暗黑色调，冷光处理，发丝与金粉形成对比，人物轮廓清晰，光影层次丰富，电影级质感，艺术感强。",
+  "model": {
+    "name": "Seedream 4.5",
+    "req_key": "high_aes_general_v40l",
+    "tip": "强化一致性、风格与图文响应"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 1440,
+    "height": 2560,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "Mango",
+    "uid": "2544712696747588",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAqcZ7sp0l_UzdzakfoWZGuVx1-bf-NA9Hy7gviQG9eH21CyLUa4fdbrivz5MWW679"
+  },
+  "stats": {
+    "favorites": 909,
+    "uses": 4128,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 990161,
+    "original_url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7281e404c3264aa99a1928f4bf2546b0~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=4AxadjVtcsU7BWUnHGmYIVykb10%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7281e404c3264aa99a1928f4bf2546b0~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=ZGQ6M1eL9G3Lu93L0HYJjieDTV8%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7281e404c3264aa99a1928f4bf2546b0~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=6w1Jm0qhk9rnR53MpabfK3ciNBk%3D",
+      "720": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7281e404c3264aa99a1928f4bf2546b0~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=gJrUyZS4rrZmPgt6lT5XmPq0xtk%3D",
+      "1080": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7281e404c3264aa99a1928f4bf2546b0~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=SSvgF0n%2Fbl%2Fe3iIa7sdbmarhA54%3D",
+      "2400": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7281e404c3264aa99a1928f4bf2546b0~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=IPA3y4SnGRZer0xy4WVJsCW7YWg%3D",
+      "4096": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7281e404c3264aa99a1928f4bf2546b0~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=cimJnjTRgj6POAG97Z%2BlRdUChIk%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 4080305,
+      "url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7281e404c3264aa99a1928f4bf2546b0~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=4AxadjVtcsU7BWUnHGmYIVykb10%3D",
+      "original": true
+    }
+  },
+  "references": [
+    {
+      "id": "7584411488207555878",
+      "cover": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/0dce8172c3e64586b874bfa5e8dfe7c6~tplv-tb4s082cfz-aigc_resize:640:640.jpeg?lk3s=4fa96020&x-expires=1827764876&x-signature=wE8K5nMQHfDznyz%2BlAl99Aknrn4%3D",
+      "author": "羊喝牛奶ღ᭄ꦿ࿐",
+      "author_uid": "2850411663867326"
+    }
+  ],
+  "categories": [
+    12064
+  ]
+}

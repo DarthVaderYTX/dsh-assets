@@ -1,0 +1,66 @@
+{
+  "id": "7608725695623154971",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7608725695623154971",
+  "scene": {
+    "id": 19442373121804,
+    "name": "视觉设定",
+    "category": "影视作品",
+    "category_id": 19315253762828
+  },
+  "created_at": "2026-02-19T23:42:31.000Z",
+  "title": "",
+  "prompt": "灰棕深色模糊古风四大天王教内部背景，一个巨大的四大天王佛像。以向下俯视视角，透过巨大色四大天王像侧面缝隙，一个僧人站在外道四大天王像前的渺小背影，神秘诡异，丁达尔光，人物边缘发光。丰富细节，画面光影明暗对比强烈。近景特写，细腻刻画，设计感构图。",
+  "reference_prompt": "",
+  "model": {
+    "name": "Seedream 3.0",
+    "req_key": "high_aes_general_v30l:general_v3.0_18b",
+    "tip": "影视质感，文字更准，直出2k高清图"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 936,
+    "height": 1664,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "小花花",
+    "uid": "2129097951035992",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAACykiH4f5jkSj5dDL-0snl2lwjhnF9v3R3L5_sD4afahAO9wPF31LhA_gp3yZGXK_"
+  },
+  "stats": {
+    "favorites": 338,
+    "uses": 109,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 299036,
+    "original_url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/2872f4b675cb488e9dd57ffa9a3a601d~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=OqQwQ7oaDHDhjvxqVF%2FQM6ckvPY%3D",
+    "urls": {
+      "360": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/2872f4b675cb488e9dd57ffa9a3a601d~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=Yd2BNUd7zq99lL85fgb85lFYGx0%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/2872f4b675cb488e9dd57ffa9a3a601d~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=4zhM0C5M85eQoTp6eKVQlTq3YSI%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/2872f4b675cb488e9dd57ffa9a3a601d~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=aQi8UITVw%2FBBi7bIR%2FlLwf7AshE%3D",
+      "1080": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/2872f4b675cb488e9dd57ffa9a3a601d~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=dArfc221Dspbi0WCeql3CHOtLgk%3D",
+      "2400": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/2872f4b675cb488e9dd57ffa9a3a601d~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=NLerWkDWld3j7pk%2BjqjvW3VjFTk%3D",
+      "4096": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/2872f4b675cb488e9dd57ffa9a3a601d~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=EzICPkuV96PCF3XENOWJ1a0XaTQ%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 1289652,
+      "url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/2872f4b675cb488e9dd57ffa9a3a601d~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=OqQwQ7oaDHDhjvxqVF%2FQM6ckvPY%3D",
+      "original": true
+    }
+  },
+  "references": [
+    {
+      "id": "7606580669229124890",
+      "cover": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/f56c4a19f28b493ebd454427460ba15b~tplv-tb4s082cfz-aigc_resize:640:640.jpeg?lk3s=4fa96020&x-expires=1827764876&x-signature=0iCbghsg2AYr%2BKDQlpCkbm7eC%2BY%3D",
+      "author": "用心若镜",
+      "author_uid": "3230800890562252"
+    }
+  ],
+  "categories": []
+}

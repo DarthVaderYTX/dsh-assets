@@ -1,0 +1,59 @@
+{
+  "id": "7681561564192705817",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7681561564192705817",
+  "scene": {
+    "id": 19442373123084,
+    "name": "海报",
+    "category": "平面设计",
+    "category_id": 19315253763852
+  },
+  "created_at": "2026-09-04T06:22:03.000Z",
+  "title": "户外硬核风折叠自行车产品海报",
+  "prompt": "16:9 横构图，户外硬核风格折叠电动自行车产品海报。画面主体：一辆黑色 + 荧光绿配色的折叠式胖胎电动自行车，停放在崎岖的山地碎石路面上，车身微微侧向镜头呈 3/4 角度展示。车辆细节：宽大的越野胖胎（黑色深纹防滑花纹）、折叠车架为哑光黑色金属管材、车把和座椅为黑色、车架关节和装饰条为荧光绿 / 亮绿色点缀、前后碟刹清晰可见、后货架为黑色金属材质。车辆前叉和后避震部位各有一处发光的青蓝色 / 电光蓝色光效高亮，模拟悬挂系统的科技感视觉强调，光芒向外柔和扩散。车身两侧各有一个青蓝色发光标注气泡框，左侧标注 \"Adaptive Fork\" 指向前避震叉，右侧标注 \"Progressive Linkage\" 指向后避震连杆，标注框为圆角矩形半透明深色底 + 青蓝色边框 + 白色文字。背景：雄伟的灰黑色雪山山脉，山峰被浓云笼罩，整体氛围阴沉壮阔，天空为深灰蓝色压低的乌云层，营造极限户外探险感。地面为灰色碎石 + 浅水洼反光质感。画面顶部居中大号标题文字 \"TOTAL SHOCK SYSTEM\"（白色粗体无衬线全大写字体，字号醒目），标题下方一行副标题小字 \"Advanced dual-dampening technology absorbs 95% of impact force, delivering unmatched stability on the roughest trails.\"（白色常规字重无衬线体）。画面底部横向排列三组功能卖点图标 + 文字：左侧山峰轮廓图标 +\"TRACTION — Confident grip on any surface.\"；中间波浪线图标 +\"SMOOTH RIDE — Reduced vibration, zero fatigue.\"；右侧方向盘图标 +\"PRECISION — Responsive handling at all speeds.\"（均为白色小号无衬线字体，图标为线性简笔风格）。整体色调：暗调为主，黑灰蓝色系背景，产品以黑色 + 荧光绿为主色，青蓝色光效作为科技感点缀色，白色文字高对比突出。光线：自然阴天环境光，整体偏暗低调，产品上有来自正面偏上的柔和照明确保车体细节清晰，青蓝色光效为后期合成效果。整体风格：户外运动装备广告大片感，硬朗、专业、科技感兼具",
+  "reference_prompt": "16:9 横构图，户外硬核风格折叠电动自行车产品海报。画面主体：一辆黑色 + 荧光绿配色的折叠式胖胎电动自行车，停放在崎岖的山地碎石路面上，车身微微侧向镜头呈 3/4 角度展示。车辆细节：宽大的越野胖胎（黑色深纹防滑花纹）、折叠车架为哑光黑色金属管材、车把和座椅为黑色、车架关节和装饰条为荧光绿 / 亮绿色点缀、前后碟刹清晰可见、后货架为黑色金属材质。车辆前叉和后避震部位各有一处发光的青蓝色 / 电光蓝色光效高亮，模拟悬挂系统的科技感视觉强调，光芒向外柔和扩散。车身两侧各有一个青蓝色发光标注气泡框，左侧标注 \"Adaptive Fork\" 指向前避震叉，右侧标注 \"Progressive Linkage\" 指向后避震连杆，标注框为圆角矩形半透明深色底 + 青蓝色边框 + 白色文字。背景：雄伟的灰黑色雪山山脉，山峰被浓云笼罩，整体氛围阴沉壮阔，天空为深灰蓝色压低的乌云层，营造极限户外探险感。地面为灰色碎石 + 浅水洼反光质感。画面顶部居中大号标题文字 \"TOTAL SHOCK SYSTEM\"（白色粗体无衬线全大写字体，字号醒目），标题下方一行副标题小字 \"Advanced dual-dampening technology absorbs 95% of impact force, delivering unmatched stability on the roughest trails.\"（白色常规字重无衬线体）。画面底部横向排列三组功能卖点图标 + 文字：左侧山峰轮廓图标 +\"TRACTION — Confident grip on any surface.\"；中间波浪线图标 +\"SMOOTH RIDE — Reduced vibration, zero fatigue.\"；右侧方向盘图标 +\"PRECISION — Responsive handling at all speeds.\"（均为白色小号无衬线字体，图标为线性简笔风格）。整体色调：暗调为主，黑灰蓝色系背景，产品以黑色 + 荧光绿为主色，青蓝色光效作为科技感点缀色，白色文字高对比突出。光线：自然阴天环境光，整体偏暗低调，产品上有来自正面偏上的柔和照明确保车体细节清晰，青蓝色光效为后期合成效果。整体风格：户外运动装备广告大片感，硬朗、专业、科技感兼具",
+  "model": {
+    "name": "Seedream 5.0 Pro",
+    "req_key": "high_aes_general_v50p_large",
+    "tip": "商业设计、影视、高密度图文等场景效果全面提升"
+  },
+  "params": {
+    "ratio_code": 3,
+    "ratio": "16:9",
+    "width": 2560,
+    "height": 1440,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "即梦AI",
+    "uid": "3389173376777104",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAK3Pp1S89nK6OGyN2ueXIGl8-NbgGwh7mNf0CDBMHwA3hevh6XXkyWYKANP67A9Ig"
+  },
+  "stats": {
+    "favorites": 488,
+    "uses": 0,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 550478,
+    "original_url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/91836871e52f48c9b83ce95297069184~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=ytT6RMWKzkgmOBbO8c6vkqU7zBE%3D",
+    "urls": {
+      "360": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/91836871e52f48c9b83ce95297069184~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=K9TvD75GmCRY9m0MC2STCvkLKLM%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/91836871e52f48c9b83ce95297069184~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=REF4sMkqS7bWGOWi1WuhZ0MSAu8%3D",
+      "720": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/91836871e52f48c9b83ce95297069184~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=RuaYhDL3gpdmG%2BpN1uPIl%2Br5QyE%3D",
+      "1080": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/91836871e52f48c9b83ce95297069184~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=bfwmqczy3%2F8lB7%2BEO%2BVmRWDHtFg%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/91836871e52f48c9b83ce95297069184~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=PAIXSObPErjGSE%2FXmJric0Wew6w%3D",
+      "4096": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/91836871e52f48c9b83ce95297069184~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=brdd25rNu%2BkE2mvujjnzSdJok10%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 3459918,
+      "url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/91836871e52f48c9b83ce95297069184~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=ytT6RMWKzkgmOBbO8c6vkqU7zBE%3D",
+      "original": true
+    }
+  },
+  "references": [],
+  "categories": []
+}

@@ -1,0 +1,59 @@
+{
+  "id": "7661472416773786890",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7661472416773786890",
+  "scene": {
+    "id": 19442373124108,
+    "name": "品牌设计",
+    "category": "平面设计",
+    "category_id": 19315253763852
+  },
+  "created_at": "2026-07-12T03:06:04.000Z",
+  "title": "卡通吉祥物与个人品牌 Logo 合集展示",
+  "prompt": "用途：生成卡通吉祥物与个人品牌 Logo 合集展示板\n用户输入：\n品牌名称列表：{{品牌名称列表}}\n角色主题列表：{{角色主题列表，例如：兔子 / 猫咪 / 小熊 / 小怪兽 / 设计师头像}}\n中文副标列表：{{中文副标列表，可选}}\n英文副标列表：{{英文副标列表，可选}}\n主色方案：{{主色方案，例如：黑白+蓝粉黄点缀}}\n展示数量：{{展示数量，建议 8-20 个}}\n整体气质：{{整体气质，例如：可爱、潮流、独立设计师、插画工作室}}\n补充要求：{{补充要求，可选}}\n主需求：\n生成一张白色背景的卡通吉祥物品牌 Logo 合集展示板，整齐排列 {{展示数量}} 组原创 Logo。每组 Logo 都由一个 Q 版角色、动物或设计师头像，与一个中文或英文品牌字标组成，整体像个人设计师、插画工作室、潮流品牌的 Logo 提案合集。\n角色风格：\n角色采用简洁可爱的 Q 版造型，线条圆润，使用粗黑描边，表情夸张但清晰，具有贴纸感、头像感和品牌 IP 识别度。角色主题围绕 {{角色主题列表}} 展开，每组角色不同，但整体视觉风格统一。\n字标要求：\n品牌名称围绕 {{品牌名称列表}} 展开，使用手写体、粗圆体、卡通字体或个性化英文字标；字标需要与角色自然结合，例如角色站在字母上、嵌入字母、围绕字标构图或与图形组成完整 Logo。\n排版要求：\n白色纯净背景，采用4列或多列网格排版，每组 Logo 独立展示，间距均匀，留白充足。每组下方可以放置浅灰色小号中文或英文副标，形成品牌名称与角色说明。\n配色要求：\n整体以 {{主色方案}} 为主，黑色线条建立统一结构，局部使用蓝色、粉色、黄色、橙色、绿色等明亮色彩点缀，色彩轻快但不过度杂乱。\n整体气质：\n围绕 {{整体气质}} 展开，适合设计师个人品牌、插画工作室、潮流小店、IP角色、社交媒体头像和品牌视觉提案。\n作者标识：\n在底部安全留白区域加入低对比度小号作者标识“数字游民 Tomda”，融入整体排版，不遮挡任何 Logo。\n补充要求：\n{{补充要求}}\n约束：\n不要写实，不要复杂背景，不要摄影风，不要 3D 渲染，不要复制现有品牌 Logo，不要过多文字，不要水印以外的多余标识。",
+  "reference_prompt": "用途：生成卡通吉祥物与个人品牌 Logo 合集展示板\n用户输入：\n品牌名称列表：{{品牌名称列表}}\n角色主题列表：{{角色主题列表，例如：兔子 / 猫咪 / 小熊 / 小怪兽 / 设计师头像}}\n中文副标列表：{{中文副标列表，可选}}\n英文副标列表：{{英文副标列表，可选}}\n主色方案：{{主色方案，例如：黑白+蓝粉黄点缀}}\n展示数量：{{展示数量，建议 8-20 个}}\n整体气质：{{整体气质，例如：可爱、潮流、独立设计师、插画工作室}}\n补充要求：{{补充要求，可选}}\n主需求：\n生成一张白色背景的卡通吉祥物品牌 Logo 合集展示板，整齐排列 {{展示数量}} 组原创 Logo。每组 Logo 都由一个 Q 版角色、动物或设计师头像，与一个中文或英文品牌字标组成，整体像个人设计师、插画工作室、潮流品牌的 Logo 提案合集。\n角色风格：\n角色采用简洁可爱的 Q 版造型，线条圆润，使用粗黑描边，表情夸张但清晰，具有贴纸感、头像感和品牌 IP 识别度。角色主题围绕 {{角色主题列表}} 展开，每组角色不同，但整体视觉风格统一。\n字标要求：\n品牌名称围绕 {{品牌名称列表}} 展开，使用手写体、粗圆体、卡通字体或个性化英文字标；字标需要与角色自然结合，例如角色站在字母上、嵌入字母、围绕字标构图或与图形组成完整 Logo。\n排版要求：\n白色纯净背景，采用4列或多列网格排版，每组 Logo 独立展示，间距均匀，留白充足。每组下方可以放置浅灰色小号中文或英文副标，形成品牌名称与角色说明。\n配色要求：\n整体以 {{主色方案}} 为主，黑色线条建立统一结构，局部使用蓝色、粉色、黄色、橙色、绿色等明亮色彩点缀，色彩轻快但不过度杂乱。\n整体气质：\n围绕 {{整体气质}} 展开，适合设计师个人品牌、插画工作室、潮流小店、IP角色、社交媒体头像和品牌视觉提案。\n作者标识：\n在底部安全留白区域加入低对比度小号作者标识“数字游民 Tomda”，融入整体排版，不遮挡任何 Logo。\n补充要求：\n{{补充要求}}\n约束：\n不要写实，不要复杂背景，不要摄影风，不要 3D 渲染，不要复制现有品牌 Logo，不要过多文字，不要水印以外的多余标识。",
+  "model": {
+    "name": "Seedream 5.0 Pro",
+    "req_key": "high_aes_general_v50p_large",
+    "tip": "商业设计、影视、高密度图文等场景效果全面提升"
+  },
+  "params": {
+    "ratio_code": 2,
+    "ratio": "3:4",
+    "width": 887,
+    "height": 1183,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "数字游民Tomda",
+    "uid": "325044299630723",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAATa4EH4JHfu13p3JO2y09uTdwD1BWwcL3dUxPLt-0m0M"
+  },
+  "stats": {
+    "favorites": 330,
+    "uses": 8,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 248705,
+    "original_url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/1466a4ff54ed462e8d1f065668d3af29~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=AGvaTUW2BlR0nPMgSKZr2IEHRHQ%3D",
+    "urls": {
+      "360": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/1466a4ff54ed462e8d1f065668d3af29~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=tnW5NK1cSine5K51CfwMC6cxMz0%3D",
+      "480": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/1466a4ff54ed462e8d1f065668d3af29~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=D9DE8eCx%2ByekT8FcjafCZcZaSys%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/1466a4ff54ed462e8d1f065668d3af29~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=w3WkY%2FpaSv7%2BPhRLTtzEM%2BkY7q4%3D",
+      "1080": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/1466a4ff54ed462e8d1f065668d3af29~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=UJ2%2BS4ujhb2HsfARzMGmG5TVtoo%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/1466a4ff54ed462e8d1f065668d3af29~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=lL0304M255uiLagdnCkj%2FC1Scxo%3D",
+      "4096": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/1466a4ff54ed462e8d1f065668d3af29~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=Zy9%2FcrBqXtwSDt7HtKYOfxXas30%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 622016,
+      "url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/1466a4ff54ed462e8d1f065668d3af29~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=AGvaTUW2BlR0nPMgSKZr2IEHRHQ%3D",
+      "original": true
+    }
+  },
+  "references": [],
+  "categories": []
+}

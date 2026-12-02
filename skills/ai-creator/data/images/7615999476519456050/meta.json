@@ -1,0 +1,59 @@
+{
+  "id": "7615999476519456050",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7615999476519456050",
+  "scene": {
+    "id": 19442373125132,
+    "name": "电商头图",
+    "category": "电商",
+    "category_id": 19315253764876
+  },
+  "created_at": "2026-03-11T14:07:52.000Z",
+  "title": "dianshang",
+  "prompt": "一张明亮通透的高端家电商业摄影图，展示了一台立在现代极简客厅中央的米白色空气循环扇。风扇带有浅咖色网罩和玫瑰金中心装饰，头部微仰，黑色面板上清晰显示着“F6”。画面左侧的巨大落地窗外是蓝天白云，轻盈的白色纱帘正被风吹向室内，充满动态美感。右侧带有肌理的米色墙边摆放着一个胡桃木斗柜，柜面上陈设着古典白色半身雕像、相框和插着干花的陶瓷花瓶。明亮的清晨阳光从左侧倾泻而入，在带有自然纹理的高光灰色大理石地面上投下清晰拉长的光影。画面呈现8k分辨率，Unreal Engine 5和Octane Render渲染出的极佳全局光照，营造出宁静高级的居家氛围。",
+  "reference_prompt": "高端家电商业摄影，8K分辨率，Unreal Engine 5与Octane Render渲染，极佳全局光照。米白色空气循环扇立于现代极简客厅中央，浅咖色网罩搭配玫瑰金中心装饰，头部微仰，黑色面板显示\"F6\"。左侧巨大落地窗透入清晨阳光，蓝天白云背景，白色纱帘被风吹向室内形成动态美感。右侧米色肌理墙边摆放胡桃木斗柜，柜面陈设古典白色半身雕像、相框及插干花的陶瓷花瓶。高光灰色大理石地面自然纹理清晰，阳光投射出拉长光影。整体色调明亮通透，宁静高级居家氛围。",
+  "model": {
+    "name": "Seedream 4.0",
+    "req_key": "high_aes_general_v40",
+    "tip": "即将下线，如有限免权益将迁移至5.0 Flash"
+  },
+  "params": {
+    "ratio_code": 6,
+    "ratio": "2:3",
+    "width": 1664,
+    "height": 2496,
+    "steps": 25,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "叫叫",
+    "uid": "4385266640887340",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAPCjWVkq0wci2G7JlUidn1bnPu5khAiLh7mXzOHNqYGltIZT-HpXMaOD0anSdLj7o"
+  },
+  "stats": {
+    "favorites": 100,
+    "uses": 36,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 989784,
+    "original_url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/f7b4e90df8f04308b26ae137991376d9~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=j05RbeEEVvtNxNawOGHu%2F3aPQcY%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/f7b4e90df8f04308b26ae137991376d9~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=e2GI37AhXb5%2B8lS1Sc03JFSpPoI%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/f7b4e90df8f04308b26ae137991376d9~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=JT%2BC8l3y1MeItu0KnN2zBUt4zDA%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/f7b4e90df8f04308b26ae137991376d9~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=Sc1DXw8tACLrrQKNSFSIIaCNObc%3D",
+      "1080": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/f7b4e90df8f04308b26ae137991376d9~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=UxvJVBH92h%2BX3%2B91K87yWtswxIU%3D",
+      "2400": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/f7b4e90df8f04308b26ae137991376d9~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=6jwt9fwigQ6cE18OuUiNs2L1MFM%3D",
+      "4096": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/f7b4e90df8f04308b26ae137991376d9~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=FY%2F9gVuiVeK1jDhPxEJVQPFufU4%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 4243737,
+      "url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/f7b4e90df8f04308b26ae137991376d9~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=j05RbeEEVvtNxNawOGHu%2F3aPQcY%3D",
+      "original": true
+    }
+  },
+  "references": [],
+  "categories": []
+}

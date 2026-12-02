@@ -1,0 +1,59 @@
+{
+  "id": "7662390827305504010",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7662390827305504010",
+  "scene": {
+    "id": 19442373123084,
+    "name": "海报",
+    "category": "平面设计",
+    "category_id": 19315253763852
+  },
+  "created_at": "2026-07-14T14:30:02.000Z",
+  "title": "广州插画",
+  "prompt": "极简平面插画，居中构图，由深邃的Coral Navy Palimpsest高密度色块随机拼贴和层叠而构成的只有英文字母招贴“GUANG ZHOU”，正负形空间，融合广州珠江天际线，橘色暗调，复古印刷肌理、颗粒感。画布底部居中有文字“WELCOME TO GUANGZHOU”，文字细窄圆润几何线条搭配大开口结构，科技感里带一点流动感，数字艺术。大师排版，完美构图。",
+  "reference_prompt": "极简平面插画，居中构图，由深邃的Coral Navy Palimpsest高密度色块随机拼贴和层叠构成英文字母招贴\"GUANG ZHOU\"，正负形空间融合广州珠江天际线，橘色暗调，复古印刷肌理、颗粒感。画布底部居中有文字\"WELCOME TO GUANGZHOU\"，细窄圆润几何线条搭配大开口结构，科技感里带流动感，数字艺术。大师排版，完美构图。",
+  "model": {
+    "name": "Seedream 4.7",
+    "req_key": "high_aes_general_v43",
+    "tip": "画质全面优化，指令响应能力再次提升"
+  },
+  "params": {
+    "ratio_code": 2,
+    "ratio": "3:4",
+    "width": 1728,
+    "height": 2304,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "花生什么树",
+    "uid": "112563226682688",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAwx-LxHkErudKwGLgQhU-zKVmajJsDtK2sZTZ-74GpI0"
+  },
+  "stats": {
+    "favorites": 1466,
+    "uses": 404,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 2992203,
+    "original_url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c3b14c1ebf1948b5afce67b3d489c5c5~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=5wH0A8X3Tze%2Fe2EA7xCRjmN7OsM%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c3b14c1ebf1948b5afce67b3d489c5c5~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=EtijGruEnJ0vTx9sgrLSf96G04I%3D",
+      "480": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c3b14c1ebf1948b5afce67b3d489c5c5~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=XU73Gryz97wSz1jOFZmxWkh4dBY%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c3b14c1ebf1948b5afce67b3d489c5c5~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=7Lv57aWxd4vXtU26f1yRmpDyu%2F8%3D",
+      "1080": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c3b14c1ebf1948b5afce67b3d489c5c5~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=xfpE6k5wV86uhLlIW43uw6KlWvQ%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c3b14c1ebf1948b5afce67b3d489c5c5~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=bOHHKywZ6sNaiEQCpCqqM6Se6eY%3D",
+      "4096": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c3b14c1ebf1948b5afce67b3d489c5c5~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=ko5xBbazKDVNR5IA%2Fu68FEcYzxA%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 7969623,
+      "url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c3b14c1ebf1948b5afce67b3d489c5c5~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=5wH0A8X3Tze%2Fe2EA7xCRjmN7OsM%3D",
+      "original": true
+    }
+  },
+  "references": [],
+  "categories": []
+}

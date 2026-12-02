@@ -1,0 +1,59 @@
+{
+  "id": "7670207571688574246",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7670207571688574246",
+  "scene": {
+    "id": 19442373123084,
+    "name": "海报",
+    "category": "平面设计",
+    "category_id": 19315253763852
+  },
+  "created_at": "2026-08-04T16:02:58.000Z",
+  "title": "海报",
+  "prompt": "生成一张秋季主题概念海报，背景为从青蓝色渐变天空到暖橙黄色初秋到深绿色夏末的动态模糊色块，带有细腻的网点纸纹理，模拟风吹过的流动感，整体呈现出风的无形形态。画面风格为现代平面设计与复古质感融合，整体调性文艺、诗意且富有哲思；整体配色以青蓝与暖橙为主，搭配米白与亮橙的文字，形成冷暖对比，传递出秋季的温柔与怅惘；材质质感方面，背景为带有网点纸纹理的渐变模糊质感，文字为锐利的衬线与无衬线字体，部分文字带有手写体的流畅感；专业渲染参数：8K 超高清分辨率，平面设计技法，网点纸纹理叠加，色彩分级偏文艺调，画面干净通透。",
+  "reference_prompt": "生成一张秋季主题概念海报，背景为从青蓝色渐变天空到暖橙黄色初秋到深绿色夏末的动态模糊色块，带有细腻的网点纸纹理，模拟风吹过的流动感，整体呈现出风的无形形态。画面风格为现代平面设计与复古质感融合，整体调性文艺、诗意且富有哲思；整体配色以青蓝与暖橙为主，搭配米白与亮橙的文字，形成冷暖对比，传递出秋季的温柔与怅惘；材质质感方面，背景为带有网点纸纹理的渐变模糊质感，文字为锐利的衬线与无衬线字体，部分文字带有手写体的流畅感；专业渲染参数：8K 超高清分辨率，平面设计技法，网点纸纹理叠加，色彩分级偏文艺调，画面干净通透。",
+  "model": {
+    "name": "Seedream 5.0 Lite",
+    "req_key": "high_aes_general_v50",
+    "tip": "指令响应更精准，生成效果更智能"
+  },
+  "params": {
+    "ratio_code": 6,
+    "ratio": "2:3",
+    "width": 1664,
+    "height": 2496,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "哇！小满",
+    "uid": "2555698591047886",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAUNQXBnkm64QvOgM98qVEipE4QM_7Im-kEmjWABzw2jrCQY1uJiT9_dvFcujbJ4N0"
+  },
+  "stats": {
+    "favorites": 1515,
+    "uses": 138,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 845618,
+    "original_url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/92831432b47b4b16af0a6f9e06ab03cd~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=Zx67eikb9wFH%2FC4Sd9Oz0DuVCSQ%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/92831432b47b4b16af0a6f9e06ab03cd~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=IsTGKl6IH321FBDgDiWygQMx160%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/92831432b47b4b16af0a6f9e06ab03cd~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=II%2FdyIwKvVm5kgWsgkSGyRgmoeA%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/92831432b47b4b16af0a6f9e06ab03cd~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=YGiBrWRiCu9G2p6YIFnWE3vRlrA%3D",
+      "1080": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/92831432b47b4b16af0a6f9e06ab03cd~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=0fn%2Biolgdm3sRBzt%2FBhhAYYPTKE%3D",
+      "2400": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/92831432b47b4b16af0a6f9e06ab03cd~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=AW25080ivvk3tTQmEfydXbOMPWk%3D",
+      "4096": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/92831432b47b4b16af0a6f9e06ab03cd~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=RrjV3pPHXicbouTKrEp5OCDBEwU%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 5852394,
+      "url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/92831432b47b4b16af0a6f9e06ab03cd~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=Zx67eikb9wFH%2FC4Sd9Oz0DuVCSQ%3D",
+      "original": true
+    }
+  },
+  "references": [],
+  "categories": []
+}

@@ -1,0 +1,59 @@
+{
+  "id": "7681561564192738585",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7681561564192738585",
+  "scene": {
+    "id": 19442373123084,
+    "name": "海报",
+    "category": "平面设计",
+    "category_id": 19315253763852
+  },
+  "created_at": "2026-09-04T06:23:18.000Z",
+  "title": "无线头戴式耳机产品广告",
+  "prompt": "16:9 横构图，高端无线头戴式耳机产品广告海报。纯黑色 / 深炭灰色背景，整体色调为低明度的黑灰色系，营造静谧高奢的极简科技感氛围。画面中央偏右放置一副纯白色头戴式耳机，耳机头梁为白色编织网面材质，耳罩为哑光陶瓷白 / 珍珠白色金属质感外壳，耳垫为浅灰白色透气网布。耳机以微微倾斜的 3/4 侧面角度悬浮展示，头梁朝上呈佩戴姿态。耳机背后有一层柔和的银白色辉光 / 光晕向外扩散，增加产品的悬浮感和聚焦效果。耳机后方叠加超大号半透明深灰色立体字 \"VERSE\" 作为背景装饰文字，字体为粗黑体 / 无衬线加粗，带有轻微的玻璃拟态质感和模糊效果。耳机左侧叠加一个毛玻璃效果的圆角矩形音乐播放器 UI 界面卡片 —— 深色半透明玻璃质感，内含专辑封面缩略图、歌曲名 \"Velvet Horizon\"、艺术家名 \"LYRA\"、播放进度条（白色细线 + 圆点指示器）、播放 / 前进 / 后退按钮图标（白色）。画面顶部居中位置印有品牌名 \"Dreamina\"（白色细体无衬线字体）和产品系列名 \"ARC\"（白色粗体大号无衬线字体），系列名下方为型号名 \"ZENITH\"（超大号半透明发光字，带有白色辉光描边效果）。画面底部横向排列三个功能图标 + 说明文字：电池图标 +\"60H ENDURANCE\"、降噪波形图标 +\"ADAPTIVE SILENCE\"、音频波形图标 +\"IMMERSIVE DEPTH\"，均为浅灰白色小号无衬线字体。最底部居中一行小字 \"ENGINEERED BY DREAMINA LABS\" 配品牌小图标。整体设计风格：苹果式极简科技美学，毛玻璃拟态 UI 元素融合产品实物，纯黑背景衬托白色产品形成强烈明暗对比，光效克制仅用于聚焦产品。光线：产品本身有来自正面偏上的柔和冷调环境光照明，白色金属外壳呈现细腻的珠光反射质感，边缘有微妙的轮廓光勾勒产品线条，背景辉光为后期合成效果。",
+  "reference_prompt": "16:9 横构图，高端无线头戴式耳机产品广告海报。纯黑色 / 深炭灰色背景，整体色调为低明度的黑灰色系，营造静谧高奢的极简科技感氛围。画面中央偏右放置一副纯白色头戴式耳机，耳机头梁为白色编织网面材质，耳罩为哑光陶瓷白 / 珍珠白色金属质感外壳，耳垫为浅灰白色透气网布。耳机以微微倾斜的 3/4 侧面角度悬浮展示，头梁朝上呈佩戴姿态。耳机背后有一层柔和的银白色辉光 / 光晕向外扩散，增加产品的悬浮感和聚焦效果。耳机后方叠加超大号半透明深灰色立体字 \"VERSE\" 作为背景装饰文字，字体为粗黑体 / 无衬线加粗，带有轻微的玻璃拟态质感和模糊效果。耳机左侧叠加一个毛玻璃效果的圆角矩形音乐播放器 UI 界面卡片 —— 深色半透明玻璃质感，内含专辑封面缩略图、歌曲名 \"Velvet Horizon\"、艺术家名 \"LYRA\"、播放进度条（白色细线 + 圆点指示器）、播放 / 前进 / 后退按钮图标（白色）。画面顶部居中位置印有品牌名 \"Dreamina\"（白色细体无衬线字体）和产品系列名 \"ARC\"（白色粗体大号无衬线字体），系列名下方为型号名 \"ZENITH\"（超大号半透明发光字，带有白色辉光描边效果）。画面底部横向排列三个功能图标 + 说明文字：电池图标 +\"60H ENDURANCE\"、降噪波形图标 +\"ADAPTIVE SILENCE\"、音频波形图标 +\"IMMERSIVE DEPTH\"，均为浅灰白色小号无衬线字体。最底部居中一行小字 \"ENGINEERED BY DREAMINA LABS\" 配品牌小图标。整体设计风格：苹果式极简科技美学，毛玻璃拟态 UI 元素融合产品实物，纯黑背景衬托白色产品形成强烈明暗对比，光效克制仅用于聚焦产品。光线：产品本身有来自正面偏上的柔和冷调环境光照明，白色金属外壳呈现细腻的珠光反射质感，边缘有微妙的轮廓光勾勒产品线条，背景辉光为后期合成效果。",
+  "model": {
+    "name": "Seedream 5.0 Pro",
+    "req_key": "high_aes_general_v50p_large",
+    "tip": "商业设计、影视、高密度图文等场景效果全面提升"
+  },
+  "params": {
+    "ratio_code": 3,
+    "ratio": "16:9",
+    "width": 2560,
+    "height": 1440,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "即梦AI",
+    "uid": "3389173376777104",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAK3Pp1S89nK6OGyN2ueXIGl8-NbgGwh7mNf0CDBMHwA3hevh6XXkyWYKANP67A9Ig"
+  },
+  "stats": {
+    "favorites": 1191,
+    "uses": 13,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 265365,
+    "original_url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/6f5ce0d60254472fa20744ea454e0ae1~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=GTKlo3YsPiRFQPEM%2FXzNlcQfMSs%3D",
+    "urls": {
+      "360": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/6f5ce0d60254472fa20744ea454e0ae1~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=3Pe9X9umNkRZ24POoJWN7SFUzb8%3D",
+      "480": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/6f5ce0d60254472fa20744ea454e0ae1~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=Py6pN%2F69g8fFwr5mDCEH2a3sPpU%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/6f5ce0d60254472fa20744ea454e0ae1~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=92Yvk2qnWq89klw6%2BZOO%2FtrVgeI%3D",
+      "1080": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/6f5ce0d60254472fa20744ea454e0ae1~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=Pv5mZTzQkPugqelFEb479p2v0pQ%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/6f5ce0d60254472fa20744ea454e0ae1~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=k1SuHSxYqq2Kiux7Es0dGl6%2Fsv0%3D",
+      "4096": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/6f5ce0d60254472fa20744ea454e0ae1~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=jVp6joE8%2BEUyAcJ72%2BQ2QLoBSbI%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 1479493,
+      "url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/6f5ce0d60254472fa20744ea454e0ae1~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=GTKlo3YsPiRFQPEM%2FXzNlcQfMSs%3D",
+      "original": true
+    }
+  },
+  "references": [],
+  "categories": []
+}

@@ -1,0 +1,59 @@
+{
+  "id": "7646087326795369755",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7646087326795369755",
+  "scene": {
+    "id": 19442373121804,
+    "name": "视觉设定",
+    "category": "影视作品",
+    "category_id": 19315253762828
+  },
+  "created_at": "2026-05-31T16:04:08.000Z",
+  "title": "",
+  "prompt": "帮我生成一个视频\n古风类型仙侠现实类型\n场景一：（第三视角）在一个原始的森林上空，森林中某些数之间有淡淡薄雾，偶尔有几只鸟儿窜梭，时不时有鸟叫声。（场景一总时长要求10秒）\n场景二：视角定格在森林里的地面，地面上枯枝败叶堆积，旁边高树林立树木上爬满了类似苔藓一样的绿色菌子茂密的枝叶遮挡了大部分的阳光，但仍有些许阳光从树叶之间的缝隙间穿透到地面，视角缓慢下移（要求移动视角时长为4秒）\n一截潮湿的腐败的木头倒在一棵巨石旁，木头中间有个缺口可以看到木头的腐败纤维，一些黑色长得像木耳一样的菌子从里面蔓延至表面。视角缓慢下移至木头贴近地面的地方（要求移动镜头时长为3秒期间腐木的表面纹路清晰可见符合自然）\n视角放大转变为贴近地面的一片腐叶，一只蛞蝓从中慢慢爬出（要求树叶下的阴影要真实时长为4秒）视角转变为场景二，",
+  "reference_prompt": "帮我生成一个视频\n古风类型仙侠现实类型\n场景一：（第三视角）在一个原始的森林上空，森林中某些数之间有淡淡薄雾，偶尔有几只鸟儿窜梭，时不时有鸟叫声。（场景一总时长要求10秒）\n场景二：视角定格在森林里的地面，地面上枯枝败叶堆积，旁边高树林立树木上爬满了类似苔藓一样的绿色菌子茂密的枝叶遮挡了大部分的阳光，但仍有些许阳光从树叶之间的缝隙间穿透到地面，视角缓慢下移（要求移动视角时长为4秒）\n一截潮湿的腐败的木头倒在一棵巨石旁，木头中间有个缺口可以看到木头的腐败纤维，一些黑色长得像木耳一样的菌子从里面蔓延至表面。视角缓慢下移至木头贴近地面的地方（要求移动镜头时长为3秒期间腐木的表面纹路清晰可见符合自然）\n视角放大转变为贴近地面的一片腐叶，一只蛞蝓从中慢慢爬出（要求树叶下的阴影要真实时长为4秒）视角转变为场景二，",
+  "model": {
+    "name": "Seedream 5.0 Lite",
+    "req_key": "high_aes_general_v50",
+    "tip": "指令响应更精准，生成效果更智能"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 1440,
+    "height": 2560,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "临江",
+    "uid": "1256063726781136",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAA1dVP5X-ADJn6p2ZAtZnQG_vJzI_SrH7kj1lNXUrjyDhr-LoSF8QRipGXvH4r3YW8"
+  },
+  "stats": {
+    "favorites": 121,
+    "uses": 0,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 808857,
+    "original_url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/71092fab16284723a7a367b71f132a5f~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=OVxVgkASBuycmhAZ9kaMSZDLssg%3D",
+    "urls": {
+      "360": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/71092fab16284723a7a367b71f132a5f~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=f7m1Y%2FkuHlOxQdiAKZFC49w5Dvs%3D",
+      "480": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/71092fab16284723a7a367b71f132a5f~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=L4rHZs%2BPeVr8HYgK4qAV5Yt%2BSnY%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/71092fab16284723a7a367b71f132a5f~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=Z6MmhxJ7JunwhUqaf6BpBCGv9zM%3D",
+      "1080": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/71092fab16284723a7a367b71f132a5f~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=C8NL%2BaxFBbbw0ehN5HUWFViOoBE%3D",
+      "2400": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/71092fab16284723a7a367b71f132a5f~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=Fgmy1Kk3xC45GK%2FVcIhU%2BExXLzo%3D",
+      "4096": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/71092fab16284723a7a367b71f132a5f~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=wiZhHiO6%2BWKmm%2F%2FoZfdgq1OL8N8%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 5600945,
+      "url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/71092fab16284723a7a367b71f132a5f~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=OVxVgkASBuycmhAZ9kaMSZDLssg%3D",
+      "original": true
+    }
+  },
+  "references": [],
+  "categories": []
+}

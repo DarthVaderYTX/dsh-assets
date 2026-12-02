@@ -1,0 +1,59 @@
+{
+  "id": "7670388024353525002",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7670388024353525002",
+  "scene": {
+    "id": 19442373129228,
+    "name": "视觉设定",
+    "category": "动画动漫",
+    "category_id": 19315253765900
+  },
+  "created_at": "2026-08-05T03:43:02.000Z",
+  "title": "棒球",
+  "prompt": "C4D风格，OC渲染， 纯色背景，高饱和度、高分辨率、高质量\n画面中的核心人物是一名3D潮流街头风格卡通棒球运动员，正在挥棒击球。捕捉动作爆发力最强、最接近极限的一瞬间，采用低角度仰拍，人物比例夸张，贴近镜头的手/脚被极度放大，远景点缩小，形成近大远小的极端透视对比，动感、阳光活力、速度，强烈的视觉冲击。根据运动内容加入的动态颗粒，例如飞散的草屑、坐士、碎屑或空气中的微粒，所有效果必须符合真实运动环境，不要无缘无故混用。",
+  "reference_prompt": "C4D风格，OC渲染， 纯色背景，高饱和度、高分辨率、高质量\n画面中的核心人物是一名3D潮流街头风格卡通棒球运动员，正在挥棒击球。捕捉动作爆发力最强、最接近极限的一瞬间，采用低角度仰拍，人物比例夸张，贴近镜头的手/脚被极度放大，远景点缩小，形成近大远小的极端透视对比，动感、阳光活力、速度，强烈的视觉冲击。根据运动内容加入的动态颗粒，例如飞散的草屑、坐士、碎屑或空气中的微粒，所有效果必须符合真实运动环境，不要无缘无故混用。",
+  "model": {
+    "name": "Seedream 5.0 Lite",
+    "req_key": "high_aes_general_v50",
+    "tip": "指令响应更精准，生成效果更智能"
+  },
+  "params": {
+    "ratio_code": 2,
+    "ratio": "3:4",
+    "width": 1728,
+    "height": 2304,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "Touch-AI",
+    "uid": "1336602828735367",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAtHg0BlIJIlwgbCcTyh6lodHLjBcC0yvHxtt6Mw2hxutJ13b0Ze-oqwcLOSjIUPC2"
+  },
+  "stats": {
+    "favorites": 61,
+    "uses": 2,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 440834,
+    "original_url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/59a13c74bd934c1387abe25900932fa8~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=UZo1fPND4DeC37sWe5w7U%2F%2FcrXg%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/59a13c74bd934c1387abe25900932fa8~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=wQwFW1ugTml7eRaLQEVHf9pW%2B%2BU%3D",
+      "480": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/59a13c74bd934c1387abe25900932fa8~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=eqrb2pCJiio9IvA77VzunX1h6QE%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/59a13c74bd934c1387abe25900932fa8~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=MDUup2szlezOd2HzjN4%2B6yja8sY%3D",
+      "1080": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/59a13c74bd934c1387abe25900932fa8~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=HG1pGFjnNpzHmJdAkUsblsbvsG8%3D",
+      "2400": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/59a13c74bd934c1387abe25900932fa8~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=ig14293u0DCe0Yc%2FvXZYTukq6u4%3D",
+      "4096": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/59a13c74bd934c1387abe25900932fa8~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=DHntZa3j0WM0SfF2y3jXyibwNmA%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 2798696,
+      "url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/59a13c74bd934c1387abe25900932fa8~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=UZo1fPND4DeC37sWe5w7U%2F%2FcrXg%3D",
+      "original": true
+    }
+  },
+  "references": [],
+  "categories": []
+}

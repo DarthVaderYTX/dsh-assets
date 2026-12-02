@@ -1,0 +1,66 @@
+{
+  "id": "7625621542105304358",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7625621542105304358",
+  "scene": {
+    "id": 19442373129228,
+    "name": "视觉设定",
+    "category": "动画动漫",
+    "category_id": 19315253765900
+  },
+  "created_at": "2026-04-06T12:26:19.000Z",
+  "title": "",
+  "prompt": "索尼动画风格，融合原研哉的东方极简美学与 Malika Favre 的矢量渐变人物抽象技法，超高清极致特写画面，极致纯正通透黄纯色背景，东方少女形象，几何美学的夸张抽象人体解构变形，面部线条如灵动水流般柔和，凝视远方的深邃思考，半影遮蔽的未来智慧视角，明暗极致反差的视觉张力，超顶级细节刻画，精细纹理，极致精修质感，超高清分辨率，极致最佳视觉品质，C4D 极致光影立体渲染，矢量级平滑渐变色彩肌理，32K 超高清壁纸级精度，现代抽象表现主义，极简几何抽象艺术。随机动作，随机角度，充满动感与现代感。",
+  "reference_prompt": "索尼动画风格，融合原研哉东方极简美学与Malika Favre矢量渐变人物抽象技法，超高清极致特写画面，纯正通透黄纯色背景，东方少女形象，几何美学夸张抽象人体解构变形，面部线条如灵动水流柔和，凝视远方深邃思考，半影遮蔽未来智慧视角，明暗极致反差视觉张力，超顶级细节刻画，精细纹理，极致精修质感，超高清分辨率，C4D极致光影立体渲染，矢量级平滑渐变色彩肌理，32K超高清壁纸级精度，现代抽象表现主义，极简几何抽象艺术。随机动作，随机角度，充满动感与现代感。",
+  "model": {
+    "name": "Seedream 4.5",
+    "req_key": "high_aes_general_v40l",
+    "tip": "强化一致性、风格与图文响应"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 1440,
+    "height": 2560,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "LuckySharing",
+    "uid": "642591071412023",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAE8CCZmno1qTvRrvMrdL6w2tTWYwMJOBBDfyyfwUgrMk"
+  },
+  "stats": {
+    "favorites": 373,
+    "uses": 54,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 632160,
+    "original_url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/77131689071548ac8e7021475673284c~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=V3cgXGcELh5p1dO2CyU0F%2B8sLcE%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/77131689071548ac8e7021475673284c~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=yQEoPoYAve08VhGsxtgRYkfwhak%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/77131689071548ac8e7021475673284c~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=yBcuCte8QbMy3fJKChST2hWa54w%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/77131689071548ac8e7021475673284c~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=Baj2%2BBKlwnX06ahItswj0OwWzLs%3D",
+      "1080": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/77131689071548ac8e7021475673284c~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=cpOnLYDc3PYHmRN8evtsEVa40DA%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/77131689071548ac8e7021475673284c~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=zo19V8NZRVHXwDsY1ZDX12A1L6M%3D",
+      "4096": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/77131689071548ac8e7021475673284c~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=A7CZsoqM2x1kgRYWQKREKMqknuc%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 3329933,
+      "url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/77131689071548ac8e7021475673284c~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=V3cgXGcELh5p1dO2CyU0F%2B8sLcE%3D",
+      "original": true
+    }
+  },
+  "references": [
+    {
+      "id": "7625620637402385715",
+      "cover": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/529f3d16d66b46aebce7874ea8c3ff7e~tplv-tb4s082cfz-aigc_resize:640:640.jpeg?lk3s=4fa96020&x-expires=1827764884&x-signature=8IKG194kCB1ijfyE3z54IcPEu7I%3D",
+      "author": "LuckySharing",
+      "author_uid": "642591071412023"
+    }
+  ],
+  "categories": []
+}

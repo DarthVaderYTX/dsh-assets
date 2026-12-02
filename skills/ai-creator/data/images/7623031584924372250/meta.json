@@ -1,0 +1,66 @@
+{
+  "id": "7623031584924372250",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7623031584924372250",
+  "scene": {
+    "id": 19442373124108,
+    "name": "品牌设计",
+    "category": "平面设计",
+    "category_id": 19315253763852
+  },
+  "created_at": "2026-03-30T12:55:54.000Z",
+  "title": "",
+  "prompt": "Q版萌系3D IP全案设计，主体为企鹅“SMALL DUMBO”（软胶/毛绒质感），配色以白色和深蓝色为主，搭配白色、深蓝色等马卡龙柔和色调。排版分区域展示：顶部呈现主IP形象+“IP DESIGN”“SMALL DUMBO”标题；中部展示IP多视角视图（正面/侧面/背面）+多种表情集合（开心/惊讶/生气/害羞）；下部展示系列周边应用物料（工牌、徽章、胶带、cosplay包装、欢迎牌等，物料统一融入小猫IP元素）。整体风格治愈可爱，细节包含IP形象的软胶质感、物料的元素一致性，适配IP全案商业展示场景。",
+  "reference_prompt": "Q版萌系3D IP全案设计，顶部区域展示主IP形象\"SMALL DUMBO\"（软胶/毛绒质感），搭配标题\"IP DESIGN\"和\"SMALL DUMBO\"；中部区域展示IP多视角视图（正面/侧面/背面）及多种表情集合（开心/惊讶/生气/害羞）；下部区域展示系列周边应用物料（工牌、徽章、胶带、cosplay包装、欢迎牌等），物料统一融入小猫IP元素。主体配色以白色和深蓝色为主，搭配白色、深蓝色等马卡龙柔和色调，整体风格治愈可爱，细节突出IP形象的软胶质感和物料的元素一致性，适配IP全案商业展示场景。",
+  "model": {
+    "name": "Seedream 4.0",
+    "req_key": "high_aes_general_v40",
+    "tip": "即将下线，如有限免权益将迁移至5.0 Flash"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 1440,
+    "height": 2560,
+    "steps": 25,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "奇思妙想社",
+    "uid": "1788240459214314",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAddWQ7wiGoN6T9dh9f0paQhNMFxgkbu0PqGHWD3E7bxwYlqOD3enSAVLOh1I6sXtK"
+  },
+  "stats": {
+    "favorites": 970,
+    "uses": 464,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 743431,
+    "original_url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/748b1fea52ec47e0b33a27bffc704012~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=GrTdEUgYLTfQ9wkqUBDHplmUlbU%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/748b1fea52ec47e0b33a27bffc704012~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=4XqW6wV006WzNLFe%2FiucdVaCxQ8%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/748b1fea52ec47e0b33a27bffc704012~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=jVHqHeCbugnO6vztXysjlbNSqF4%3D",
+      "720": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/748b1fea52ec47e0b33a27bffc704012~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=WZ%2FIIEAH%2F3hlN5YTNV%2FjF9pTg1Q%3D",
+      "1080": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/748b1fea52ec47e0b33a27bffc704012~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=o5ZnIdDY4CNdSq1qJ61txIXqhSQ%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/748b1fea52ec47e0b33a27bffc704012~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=CRqjl0V65Lckl6IuEqzHQeS7se8%3D",
+      "4096": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/748b1fea52ec47e0b33a27bffc704012~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=6Ek%2Fh89OU5%2FNXakJTvSz7ceqAo4%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 2956177,
+      "url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/748b1fea52ec47e0b33a27bffc704012~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=GrTdEUgYLTfQ9wkqUBDHplmUlbU%3D",
+      "original": true
+    }
+  },
+  "references": [
+    {
+      "id": "7622161508121759026",
+      "cover": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/2cecdea2d2ee415b8c76580227961e68~tplv-tb4s082cfz-aigc_resize:640:640.jpeg?lk3s=4fa96020&x-expires=1827764897&x-signature=kUBoqDDpuIDMzKCBG3UXQcb0uGI%3D",
+      "author": "用户4783024509102",
+      "author_uid": "3783867044987529"
+    }
+  ],
+  "categories": []
+}

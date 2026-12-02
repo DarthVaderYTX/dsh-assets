@@ -1,0 +1,66 @@
+{
+  "id": "7589345501061860618",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7589345501061860618",
+  "scene": {
+    "id": 19442373124108,
+    "name": "品牌设计",
+    "category": "平面设计",
+    "category_id": 19315253763852
+  },
+  "created_at": "2025-12-29T18:17:25.000Z",
+  "title": "",
+  "prompt": "IP设计：文生图提示词：主体为“一纸鸡 锡纸烧肉饭”餐饮品牌IP形象，以拟人化公鸡为核心，搭配飞行员护目镜、螺旋桨帽造型；场景设定为品牌全案视觉展示场景，包含主视觉海报、系列宣传图及各类包装物料；风格参考潮流餐饮IP设计，融合黄黑主色调、3D卡通造型与醒目版式，富有活力与品牌识别性；色调以黄、黑、白、红为主，搭配亮黄背景，营造吸睛、时尚的餐饮品牌氛围；采用分层式构图视角，上层为主IP形象展示，中层为系列宣传图布局，下层为包装物料呈现；细节补充上，突出“一纸鸡 锡纸烧肉饭”品牌标识，加入“大口吃肉 多种满足”“NO.1 美团外卖区域好评率”等卖点文字，以及公鸡IP的3D质感与趣味配饰设计，增强整体的餐饮IP视觉系统设计感。",
+  "reference_prompt": "潮流餐饮IP设计，拟人化公鸡为核心的\"一纸鸡 锡纸烧肉饭\"品牌IP形象，佩戴飞行员护目镜、螺旋桨帽，3D卡通造型，黄黑主色调搭配白、红，亮黄背景。分层式构图：上层主IP形象展示，中层系列宣传图布局，下层包装物料呈现。品牌标识\"一纸鸡 锡纸烧肉饭\"突出，卖点文字\"大口吃肉 多种满足\"\"NO.1 美团外卖区域好评率\"醒目，公鸡IP有3D质感与趣味配饰。活力时尚餐饮氛围，品牌识别性强。",
+  "model": {
+    "name": "Seedream 4.0",
+    "req_key": "high_aes_general_v40",
+    "tip": "即将下线，如有限免权益将迁移至5.0 Flash"
+  },
+  "params": {
+    "ratio_code": 2,
+    "ratio": "3:4",
+    "width": 1728,
+    "height": 2304,
+    "steps": 25,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "Snow design",
+    "uid": "1541936813445559",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAEypRFx0fVmSOeCGkMo-WTZrfyDo1F5SxRoK0nkTddl_CmOdzt5pgSZpKimc8rj3w"
+  },
+  "stats": {
+    "favorites": 653,
+    "uses": 116,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 1286273,
+    "original_url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/a84a97e9691349548659d20fb04d6332~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=tmxGC7Py1jzY1DAfHQwQGgnLgAM%3D",
+    "urls": {
+      "360": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/a84a97e9691349548659d20fb04d6332~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=LlxTfx%2BuzFsicaFwEzRrq4CiL5g%3D",
+      "480": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/a84a97e9691349548659d20fb04d6332~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=TJA%2BSERaKsZ2O5P26Hl2GIj24n4%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/a84a97e9691349548659d20fb04d6332~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=pdX8nJ6RRd5QfSc6fRyu1XZhMNs%3D",
+      "1080": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/a84a97e9691349548659d20fb04d6332~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=%2F00h%2Fo0klH72rqh2544%2BHLbkkmU%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/a84a97e9691349548659d20fb04d6332~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=FgDHE%2BkEXOm%2Bp44rRETfWr722ic%3D",
+      "4096": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/a84a97e9691349548659d20fb04d6332~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=tj5yJyGTlpvAC6%2BAFWj11YKBimU%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 5007975,
+      "url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/a84a97e9691349548659d20fb04d6332~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=tmxGC7Py1jzY1DAfHQwQGgnLgAM%3D",
+      "original": true
+    }
+  },
+  "references": [
+    {
+      "id": "7569879012084944137",
+      "cover": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/fe94abd0955249d39079d4cee707ff7a~tplv-tb4s082cfz-aigc_resize:640:640.jpeg?lk3s=4fa96020&x-expires=1827764897&x-signature=J09uvKtIL%2BcYVdStStPmFLDIq%2Fc%3D",
+      "author": "稳",
+      "author_uid": "641737215712544"
+    }
+  ],
+  "categories": []
+}

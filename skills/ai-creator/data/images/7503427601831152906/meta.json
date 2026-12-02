@@ -1,0 +1,59 @@
+{
+  "id": "7503427601831152906",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7503427601831152906",
+  "scene": {
+    "id": 19442373121804,
+    "name": "视觉设定",
+    "category": "影视作品",
+    "category_id": 19315253762828
+  },
+  "created_at": "2025-05-12T05:31:45.000Z",
+  "title": "",
+  "prompt": "滂沱大雨的场景，黑暗的背景，全局光影，锦衣卫手握唐刀做出挥刀砍出的动作，探身劈出动态模糊的光影，动作潇洒，干净利落，水花飞溅，颗粒悬浮，利用高精度建模技术，特别强调次表面散射效应，精细还原微观细节，如孔隙结构。通过物理引擎精确计算出服装材料的纹理和动态褶皱。使用ACES颜色m严格控制颜色。影视级的分镜头，大师摄影，仰拍视角，慢镜头，近距拍摄。高清8K",
+  "reference_prompt": "",
+  "model": {
+    "name": "Seedream 3.0",
+    "req_key": "high_aes_general_v30l:general_v3.0_18b",
+    "tip": "影视质感，文字更准，直出2k高清图"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 936,
+    "height": 1664,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "用户昵称",
+    "uid": "3280583326443608",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAqn788qlmUo4X_v4mwzpjUKgsQkiJ9M8KukTx35lbwDE0eXxClb01kuhaX5PoNxGB"
+  },
+  "stats": {
+    "favorites": 690,
+    "uses": 1545,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 389690,
+    "original_url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c90a608185bc4eb9b0256d07b197edb8~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=NbYxbOjq1np65qnh9ktcNPJw2f4%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c90a608185bc4eb9b0256d07b197edb8~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=uP4xTQXrpMJa2jAwbo6acftODOI%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c90a608185bc4eb9b0256d07b197edb8~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=hkKc5arl4xRd0mP6BEqcc0RJDFM%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c90a608185bc4eb9b0256d07b197edb8~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=IozZcMCAKojJkwFv4Fg8dv9xLFs%3D",
+      "1080": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c90a608185bc4eb9b0256d07b197edb8~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=LYbUJpUQB3VUa1AecKQHLk1MtXM%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c90a608185bc4eb9b0256d07b197edb8~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=HH3stj9VBnTbA0REaa9UY0e2MbA%3D",
+      "4096": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c90a608185bc4eb9b0256d07b197edb8~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=RsAsdD1OMJDoU04lgBfhwODO1Ac%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 1599092,
+      "url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c90a608185bc4eb9b0256d07b197edb8~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=NbYxbOjq1np65qnh9ktcNPJw2f4%3D",
+      "original": true
+    }
+  },
+  "references": [],
+  "categories": []
+}

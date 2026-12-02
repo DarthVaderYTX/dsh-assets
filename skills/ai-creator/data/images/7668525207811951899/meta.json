@@ -1,0 +1,59 @@
+{
+  "id": "7668525207811951899",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7668525207811951899",
+  "scene": {
+    "id": 19442373124108,
+    "name": "品牌设计",
+    "category": "平面设计",
+    "category_id": 19315253763852
+  },
+  "created_at": "2026-07-31T03:14:22.000Z",
+  "title": "折叠车 创意海报",
+  "prompt": "大师级排版，极繁主义，未来主义，半调图案，丝网印刷，重叠边缘色彩渐变，同位色渐变色系，点线面层次分布。 构建海报场景：背景以白绿色为主色调；主体是3d渲染大行折叠车机甲（广角仰视），画面布满英文文字信息、巨型艺术化字母与细节元素，在合适的位置放小小的折叠车。整体通过高对比色彩、文字与潮流视觉符号，营造出充满个性与未来感，突出科幻风格的融合冲击。 画面上方有极小极细无衬线字体\"Art\"、\" JOANNA Design \"、\"Octane 渲染\"，底部左侧极小字“2026  July.31”.右侧极小字“JOANNA  DESIGN”。出一种动态立体感效果的画面。文字清晰可见。3d渲染。4K",
+  "reference_prompt": "大师级排版，极繁主义，未来主义，半调图案，丝网印刷，3d渲染，4K。背景白绿色主色调，主体为广角仰视的3d渲染大行折叠车机甲，画面布满英文文字信息、巨型艺术化字母与细节元素，合适位置放置小小的折叠车。重叠边缘色彩渐变，同位色渐变色系，点线面层次分布，高对比色彩，文字与潮流视觉符号融合，动态立体感效果，文字清晰可见。画面上方极小极细无衬线字体\"Art\"、\"JOANNA Design\"、\"Octane渲染\"，底部左侧极小字\"2026 July.31\"，右侧极小字\"JOANNA DESIGN\"，突出科幻风格的个性与未来感。",
+  "model": {
+    "name": "Seedream 4.7",
+    "req_key": "high_aes_general_v43",
+    "tip": "画质全面优化，指令响应能力再次提升"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 1440,
+    "height": 2560,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "Joanna...z",
+    "uid": "2370193765184984",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAu4O-fMZ_pwelc9EQi2MUobvecyz7HmH0pa0UMgj1kv4PvDV_yHXRRqHwq56K1F1r"
+  },
+  "stats": {
+    "favorites": 1520,
+    "uses": 60,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 1965612,
+    "original_url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/176d16e4da0547a288c8b8ce9e59ab11~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=4kWhlV%2BV2PpMubAQO3ax0yZTNEo%3D",
+    "urls": {
+      "360": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/176d16e4da0547a288c8b8ce9e59ab11~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=7FDPo5ufEz9NecSZpn1am7lPNmE%3D",
+      "480": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/176d16e4da0547a288c8b8ce9e59ab11~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=ykleqz8I573OvVy38gJZ0UarajY%3D",
+      "720": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/176d16e4da0547a288c8b8ce9e59ab11~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=7OyRgZ8AgFwn%2BtjURG%2Fw4iFiXGY%3D",
+      "1080": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/176d16e4da0547a288c8b8ce9e59ab11~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=cqGWCPQdZl6N9PAbpraiSm1c3s8%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/176d16e4da0547a288c8b8ce9e59ab11~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=Kbo0YdVzEii2vsok3ibDukOC7u0%3D",
+      "4096": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/176d16e4da0547a288c8b8ce9e59ab11~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=irNHnUIrS40ufFPQT%2BVQNIJhEDo%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 5430256,
+      "url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/176d16e4da0547a288c8b8ce9e59ab11~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=4kWhlV%2BV2PpMubAQO3ax0yZTNEo%3D",
+      "original": true
+    }
+  },
+  "references": [],
+  "categories": []
+}

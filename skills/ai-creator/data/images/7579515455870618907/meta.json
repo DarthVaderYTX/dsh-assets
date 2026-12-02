@@ -1,0 +1,59 @@
+{
+  "id": "7579515455870618907",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7579515455870618907",
+  "scene": {
+    "id": 19442373124108,
+    "name": "品牌设计",
+    "category": "平面设计",
+    "category_id": 19315253763852
+  },
+  "created_at": "2025-12-03T06:31:06.000Z",
+  "title": "餐饮品牌VIS设计-青山客",
+  "prompt": "餐饮品牌VIS设计，大师作品，精致排版，简约高级，品牌名称“青山客”，品牌颜色墨绿色和黑色，风格粗粝，版式对称传统，图案包括山珍和蔬菜矢量图元素，每个产品上的图案都是不同的，涵盖手提袋、打包盒、打包盒腰封、代金券、餐具、海报、纸杯、筷子袋、垫餐纸、杯垫等。",
+  "reference_prompt": "餐饮品牌VIS设计，品牌名称\"青山客\"。手提袋、打包盒、腰封、代金券、餐具、海报、纸杯、筷子袋、垫餐纸、杯垫等各产品搭配不同山珍和蔬菜矢量图元素。大师作品，精致排版，简约高级，粗粝风格，版式对称传统，品牌颜色墨绿色和黑色。\"青山客\"文字居中排列，字体选用传统衬线体，与图案元素对称分布。",
+  "model": {
+    "name": "Seedream 4.0",
+    "req_key": "high_aes_general_v40",
+    "tip": "即将下线，如有限免权益将迁移至5.0 Flash"
+  },
+  "params": {
+    "ratio_code": 1,
+    "ratio": "1:1",
+    "width": 2048,
+    "height": 2048,
+    "steps": 25,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "补饭补饭",
+    "uid": "3579641538549500",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAc6v5VUpVagnxAk9HUr0GWvYfvTld-KUQ4c_wdInXsRMF_Bq6FhI3Xj7ED7kz0LC6"
+  },
+  "stats": {
+    "favorites": 373,
+    "uses": 13,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 1150359,
+    "original_url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/e06a2de1807c47608e2f6ec7be2419f0~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=oUZwcaVj3enzE64JQuDA6%2BzPqjc%3D",
+    "urls": {
+      "360": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/e06a2de1807c47608e2f6ec7be2419f0~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=Nj1jLCfFaBHaRfE%2Bz5EhLEzWNh8%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/e06a2de1807c47608e2f6ec7be2419f0~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=azB8hcgspUoY9fV88vglwm%2B1ra8%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/e06a2de1807c47608e2f6ec7be2419f0~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=u1PXPG%2FKOSkzfCpEAevIkfF%2FfJI%3D",
+      "1080": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/e06a2de1807c47608e2f6ec7be2419f0~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=gvSW5AB2TuBRApKI%2FpW9WGye1Hk%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/e06a2de1807c47608e2f6ec7be2419f0~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=IjEPF1BtKkGGNzN3nABL%2BMczLp8%3D",
+      "4096": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/e06a2de1807c47608e2f6ec7be2419f0~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=hWq0b0ESPlqz3OtTfT7dsZXLIpg%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 4413789,
+      "url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/e06a2de1807c47608e2f6ec7be2419f0~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=oUZwcaVj3enzE64JQuDA6%2BzPqjc%3D",
+      "original": true
+    }
+  },
+  "references": [],
+  "categories": []
+}

@@ -1,0 +1,66 @@
+{
+  "id": "7654207645028519178",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7654207645028519178",
+  "scene": {
+    "id": 19442373129228,
+    "name": "视觉设定",
+    "category": "动画动漫",
+    "category_id": 19315253765900
+  },
+  "created_at": "2026-06-22T13:15:11.000Z",
+  "title": "",
+  "prompt": "Armin Hofmann风格，一幅超高清的头部特写画面：在一整副灰暗云层的背景里，压低光线，动感光影，东方美女风神女大帝，意向，虚拟，震撼，流动，高清，32K，动漫形象，眼睛有影子，眼里有风彩，神秘抽象美，壮观，拟人化动漫形象，山海经形象，震撼，帅酷，0c渲染，加一些色彩对比，超高清分辦率超现实主义，3D，32K光线渲染，从黑暗中窥视着世界。神秘感，气质高贵典雅，高品质细节，高分辦率，最佳品质，C4D，32K壁纸，现代抽象艺术。暗黑风格抽象，全局朦胧模糊效果，超广角强透视构图，动态模糊边缘虚化，手指均匀擦拭使明暗过渡细腻自然，强化光影效果，眼睛黑亮，睫毛浓密，精准刻画出高光使眼神更加犀利，眼睛细节丰富摄人心魂，头发融入背景以突出面部，面部伦勃朗光使五官光影更具立体感。多重曝光与失焦叠加，超广角强透视构图，动态模糊边缘虚化，强烈胶片颗粒与高噪点质感，弥散晕染的暗部层次，超现实景深控制，细节生动完美，8K杰作级暗调摄影，大师构图，极具视觉感染力",
+  "reference_prompt": "Armin Hofmann风格，超高清32K分辨率，8K杰作级暗调摄影，C4D渲染，0c渲染，超现实主义，3D，现代抽象艺术，暗黑风格抽象。东方美女风神女大帝拟人化动漫形象，山海经元素，头部特写，灰暗云层背景，压低光线，动感光影，眼里有影子，眼里有风彩，神秘抽象美，帅酷，震撼，流动，虚拟意向。全局朦胧模糊效果，超广角强透视构图，动态模糊边缘虚化，手指均匀擦拭使明暗过渡细腻自然，强化光影效果，眼睛黑亮，睫毛浓密，精准刻画出高光使眼神更加犀利，眼睛细节丰富摄人心魂，头发融入背景以突出面部，面部伦勃朗光使五官光影更具立体感。多重曝光与失焦叠加，强烈胶片颗粒与高噪点质感，弥散晕染的暗部层次，超现实景深控制，细节生动完美，大师构图，极具视觉感染力，加色彩对比，高品质细节，最佳品质，32K光线渲染，从黑暗中窥视世界，神秘感，气质高贵典雅。",
+  "model": {
+    "name": "Seedream 4.7",
+    "req_key": "high_aes_general_v43",
+    "tip": "画质全面优化，指令响应能力再次提升"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 1440,
+    "height": 2560,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "罡凌珏",
+    "uid": "1030694822224875",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAA6QYdCopjF5YaY9-z2Xi0tXZFP5S73rjfo6iMh5oAaMEvWXCaWqXrkVcHh8BFfi45"
+  },
+  "stats": {
+    "favorites": 1030,
+    "uses": 369,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 961769,
+    "original_url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/1c6e262e510a49199fbe1714c7d843e8~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=wpIHP%2BromuyGglB%2FL%2FbXBtI%2BJGo%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/1c6e262e510a49199fbe1714c7d843e8~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=aBSOew1uRgkmrIjezSTQbr5jpsQ%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/1c6e262e510a49199fbe1714c7d843e8~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=9fGZVh6SoK1XBcyN0obafv3A53A%3D",
+      "720": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/1c6e262e510a49199fbe1714c7d843e8~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=K6NshGMHVypeiv5kGG234C0Wuz8%3D",
+      "1080": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/1c6e262e510a49199fbe1714c7d843e8~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=ckrmxdIbwryCVe1VYF3KBigMBNY%3D",
+      "2400": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/1c6e262e510a49199fbe1714c7d843e8~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=cdneqL5NzxYytKDtYqEvboRm6Kg%3D",
+      "4096": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/1c6e262e510a49199fbe1714c7d843e8~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=LPppx3ymMHBez8S%2FKdUXfc%2B64bY%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 3373222,
+      "url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/1c6e262e510a49199fbe1714c7d843e8~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=wpIHP%2BromuyGglB%2FL%2FbXBtI%2BJGo%3D",
+      "original": true
+    }
+  },
+  "references": [
+    {
+      "id": "7654030077872639282",
+      "cover": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/ac54bee4c5274d1ab1bff4fb66554383~tplv-tb4s082cfz-aigc_resize:640:640.jpeg?lk3s=4fa96020&x-expires=1827764884&x-signature=ExhrnUvN76EA8jUxNiDRPdqzjAw%3D",
+      "author": "A ！C.｛* . *｝.H ！",
+      "author_uid": "107701732966"
+    }
+  ],
+  "categories": []
+}

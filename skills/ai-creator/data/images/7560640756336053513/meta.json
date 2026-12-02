@@ -1,0 +1,59 @@
+{
+  "id": "7560640756336053513",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7560640756336053513",
+  "scene": {
+    "id": 19442373124108,
+    "name": "品牌设计",
+    "category": "平面设计",
+    "category_id": 19315253763852
+  },
+  "created_at": "2025-10-13T09:47:40.000Z",
+  "title": "户外运动品牌",
+  "prompt": "设计感的视觉VI包装展示，采用整齐详细的平铺布局，极简主义风格，兼具时尚和潮流感，蓝绿色深邃森林纹理+白色为主题画面元素，简洁纤细无饰线中文字LOGO“OPOLKI”，抽象树年轮纹路+设计感文字“OPOLOKI”LOGO，有很多组装饰小文字排版，整套包装包含简洁风黑色冲锋衣+纸盒包装、香薰蜡烛，纸质手提袋、纸质礼盒、雨伞、卡片、登山运动鞋、帆布袋、登山杖、氧气瓶等，呈现专业的视觉VI设计，高级感的品牌，干净白色背景",
+  "reference_prompt": "极简主义风格视觉VI包装展示，整齐详细平铺布局，时尚潮流感。主题元素为蓝绿色深邃森林纹理+白色，包含简洁风黑色冲锋衣、纸盒包装、香薰蜡烛、纸质手提袋、纸质礼盒、雨伞、卡片、登山运动鞋、帆布袋、登山杖、氧气瓶等包装物品。画面中有简洁纤细无饰线中文字LOGO\"OPOLKI\"，抽象树年轮纹路+设计感文字\"OPOLOKI\"LOGO，多组装饰小文字排版。干净白色背景，专业视觉VI设计，高级感品牌氛围。",
+  "model": {
+    "name": "Seedream 4.0",
+    "req_key": "high_aes_general_v40",
+    "tip": "即将下线，如有限免权益将迁移至5.0 Flash"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 3040,
+    "height": 5404,
+    "steps": 25,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "Alan",
+    "uid": "1513392339160541",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAkLar4XyH0rmlutf-k_H-TqW8dhshap0uECjvbDiDEjak1DYSqk9ny4Yr3ZXzzlXH"
+  },
+  "stats": {
+    "favorites": 208,
+    "uses": 52,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 4485195,
+    "original_url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/3e8b4f29e57e4e8b87dd4d85fb12866d~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=tmyGQrHmpYfy%2FAb%2FIBy%2Fux7Vt1o%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/3e8b4f29e57e4e8b87dd4d85fb12866d~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=XA5UJ7b7PNqK0Fm3njUKvyERmy4%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/3e8b4f29e57e4e8b87dd4d85fb12866d~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=ZvUO%2Bp2qCkF9LOTAmJECwJrFc%2B0%3D",
+      "720": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/3e8b4f29e57e4e8b87dd4d85fb12866d~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=9T4GqyOuiOqMdoNRBK3nlMXQGeU%3D",
+      "1080": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/3e8b4f29e57e4e8b87dd4d85fb12866d~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=00rvEvC1hOxN6uzuR7hkxKjdCdI%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/3e8b4f29e57e4e8b87dd4d85fb12866d~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=a%2F0RBLMTA%2BXOWjFbfBIDTXx4hLY%3D",
+      "4096": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/3e8b4f29e57e4e8b87dd4d85fb12866d~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=ZtJo6%2FlZ0PioX6058EMzRsEMF74%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 18096298,
+      "url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/3e8b4f29e57e4e8b87dd4d85fb12866d~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=tmyGQrHmpYfy%2FAb%2FIBy%2Fux7Vt1o%3D",
+      "original": true
+    }
+  },
+  "references": [],
+  "categories": []
+}

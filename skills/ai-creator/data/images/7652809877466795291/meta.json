@@ -1,0 +1,66 @@
+{
+  "id": "7652809877466795291",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7652809877466795291",
+  "scene": {
+    "id": 19442373121804,
+    "name": "视觉设定",
+    "category": "影视作品",
+    "category_id": 19315253762828
+  },
+  "created_at": "2026-06-18T18:50:58.000Z",
+  "title": "",
+  "prompt": "超广角纵深上下分层构图，画面上半部分是体量比肩群山的巨型弧形混凝土巨构大坝，巨大曲面墙体布满分层水泥浇筑纹路、岁月风化斑驳痕迹、细微裂纹与老旧磨损肌理，曲面层层向上无限延伸，建筑体量宏大窒息；画面下半部分是平缓开阔的青绿色草原原野，原野中央仅有一个孤身行走的极小人类身影，草地大面积空旷留白，人畜体型差距悬殊，极致凸显人类渺小，唤醒内心磅礴敬畏感。超现实超大尺度工程，混凝土坝体力学结构现实完全可行，轻度近未来基建质感，无多余花哨科技设备，只保留原生巨型工程本体。柔和阴天漫射自然光，低饱和度冷青绿色调，电影级柔和明暗光影，细腻写实超现实主义油画质感，无廉价 AI 塑料渲染感，虚幻引擎 5 物理全局光照，8K 超高精细细节，孤寂深沉的旷野史诗故事感，巨构主义美学",
+  "reference_prompt": "超广角纵深上下分层构图，画面上半部分是体量比肩群山的巨型弧形混凝土巨构大坝，巨大曲面墙体布满分层水泥浇筑纹路、岁月风化斑驳痕迹、细微裂纹与老旧磨损肌理，曲面层层向上无限延伸，建筑体量宏大窒息；画面下半部分是平缓开阔的青绿色草原原野，原野中央仅有一个孤身行走的极小人类身影，草地大面积空旷留白，人畜体型差距悬殊，极致凸显人类渺小，唤醒内心磅礴敬畏感。超现实超大尺度工程，混凝土坝体力学结构现实完全可行，轻度近未来基建质感，无多余花哨科技设备，只保留原生巨型工程本体。柔和阴天漫射自然光，低饱和度冷青绿色调，电影级柔和明暗光影，细腻写实超现实主义油画质感，无廉价 AI 塑料渲染感，虚幻引擎 5 物理全局光照，8K 超高精细细节，孤寂深沉的旷野史诗故事感，巨构主义美学",
+  "model": {
+    "name": "Seedream 5.0 Lite",
+    "req_key": "high_aes_general_v50",
+    "tip": "指令响应更精准，生成效果更智能"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 1440,
+    "height": 2560,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "马尔代夫苏丹",
+    "uid": "2883375343610283",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAmD1pe7rOovA0wac-gL8LfN0Umf5kQe-u4AVynkM3bxqN4U6N_u9We-rnXeLxZIAi"
+  },
+  "stats": {
+    "favorites": 186,
+    "uses": 94,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 619024,
+    "original_url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7d8947c8b04b4f8c8007865755a658c4~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=EEHoIhIGeC9cHbbFkPypzfn2UnM%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7d8947c8b04b4f8c8007865755a658c4~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=EzIAF13qzljwj5MnEfFTUe7iShI%3D",
+      "480": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7d8947c8b04b4f8c8007865755a658c4~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=eTLSMkzXuInD5eWThctOSi%2FTvW0%3D",
+      "720": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7d8947c8b04b4f8c8007865755a658c4~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=fqrrxAEddkdTE4%2FLb7boxGGQJnM%3D",
+      "1080": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7d8947c8b04b4f8c8007865755a658c4~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=NkcR7sF8OkxRk5NX4eQE4WkMzeo%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7d8947c8b04b4f8c8007865755a658c4~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=VyABcKQpwUWBVCip%2BA%2FR80iLafs%3D",
+      "4096": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7d8947c8b04b4f8c8007865755a658c4~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=mwKF%2BEmX1QDR0A5Dm4xOMcO0qjw%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 3873484,
+      "url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7d8947c8b04b4f8c8007865755a658c4~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=EEHoIhIGeC9cHbbFkPypzfn2UnM%3D",
+      "original": true
+    }
+  },
+  "references": [
+    {
+      "id": "7648905371389562121",
+      "cover": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/a43f5c1020644cccb730b4d4bed32b3c~tplv-tb4s082cfz-aigc_resize:640:640.jpeg?lk3s=4fa96020&x-expires=1827764876&x-signature=2BVHxR9KTcqMlauJMbLRBBoYwP8%3D",
+      "author": "帆 高",
+      "author_uid": "2385302266329432"
+    }
+  ],
+  "categories": []
+}

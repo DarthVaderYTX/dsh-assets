@@ -1,0 +1,66 @@
+{
+  "id": "7602994567431982374",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7602994567431982374",
+  "scene": {
+    "id": 19442373121804,
+    "name": "视觉设定",
+    "category": "影视作品",
+    "category_id": 19315253762828
+  },
+  "created_at": "2026-02-04T13:02:38.000Z",
+  "title": "",
+  "prompt": "古代骑兵大战，铅云密布，北风呼啸，大场面俯视角度大广角全景图，骑兵混乱，旗帜招展，枪戟林立，刀枪乱举，电影写实",
+  "reference_prompt": "",
+  "model": {
+    "name": "Seedream 3.0",
+    "req_key": "high_aes_general_v30l:general_v3.0_18b",
+    "tip": "影视质感，文字更准，直出2k高清图"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 936,
+    "height": 1664,
+    "steps": 16,
+    "sample_strength": 0.3,
+    "format": "png"
+  },
+  "author": {
+    "name": "沃德发",
+    "uid": "4123585194504634",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAADozogCU8j5TY1RF2UY_TONLr67dzTMKjNV3ERbAmxKQ-r1XqPNAwqrt0mnbWggwq"
+  },
+  "stats": {
+    "favorites": 486,
+    "uses": 416,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 493861,
+    "original_url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/fa7ba23d3ab845c784231c34b9ef78ac~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=Sw6OHGE1GTq8e6DBnsDxMFwGWeE%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/fa7ba23d3ab845c784231c34b9ef78ac~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=YUO3QXnbRTzcJQs0EHdEi1C206Q%3D",
+      "480": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/fa7ba23d3ab845c784231c34b9ef78ac~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=jGiCCTv4uwxAl6D96hKeLNy74XE%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/fa7ba23d3ab845c784231c34b9ef78ac~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=T6%2B0Krt4wmvptVej5vSmdAMCLac%3D",
+      "1080": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/fa7ba23d3ab845c784231c34b9ef78ac~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=BWv4MZx5cy9c6QH2b0291xEDYi8%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/fa7ba23d3ab845c784231c34b9ef78ac~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=mjN5n4JRPdLx84y%2FK45x1z5DC%2Bo%3D",
+      "4096": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/fa7ba23d3ab845c784231c34b9ef78ac~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=hgr7bAbDs0nUhEizbDfx0r8Z9y4%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 1851183,
+      "url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/fa7ba23d3ab845c784231c34b9ef78ac~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=Sw6OHGE1GTq8e6DBnsDxMFwGWeE%3D",
+      "original": true
+    }
+  },
+  "references": [
+    {
+      "id": "7574598073863638282",
+      "cover": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/e6c14ad843fc4912a6ff6bd1e5ac838d~tplv-tb4s082cfz-aigc_resize:640:640.jpeg?lk3s=4fa96020&x-expires=1827764876&x-signature=V%2BMhAg5n01%2BXn7T7vpLRhGIHUwo%3D",
+      "author": "见习筑梦师",
+      "author_uid": "561185377759300"
+    }
+  ],
+  "categories": []
+}

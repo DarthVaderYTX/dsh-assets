@@ -1,0 +1,59 @@
+{
+  "id": "7681561564192935193",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7681561564192935193",
+  "scene": {
+    "id": 19442373125132,
+    "name": "电商头图",
+    "category": "电商",
+    "category_id": 19315253764876
+  },
+  "created_at": "2026-09-04T06:26:06.000Z",
+  "title": "复古甜品风格彩妆产品摄影",
+  "prompt": "##16:9 横版甜美产品摄影，复古甜品风格。画面正中一个白色陶瓷花边圆盘作为底座，盘上放置一个金黄色烤制的迷你挞壳 / 派壳，挞壳内挤满粉色草莓奶油裱花（淡粉色奶油呈旋转裱花造型）。奶油顶部和周围巧妙摆放着品牌彩妆产品 —— 输入图产品。产品顶部系着一个红色缎面蝴蝶结缎带，旁边搭配一根红色迷你唇釉棒。盘面周围散落几颗光泽饱满的红色樱桃装饰（带细长弯曲的红色果梗），红色细缎带自然弯曲缠绕穿过画面前景。桌面铺着经典的红白格子方格桌布（gingham pattern），格子线条清晰规整，营造出复古野餐 / 法式甜品店的可爱氛围。背景为柔和的天蓝色 / 蒂芙尼蓝纯色（上方略深渐变至浅蓝），干净通透。光线为明亮均匀的柔光，从正前方 / 左前方照射，无硬阴影，产品红色外壳表面带有光滑的高光反射，奶油质感柔润饱满，樱桃表面呈现水润光泽。整体曝光充足明亮，色彩饱和度高 —— 正红色产品 + 粉色奶油 + 红白格子桌布 + 天蓝色背景，形成鲜明甜美的糖果色对比。整体氛围：复古少女甜品系美妆广告、法式可爱风、高饱和明快色彩、产品与甜食融合的创意静物摆拍。高清，高细节，色彩通透明亮，布局协调。",
+  "reference_prompt": "##16:9 横版甜美产品摄影，复古甜品风格。画面正中一个白色陶瓷花边圆盘作为底座，盘上放置一个金黄色烤制的迷你挞壳 / 派壳，挞壳内挤满粉色草莓奶油裱花（淡粉色奶油呈旋转裱花造型）。奶油顶部和周围巧妙摆放着品牌彩妆产品 —— 输入图产品。产品顶部系着一个红色缎面蝴蝶结缎带，旁边搭配一根红色迷你唇釉棒。盘面周围散落几颗光泽饱满的红色樱桃装饰（带细长弯曲的红色果梗），红色细缎带自然弯曲缠绕穿过画面前景。桌面铺着经典的红白格子方格桌布（gingham pattern），格子线条清晰规整，营造出复古野餐 / 法式甜品店的可爱氛围。背景为柔和的天蓝色 / 蒂芙尼蓝纯色（上方略深渐变至浅蓝），干净通透。光线为明亮均匀的柔光，从正前方 / 左前方照射，无硬阴影，产品红色外壳表面带有光滑的高光反射，奶油质感柔润饱满，樱桃表面呈现水润光泽。整体曝光充足明亮，色彩饱和度高 —— 正红色产品 + 粉色奶油 + 红白格子桌布 + 天蓝色背景，形成鲜明甜美的糖果色对比。整体氛围：复古少女甜品系美妆广告、法式可爱风、高饱和明快色彩、产品与甜食融合的创意静物摆拍。高清，高细节，色彩通透明亮，布局协调。",
+  "model": {
+    "name": "Seedream 5.0 Pro",
+    "req_key": "high_aes_general_v50p_large",
+    "tip": "商业设计、影视、高密度图文等场景效果全面提升"
+  },
+  "params": {
+    "ratio_code": 3,
+    "ratio": "16:9",
+    "width": 2560,
+    "height": 1440,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "即梦AI",
+    "uid": "3389173376777104",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAK3Pp1S89nK6OGyN2ueXIGl8-NbgGwh7mNf0CDBMHwA3hevh6XXkyWYKANP67A9Ig"
+  },
+  "stats": {
+    "favorites": 132,
+    "uses": 0,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 458325,
+    "original_url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/34db723ac64a4f9b8550f0ef83be6eab~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=Cnm3icuEOpXof26XeX3UsDRLLPY%3D",
+    "urls": {
+      "360": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/34db723ac64a4f9b8550f0ef83be6eab~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=hEc7HEj%2B8YyKDtjRSaTWusVsUK4%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/34db723ac64a4f9b8550f0ef83be6eab~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=AETjtx%2F9IoG7CLOjocvnooUS6Kg%3D",
+      "720": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/34db723ac64a4f9b8550f0ef83be6eab~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=mBjPqqgbCWaTaskTIrrpe%2Bs1WTw%3D",
+      "1080": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/34db723ac64a4f9b8550f0ef83be6eab~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=HIAnUaR5GRdEz%2BhDssNjbGdlcbI%3D",
+      "2400": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/34db723ac64a4f9b8550f0ef83be6eab~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=sTPU2DrLzsvEeX43UAPoVH3FJqU%3D",
+      "4096": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/34db723ac64a4f9b8550f0ef83be6eab~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=Qu62tR8mU4f3HJvINGxrnRljYJA%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 3495898,
+      "url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/34db723ac64a4f9b8550f0ef83be6eab~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=Cnm3icuEOpXof26XeX3UsDRLLPY%3D",
+      "original": true
+    }
+  },
+  "references": [],
+  "categories": []
+}

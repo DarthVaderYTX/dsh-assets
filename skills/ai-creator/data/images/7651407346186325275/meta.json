@@ -1,0 +1,66 @@
+{
+  "id": "7651407346186325275",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7651407346186325275",
+  "scene": {
+    "id": 19442373129228,
+    "name": "视觉设定",
+    "category": "动画动漫",
+    "category_id": 19315253765900
+  },
+  "created_at": "2026-06-15T00:08:24.000Z",
+  "title": "",
+  "prompt": "清新水彩绘本，让·雅克·桑贝松弛随性笔触，九宫格排版，每幅画刻画连贯治愈系日常细节，白色简洁背景，彩铅与水彩混合媒介，色彩饱满，层次分明，清晰对焦，细节丰富，无文字、无水印、无Logo、无边框",
+  "reference_prompt": "清新水彩绘本，让·雅克·桑贝松弛随性笔触，九宫格排版，每幅画刻画连贯治愈系日常细节，白色简洁背景，彩铅与水彩混合媒介，色彩饱满，层次分明，清晰对焦，细节丰富，无文字、无水印、无Logo、无边框",
+  "model": {
+    "name": "Seedream 4.7",
+    "req_key": "high_aes_general_v43",
+    "tip": "画质全面优化，指令响应能力再次提升"
+  },
+  "params": {
+    "ratio_code": 2,
+    "ratio": "3:4",
+    "width": 1728,
+    "height": 2304,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "西青老姐",
+    "uid": "2659086041628525",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAANclJkWi7s-z-7YcLvkifDuJpKbnlZOKj7yNv8nmdgA2q9K56sQIBZswCtlIAGEVF"
+  },
+  "stats": {
+    "favorites": 536,
+    "uses": 69,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 1860829,
+    "original_url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/f4a31a005b54430788cedb742c1d32c2~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=nIGdVx5Cu4fn5TuaSEdiBOHMM04%3D",
+    "urls": {
+      "360": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/f4a31a005b54430788cedb742c1d32c2~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=bOr%2FC%2Fuebp4So5bmpXpTsYfIkeM%3D",
+      "480": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/f4a31a005b54430788cedb742c1d32c2~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=dw2yXGKJihk2Pu%2FLAPKIKWt0T%2BI%3D",
+      "720": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/f4a31a005b54430788cedb742c1d32c2~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=%2BCXpWsecgOW4BN8I8%2BIqugkiO14%3D",
+      "1080": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/f4a31a005b54430788cedb742c1d32c2~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=%2BgcQyQyYowNXUtCXBzhQuoY9knc%3D",
+      "2400": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/f4a31a005b54430788cedb742c1d32c2~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=sc9VFrE31XJ2lhYxpMATvmKtj4o%3D",
+      "4096": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/f4a31a005b54430788cedb742c1d32c2~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=6jrIHr4r%2FY28X74SUdiCxhHA10I%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 5083574,
+      "url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/f4a31a005b54430788cedb742c1d32c2~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=nIGdVx5Cu4fn5TuaSEdiBOHMM04%3D",
+      "original": true
+    }
+  },
+  "references": [
+    {
+      "id": "7651006785217727790",
+      "cover": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7a9644aa96c6430a8cc416c12198a9e4~tplv-tb4s082cfz-aigc_resize:640:640.jpeg?lk3s=4fa96020&x-expires=1827764884&x-signature=39sJ1fuhQluOhzBlYLY8j4CXUxI%3D",
+      "author": "西青老姐",
+      "author_uid": "2659086041628525"
+    }
+  ],
+  "categories": []
+}

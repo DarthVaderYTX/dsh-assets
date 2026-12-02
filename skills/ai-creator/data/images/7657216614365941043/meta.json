@@ -1,0 +1,66 @@
+{
+  "id": "7657216614365941043",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7657216614365941043",
+  "scene": {
+    "id": 19442373124108,
+    "name": "品牌设计",
+    "category": "平面设计",
+    "category_id": 19315253763852
+  },
+  "created_at": "2026-06-30T15:51:24.000Z",
+  "title": "",
+  "prompt": "Q版萌系3D IP全案设计，主体为黄绿配色的榴莲“好运连连”。脸大大的，圆圆的，眼睛棕色，眯眼甜笑，眉眼弯弯。配色以绿色为主，搭配黄色等色调。排版分区域展示：顶部呈现主IP形象+“IP DESIGN”“好运连连”标题；中部展示IP多视角视图（正面/侧面/背面）+肢体动作延展集合（趴着，摸金元宝等）下部展示ip形象配色，以及ip介绍和推导过程。整体风格治愈可爱，细节包含IP形象的软胶质感、元素一致性，适配IP全案商业展示场景。",
+  "reference_prompt": "Q版萌系3D IP全案设计，顶部区域：主IP形象为黄绿配色榴莲，脸大且圆，棕色眼睛眯眼甜笑、眉眼弯弯，上方标题\"IP DESIGN\"与\"好运连连\"。中部区域：IP多视角视图（正面/侧面/背面），肢体动作延展集合（趴着、摸金元宝等）。下部区域：IP形象配色展示，IP介绍与推导过程文字。整体治愈可爱风格，IP形象软胶质感，元素一致性，适配商业展示场景。",
+  "model": {
+    "name": "Seedream 4.7",
+    "req_key": "high_aes_general_v43",
+    "tip": "画质全面优化，指令响应能力再次提升"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 1440,
+    "height": 2560,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "Darling.",
+    "uid": "1456219951736056",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAlvm-bwmlQUJv6dbPhqR14_gn50pSjaZFiUNBVN-mlj5ulqI4R1EVhh_MEd_MuBrD"
+  },
+  "stats": {
+    "favorites": 719,
+    "uses": 110,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 1048068,
+    "original_url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/4919095394b941ffb3941009153d6b8f~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=4K6SQgzAV7KD%2F5at6teLSGbJ%2BWY%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/4919095394b941ffb3941009153d6b8f~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=5sfs38PMgxMEZCR6RnERyOFgjH0%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/4919095394b941ffb3941009153d6b8f~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=qLTOoJr%2Fyv372D3PMVe4K%2FwLGP8%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/4919095394b941ffb3941009153d6b8f~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=Nv5ME%2BrZelyQGWinYmI05kimSac%3D",
+      "1080": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/4919095394b941ffb3941009153d6b8f~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=9QZrpxLRFwhQbkluZnH0vEQGQ68%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/4919095394b941ffb3941009153d6b8f~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=cPwM7ame35cEtThkIzSa0UBK90E%3D",
+      "4096": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/4919095394b941ffb3941009153d6b8f~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=rgksXLqIw%2FeCsmcL2NhSWKhGYzA%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 2920202,
+      "url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/4919095394b941ffb3941009153d6b8f~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=4K6SQgzAV7KD%2F5at6teLSGbJ%2BWY%3D",
+      "original": true
+    }
+  },
+  "references": [
+    {
+      "id": "7650001867203775770",
+      "cover": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c1fb33b72436496fa422e7185aae3675~tplv-tb4s082cfz-aigc_resize:640:640.jpeg?lk3s=4fa96020&x-expires=1827764897&x-signature=fpKl8if3MxGPL%2FMOj%2FrPN%2FKNVWY%3D",
+      "author": "小太阳是我",
+      "author_uid": "250308111896660"
+    }
+  ],
+  "categories": []
+}

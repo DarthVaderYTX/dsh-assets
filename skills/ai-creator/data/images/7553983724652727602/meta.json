@@ -1,0 +1,66 @@
+{
+  "id": "7553983724652727602",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7553983724652727602",
+  "scene": {
+    "id": 19442373125132,
+    "name": "电商头图",
+    "category": "电商",
+    "category_id": 19315253764876
+  },
+  "created_at": "2025-09-25T11:14:57.000Z",
+  "title": "",
+  "prompt": "帮我生成1张海报，主题为帕达诺儿童防晒乳的推广。画面核心元素是两瓶帕达诺儿童防晒乳，瓶身主体为浅蓝色渐变至米白色，配有银灰色按压泵头，瓶身正面印有 “padano” 品牌名、“帕达诺儿童防晒乳 Kids Sunscreen Lotion” 字样，以及太阳、海星、沙滩等图案。 两瓶防晒乳放置在沙滩上，周围有贝壳、珊瑚等海洋元素，背景是蓝天白云，还有一把透明的遮阳伞，营造出夏日海滩的场景。左上角有 “padano 帕达诺” 品牌标识，左侧有产品特点 “纯物理「水感」7.5H 养肤防晒” 、防晒指数 “SPF30 PA+++” ，右上角有 “儿童化妆品” 标识，以及 “专利成分”“4+2 养肤配方” 等金色徽章标识，突显产品优势。整体色彩明亮清新，以蓝色、白色为主色调，光线明亮，模拟阳光充足的户外效果，突出产品的防晒功能和适用场景。采用中心构图，将防晒乳置于画面中心位置。比",
+  "reference_prompt": "",
+  "model": {
+    "name": "Seedream 3.0",
+    "req_key": "high_aes_general_v30l:general_v3.0_18b",
+    "tip": "影视质感，文字更准，直出2k高清图"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 936,
+    "height": 1664,
+    "steps": 16,
+    "sample_strength": 0.3,
+    "format": "png"
+  },
+  "author": {
+    "name": "Adios",
+    "uid": "4346819117318955",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAStByS2nX_obgUr-q5MBMAvmvWpKZ8eHzZiLLEtjYO7FQB1mQOISb6p9jZrUe2x5S"
+  },
+  "stats": {
+    "favorites": 271,
+    "uses": 2,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 309503,
+    "original_url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/d14b90a2013d4035a081b3b0c3f3a625~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=vKXkZ7Ad13ov2sJ%2BDCPpwO7Zx8I%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/d14b90a2013d4035a081b3b0c3f3a625~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=KtofJxj0iLNbfNZaDEqdid0sSHc%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/d14b90a2013d4035a081b3b0c3f3a625~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=JoBbJaCX%2FwIQhlchSMYFaeKBkc0%3D",
+      "720": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/d14b90a2013d4035a081b3b0c3f3a625~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=ykfnNiBo%2BNhwbvIHYVGcI2WnVog%3D",
+      "1080": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/d14b90a2013d4035a081b3b0c3f3a625~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=fBrYOOfLFldPh53%2BmYnKh802Zqk%3D",
+      "2400": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/d14b90a2013d4035a081b3b0c3f3a625~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=6mTrrY6yuBbBqO2bqBTpJ82Ekww%3D",
+      "4096": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/d14b90a2013d4035a081b3b0c3f3a625~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=aFdfwpFHYQRiW0iB8KYcj1el7SY%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 1378852,
+      "url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/d14b90a2013d4035a081b3b0c3f3a625~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=vKXkZ7Ad13ov2sJ%2BDCPpwO7Zx8I%3D",
+      "original": true
+    }
+  },
+  "references": [
+    {
+      "id": "7511011256220781875",
+      "cover": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/d7e0f3f6353c4d25b38c375d41e6897e~tplv-tb4s082cfz-aigc_resize:640:640.jpeg?lk3s=4fa96020&x-expires=1827764906&x-signature=raarzH2ZtIggBPKA6XzPKuS7cII%3D",
+      "author": "PS教学淘宝美工",
+      "author_uid": "1508179682529710"
+    }
+  ],
+  "categories": []
+}

@@ -1,0 +1,66 @@
+{
+  "id": "7659282943529061641",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7659282943529061641",
+  "scene": {
+    "id": 19442373129228,
+    "name": "视觉设定",
+    "category": "动画动漫",
+    "category_id": 19315253765900
+  },
+  "created_at": "2026-07-06T05:29:40.000Z",
+  "title": "",
+  "prompt": "武政谅风格插画，弥散半调风格.丝网印刷质感风格，大雪花颗粒肌理，(多巴胺高饱和度)\n超广角航拍视角；64K极致细节细腻的超高清无损画质分辨率.",
+  "reference_prompt": "武政谅风格插画，弥散半调，丝网印刷质感，大雪花颗粒肌理，多巴胺高饱和度，超广角航拍视角，64K极致细节细腻的超高清无损画质分辨率，色彩鲜艳明快，画面层次丰富，颗粒感强，具有复古与现代结合的视觉效果。",
+  "model": {
+    "name": "Seedream 4.7",
+    "req_key": "high_aes_general_v43",
+    "tip": "画质全面优化，指令响应能力再次提升"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 2880,
+    "height": 5120,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "A竹香书屋",
+    "uid": "961412118625728",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAa8w6lPLiZSUpDZLlJVl0H3e61FdXlI0R-EqvRY1CKzw"
+  },
+  "stats": {
+    "favorites": 73,
+    "uses": 6,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 31947433,
+    "original_url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8ebacff9ffc746f1979c48e02c2fa598~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=zVHGpTxiY1WCNBUzj4eBrQQ45BM%3D",
+    "urls": {
+      "360": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8ebacff9ffc746f1979c48e02c2fa598~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=%2BZrNtd9I9vJVoO48iGRgE8KziQ8%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8ebacff9ffc746f1979c48e02c2fa598~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=l0e2VtOzuQ0SM1OxnpjwDnGvkAM%3D",
+      "720": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8ebacff9ffc746f1979c48e02c2fa598~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=s8iksl4o25xEXZ6xiXOoqrvAhBQ%3D",
+      "1080": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8ebacff9ffc746f1979c48e02c2fa598~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=Puaqks3W6OhUgl%2BMgb7TQwMfWaA%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8ebacff9ffc746f1979c48e02c2fa598~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=AGL0OK0WwerEzfgZvI3IHPNHiDM%3D",
+      "4096": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8ebacff9ffc746f1979c48e02c2fa598~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=aMXlODlk56l7lH93ho0F73NMtJA%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 29591437,
+      "url": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/8ebacff9ffc746f1979c48e02c2fa598~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=zVHGpTxiY1WCNBUzj4eBrQQ45BM%3D",
+      "original": true
+    }
+  },
+  "references": [
+    {
+      "id": "7617814001140960550",
+      "cover": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/74ff2c6d48a44e66a705619cda5f169c~tplv-tb4s082cfz-aigc_resize:640:640.jpeg?lk3s=4fa96020&x-expires=1827764884&x-signature=swLR8gUS9HTKLn1Z%2Fq65vQiWfAY%3D",
+      "author": "宝石",
+      "author_uid": "2582098818896328"
+    }
+  ],
+  "categories": []
+}

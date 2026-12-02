@@ -1,0 +1,59 @@
+{
+  "id": "7592830063771503898",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7592830063771503898",
+  "scene": {
+    "id": 19442373125132,
+    "name": "电商头图",
+    "category": "电商",
+    "category_id": 19315253764876
+  },
+  "created_at": "2026-01-08T03:38:45.000Z",
+  "title": "精华水摄影",
+  "prompt": "兰蔻菁纯精华水的动态广告中，背景动感十足且充满活力，精华水花和胶原在罐子周围碰撞，精华液体环绕着瓶子，营造出高度逼真的细节风格，视角大，超高8k分辨率，大师作品，极致细节，金色渐变背景",
+  "reference_prompt": "动态广告风格，金色渐变背景，动感活力氛围，兰蔻菁纯精华水罐子周围，精华水花与胶原碰撞，精华液体环绕瓶子，高度逼真细节，大视角，超高8k分辨率，大师作品，极致细节。",
+  "model": {
+    "name": "Seedream 4.1",
+    "req_key": "high_aes_general_v41",
+    "tip": "即将下线，如有限免权益将迁移至5.0 Flash"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 1440,
+    "height": 2560,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "啊杰.",
+    "uid": "720876265275662",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAWD9X1zEmFj16JhlnabWFC6WEi2IY4Wt1T1eBWTO7Pdk"
+  },
+  "stats": {
+    "favorites": 398,
+    "uses": 14,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 251379,
+    "original_url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/97c83652158140c1aa9f0a07848b818e~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=gtQmgp26rDdxjVA6rwgq2PwTD88%3D",
+    "urls": {
+      "360": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/97c83652158140c1aa9f0a07848b818e~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=6dDum49KJy%2BbEjn7mkaAQ%2Bh601A%3D",
+      "480": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/97c83652158140c1aa9f0a07848b818e~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=uN2njwo%2BO3NDFFMjn5pdaMUddkU%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/97c83652158140c1aa9f0a07848b818e~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=o%2BuIW%2BrjuxjOoz5yh79BbrRaIYw%3D",
+      "1080": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/97c83652158140c1aa9f0a07848b818e~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=wE3yixrTR3d%2BQaec7U%2FutJMRl8Q%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/97c83652158140c1aa9f0a07848b818e~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=48XZNv8CGSCfA%2FoSBF3MWT%2BO0ns%3D",
+      "4096": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/97c83652158140c1aa9f0a07848b818e~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=2QdZOn%2FbaFw%2BIminMlt4Zrlhsyc%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 2334227,
+      "url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/97c83652158140c1aa9f0a07848b818e~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=gtQmgp26rDdxjVA6rwgq2PwTD88%3D",
+      "original": true
+    }
+  },
+  "references": [],
+  "categories": []
+}
