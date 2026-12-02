@@ -21,7 +21,7 @@
  * responses instead of hammering the service.
  *
  * Usage:
- *   node scripts/collect-images.mjs                       # all image tabs, 10 screens each
+ *   node scripts/collect-images.mjs                       # all image tabs, 1 screen each
  *   node scripts/collect-images.mjs --screens 3 --limit 30
  *   node scripts/collect-images.mjs --scene 海报 --dry-run
  */
@@ -39,7 +39,7 @@ const QUERY = "?web_entry=aigc-hub&aid=513695&web_version=7.5.0&da_version=3.3.4
 
 const IMAGE_ITEM_TYPES = new Set([9, 109]);
 const MAX_SCREENS = 10;
-const DEFAULT_SCREENS = 10;
+const DEFAULT_SCREENS = 1;
 const MAX_CONCURRENCY = 6;
 const API_MIN_INTERVAL = 900;
 const IMAGE_MIN_INTERVAL = 350;
@@ -376,6 +376,7 @@ async function main() {
   const known = new Set(byId.keys());
   const scheduled = new Set();
   const stats = { downloaded: 0, skipped: 0, failed: 0, seen: 0 };
+  let reserved = 0;
 
   function alreadyDownloaded(id) {
     if (FORCE) return false;
@@ -384,11 +385,12 @@ async function main() {
   }
 
   async function handle(record) {
-    if (LIMIT && stats.downloaded + stats.skipped >= LIMIT) return;
+    if (LIMIT && reserved >= LIMIT) return;
     if (alreadyDownloaded(record.id)) {
       stats.skipped += 1;
       return;
     }
+    reserved += 1;
     const dir = path.join(OUT, record.id);
     const url = record.image.original_url;
     if (!url) {

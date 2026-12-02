@@ -106,7 +106,7 @@ whenToUse: 用户想用 AI 生成图片、配音/音乐/音效或视频，需要
 | 平面设计 | 海报、品牌设计 |
 | 电商 | 电商头图 |
 
-采集器默认遍历全部 5 个图片子 tab，**每个子 tab 向下滚动 10 屏**（一屏 20 条，最多 10 屏），即最多约 1000 条。每个作品一个文件夹：
+采集器默认遍历全部 5 个图片子 tab，**每个子 tab 默认只滚动 1 屏**（一屏 20 条；可用 `--screens` 最多滚到 10 屏），默认约 100 条。每个作品一个文件夹：
 
 ```text
 data/images/<作品ID>/
@@ -126,12 +126,12 @@ data/images/index.json # 全部作品的索引
 常用命令：
 
 ```bash
-node scripts/collect-images.mjs                          # 全部图片子 tab，各 10 屏
+node scripts/collect-images.mjs                          # 全部图片子 tab，各 1 屏（默认）
 node scripts/collect-images.mjs --scene 海报 --screens 3  # 只采「海报」，3 屏
 node scripts/collect-images.mjs --limit 20 --dry-run      # 只看前 20 条，不下载
 ```
 
-参数：`--category`（按分类过滤）、`--scene`（按子 tab 名或 id 过滤）、`--screens`（每个子 tab 滚动几屏，1–10，默认 10）、`--concurrency`（并发下载，1–6，默认 3）、`--limit`（总量上限）、`--out`、`--delay`、`--force`、`--dry-run`。
+参数：`--category`（按分类过滤）、`--scene`（按子 tab 名或 id 过滤）、`--screens`（每个子 tab 滚动几屏，1–10，默认 1）、`--concurrency`（并发下载，1–6，默认 3）、`--limit`（总量上限）、`--out`、`--delay`、`--force`、`--dry-run`。
 
 **用法**：翻 `data/images/` 找同类作品 → 读 `README.md` 的提示词与参数 → 改成自己的 brief。**不要直接复用他人提示词发布作品**；图片与提示词版权归原作者，采集仅作学习参考，商用需授权。
 

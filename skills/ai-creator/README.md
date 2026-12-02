@@ -64,7 +64,7 @@ skills/ai-creator/
 ```bash
 cd skills/ai-creator
 
-# 全部图片子 tab，每个子 tab 滚动 10 屏（默认）
+# 全部图片子 tab，每个子 tab 滚动 1 屏（默认）
 node scripts/collect-images.mjs
 
 # 只采「海报」子 tab，滚动 3 屏
@@ -122,7 +122,7 @@ node scripts/collect-images.mjs --limit 20 --dry-run
 | 平面设计 | 海报、品牌设计 |
 | 电商 | 电商头图 |
 
-默认遍历全部图片子 tab，**每个子 tab 滚动 10 屏**（一屏 = 一页 20 条），最多 10 屏；这是接口层的滚动，不启动浏览器。
+默认遍历全部图片子 tab，**每个子 tab 滚动 1 屏**（一屏 = 一页 20 条），可用 `--screens` 最多滚到 10 屏；这是接口层的滚动，不启动浏览器。
 
 ### 去重
 
@@ -163,7 +163,7 @@ data/images/index.json # 索引（id、子 tab、模型、比例、尺寸、作�
 ### 命令与参数
 
 ```bash
-node scripts/collect-images.mjs                          # 全部图片子 tab × 10 屏
+node scripts/collect-images.mjs                          # 全部图片子 tab × 1 屏（默认）
 node scripts/collect-images.mjs --scene 海报 --screens 3
 node scripts/collect-images.mjs --category 平面设计 --limit 30
 node scripts/collect-images.mjs --limit 20 --dry-run
@@ -171,7 +171,7 @@ node scripts/collect-images.mjs --limit 20 --dry-run
 
 | 参数 | 默认 | 说明 |
 | --- | --- | --- |
-| `--screens` | 10 | 每个图片子 tab 滚动几屏（1–10，每屏约 20 条） |
+| `--screens` | 1 | 每个图片子 tab 滚动几屏（1–10，每屏约 20 条） |
 | `--scene` | 全部 | 只采指定子 tab（名称或 id），如「海报」 |
 | `--category` | 全部 | 只采指定分类（名称或 id） |
 | `--concurrency` | 3 | 原图并发下载数（1–6）；API 分页始终串行 |
@@ -181,7 +181,7 @@ node scripts/collect-images.mjs --limit 20 --dry-run
 | `--force` | 关 | 忽略已有数据，强制重下 |
 | `--dry-run` | 关 | 只打印，不写文件 |
 
-默认是 5 个子 tab × 10 屏 ≈ 1000 条，原图可能达数 GB；首次建议先用 `--limit 20` 或 `--scene` 试跑。
+默认是 5 个子 tab × 1 屏 ≈ 100 条；要更多数据用 `--screens 10` 放到约 1000 条（原图可能达数 GB）。
 
 ### 并发与风控
 
