@@ -117,7 +117,7 @@ node scripts/collect-images.mjs --category all --limit 20
 node scripts/collect-images.mjs --category 影视作品 --dry-run   # 只看不下载
 ```
 
-参数：`--category`（分类名或 id，`all` 为全部）、`--screens`（滚动几屏，1–10，默认 1，每屏约 20 条）、`--limit`、`--out`、`--delay`、`--force`、`--dry-run`。分类：短剧漫剧、影视作品、动画动漫、广告营销、平面设计、电商。
+参数：`--category`（分类名或 id，`all` 为全部）、`--screens`（滚动几屏，1–10，默认 1，每屏约 20 条）、`--concurrency`（并发下载数，1–6，默认 3）、`--limit`、`--out`、`--delay`、`--force`、`--dry-run`。API 分页始终串行（≥0.9s 间隔），图片请求全局限速并带抖动；429 退避重试，403/412 视为风控立即停止并提示。分类：短剧漫剧、影视作品、动画动漫、广告营销、平面设计、电商。
 
 **用法**：翻 `data/images/` 找同类作品 → 读 `README.md` 的提示词与参数 → 改成自己的 brief。**不要直接复用他人提示词发布作品**；图片与提示词版权归原作者，采集仅作学习参考，商用需授权。
 
