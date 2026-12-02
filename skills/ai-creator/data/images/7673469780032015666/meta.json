@@ -1,0 +1,61 @@
+{
+  "id": "7673469780032015666",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7673469780032015666",
+  "created_at": "2026-08-13T11:02:10.000Z",
+  "title": "",
+  "prompt": "横版构图，暗黑幻想风，一名孤独的星际武士位于画面中央偏左，黑色长发凌乱飞舞，低头侧身，神情冷漠压抑，穿着宽大破碎的白色长袍，衣摆与袖袍在狂风与能量中大幅飘动。单手握住一支激光剑，刀身发出强烈的红蓝双色霓虹光芒，刀锋锐利修长，向画面右下方斜斩延伸，成为视觉中心。人物周围缠绕着大量发光能量丝线、破碎光痕、玻璃裂纹般的蓝红色流光、粒子火花与抽象冲击波，像灵力失控般在黑暗中炸裂扩散。背景几乎纯黑，带有深红与幽蓝交织的烟雾、墨迹、能量漩涡与抽象纹理。背景中央加入巨大的英文标题 “I KILL YOU”，字母纵向拉伸，占据画面大部分空间，暗红色半透明衬线字体，融入黑暗背景，被人物轮廓、樱花、能量丝线和粒子特效部分遮挡切割，形成强烈的海报设计感与压迫感。画面中点缀少量漂浮的粉色樱花花瓣，与冷冽的红蓝光形成反差。整体氛围神秘、危险、破碎、宿命、压抑而华丽，像末世中静止的一瞬。二次元电影感插画，暗黑美学，赛博霓虹与和风幻想融合，角色海报，游戏宣传图质感，超高细节，极致光影，红蓝对比色，动态拖影，能量爆裂，体积雾，粒子特效，构图高级，视觉冲击强，8K，masterpiece。画面右下角手签“MR.MWS”。",
+  "reference_prompt": "横版构图，暗黑幻想风，一名孤独的星际武士位于画面中央偏左，黑色长发凌乱飞舞，低头侧身，神情冷漠压抑，穿着宽大破碎的白色长袍，衣摆与袖袍在狂风与能量中大幅飘动。单手握住一支激光剑，刀身发出强烈的红蓝双色霓虹光芒，刀锋锐利修长，向画面右下方斜斩延伸，成为视觉中心。人物周围缠绕着大量发光能量丝线、破碎光痕、玻璃裂纹般的蓝红色流光、粒子火花与抽象冲击波，像灵力失控般在黑暗中炸裂扩散。背景几乎纯黑，带有深红与幽蓝交织的烟雾、墨迹、能量漩涡与抽象纹理。背景中央加入巨大的英文标题 “I KILL YOU”，字母纵向拉伸，占据画面大部分空间，暗红色半透明衬线字体，融入黑暗背景，被人物轮廓、樱花、能量丝线和粒子特效部分遮挡切割，形成强烈的海报设计感与压迫感。画面中点缀少量漂浮的粉色樱花花瓣，与冷冽的红蓝光形成反差。整体氛围神秘、危险、破碎、宿命、压抑而华丽，像末世中静止的一瞬。二次元电影感插画，暗黑美学，赛博霓虹与和风幻想融合，角色海报，游戏宣传图质感，超高细节，极致光影，红蓝对比色，动态拖影，能量爆裂，体积雾，粒子特效，构图高级，视觉冲击强，8K，masterpiece。画面右下角手签“MR.MWS”。",
+  "model": {
+    "name": "Seedream 5.0 Pro",
+    "req_key": "high_aes_general_v50p_large",
+    "tip": "商业设计、影视、高密度图文等场景效果全面提升"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 768,
+    "height": 1366,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "国学苑",
+    "uid": "3653030991642412",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAA20Wvjml5KkGip1k5jxjPsFQQKfNTNmIIHQKF1pfAZpBPy0FayhLj8l3s6cqexBUV"
+  },
+  "stats": {
+    "favorites": 343,
+    "uses": 83,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 288759,
+    "original_url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/bda42143a1b0477fae39134809a561da~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=3ELGeHewO8yIMsAOhIzJPAlvmes%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/bda42143a1b0477fae39134809a561da~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=Vi%2BY1fEhnbTHlmLxneHOdae5AyQ%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/bda42143a1b0477fae39134809a561da~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=6tNRqk4T8s6CZ%2Bik9PPjVgZ2oTs%3D",
+      "720": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/bda42143a1b0477fae39134809a561da~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=cUxsJJCS5YZnX6RD5EXvpF0U33Y%3D",
+      "1080": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/bda42143a1b0477fae39134809a561da~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=ztW5NV0hJ98ux%2FqmaOH%2FtjAseNA%3D",
+      "2400": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/bda42143a1b0477fae39134809a561da~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=h%2BjjOq0ln8qtRx4NaPU%2B6XuFm1I%3D",
+      "4096": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/bda42143a1b0477fae39134809a561da~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=XZiWoB%2Fv6AKi%2BA2jW0G66XvnJVU%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 1428048,
+      "url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/bda42143a1b0477fae39134809a561da~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=3ELGeHewO8yIMsAOhIzJPAlvmes%3D",
+      "original": true
+    }
+  },
+  "references": [
+    {
+      "id": "7672214419715181862",
+      "cover": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/6abf9c330263469ea3969fbda06474e3~tplv-tb4s082cfz-aigc_resize:640:640.jpeg?lk3s=4fa96020&x-expires=1827763761&x-signature=DW1Q%2Fwb%2F54yDViX9GedVwIiWG5I%3D",
+      "author": "未来世界",
+      "author_uid": "3168130700163460"
+    }
+  ],
+  "categories": [],
+  "readme": "README.md"
+}

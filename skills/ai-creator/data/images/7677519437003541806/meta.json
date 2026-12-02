@@ -1,0 +1,54 @@
+{
+  "id": "7677519437003541806",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7677519437003541806",
+  "created_at": "2026-08-24T08:56:42.000Z",
+  "title": "宝塔",
+  "prompt": "极繁主义插图，沉稳高级，由几个关键元素构成强烈视觉焦点。由高饱和高对比配色，墨绿、紫红、橙金、天蓝与象牙白碰撞色色调线条，构成钢笔画，（点线技法）极度精细地描绘出沭阳风景，极高夕照圆觉禅林与虞姬公园相映。极简高级形态，大景深，营造精致细腻生动，静谧且富有生机的氛围，完全通过无数细密短促的钢笔线条的排列，使用疏密线条（点线技法）来塑造物体质感。线条的走向紧紧遵循主体的形态，展现出蓬勃的生命力，无笔触感，动态氛围，形态，抽象，营造轻奢、精致质感，强调稳定与丰富的想象空间，风格偏向商业美学与主流高端文艺招贴风格。图片剧中底部有极细衬线字体英文主标题，副标题极小字英文金句。",
+  "reference_prompt": "极繁主义插图，沉稳高级，商业美学与主流高端文艺招贴风格，高饱和高对比配色（墨绿、紫红、橙金、天蓝、象牙白），钢笔画点线技法，极度精细描绘沭阳风景，极高夕照下圆觉禅林与虞姬公园相映，极简高级形态，大景深，无数细密短促钢笔线条排列，疏密线条塑造物体质感，线条走向遵循主体形态展现蓬勃生命力，无笔触感，动态氛围，抽象，轻奢精致质感，稳定与丰富想象空间。图片居中底部极细衬线字体英文主标题\"SHUYANG SCENERY\"，副标题极小字英文金句\"Where History Meets Nature\"。",
+  "model": {
+    "name": "Seedream 4.7",
+    "req_key": "high_aes_general_v43",
+    "tip": "画质全面优化，指令响应能力再次提升"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 1440,
+    "height": 2560,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "呀呀呀呀牙",
+    "uid": "102557152540",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAA6YCbNr8Z6xdf_v9UKWucHf6WasxgPOO08QRGl23VpUw"
+  },
+  "stats": {
+    "favorites": 383,
+    "uses": 115,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 2947734,
+    "original_url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c3f2d00d6a0c44c787990a3696f0a9a0~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=jBeQlL86a9L1OV2nurk4pOfFkNE%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c3f2d00d6a0c44c787990a3696f0a9a0~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=xHWwDYlpVAL%2Bhp9B5f%2FYPZKSDvc%3D",
+      "480": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c3f2d00d6a0c44c787990a3696f0a9a0~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=YYJxEgxoYjA0dBCSUcyMqDYRxw8%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c3f2d00d6a0c44c787990a3696f0a9a0~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=2tt6yHJPo9ccxxGvnhJCqm2VqEA%3D",
+      "1080": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c3f2d00d6a0c44c787990a3696f0a9a0~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=UGAvbNDM7xgihH8g%2FZzEMrL7A1E%3D",
+      "2400": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c3f2d00d6a0c44c787990a3696f0a9a0~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=yEOC2IJ1BDnRB%2BonD9KxzulCjGY%3D",
+      "4096": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c3f2d00d6a0c44c787990a3696f0a9a0~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=WzrO%2Fgona%2BQF2BxKQ6j7yE5yIws%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 7880862,
+      "url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/c3f2d00d6a0c44c787990a3696f0a9a0~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=jBeQlL86a9L1OV2nurk4pOfFkNE%3D",
+      "original": true
+    }
+  },
+  "references": [],
+  "categories": [],
+  "readme": "README.md"
+}

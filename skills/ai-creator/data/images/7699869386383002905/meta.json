@@ -1,0 +1,61 @@
+{
+  "id": "7699869386383002905",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7699869386383002905",
+  "created_at": "2026-10-23T23:09:21.000Z",
+  "title": "",
+  "prompt": "cg插画，珐琅彩猫神兽，无尾。浓密绵长的彩绘线条环绕神兽，向后飘舞、流动，拉出残影，端庄、优雅、大气，大师级构图，细腻，泼白墨大笔触，色彩渲染，红底，底部留白，细节清晰，高分辨率。超广角强透视构图，张力十足，压迫感，细节生动完美。极其震撼的一幕，视觉冲击力强，光影彼此交织错杂的梦幻感，明暗对比强烈，电影级构图，视觉冲击，超清，极致细节，清晰的线条，高对比，阴影过渡自然，氛围感，高级感，意境，亮闪，唯美，宿命感拉满，弥散粒子，画面具有层次感。视觉冲击，故事感，高级感，动态感。神兽被雾气束缚，而神兽正冲破束缚获得自由。Octane 渲染，64K高清画质，质感，肌理感，艺术抽象，诗意的，高级，杰作，极具视觉冲击力，获奖作品，大师级配色，大师级排版，高细节，高级感，超高清，布局协调。16K超高清画质效果",
+  "reference_prompt": "CG插画，珐琅彩质感，无尾猫神兽，浓密绵长的彩绘线条环绕神兽向后飘舞流动拉出残影，红底底部留白，超广角强透视构图，张力十足压迫感，泼白墨大笔触色彩渲染，明暗对比强烈，光影交织梦幻感，Octane渲染，64K/16K超高清画质，细腻肌理感，艺术抽象诗意氛围，神兽被雾气束缚正冲破束缚获得自由，动态感故事感高级感，细节清晰生动完美，亮闪弥散粒子层次感，大师级构图配色排版，获奖作品级视觉冲击力。",
+  "model": {
+    "name": "Seedream 4.7",
+    "req_key": "high_aes_general_v43",
+    "tip": "画质全面优化，指令响应能力再次提升"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 1440,
+    "height": 2560,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "爱笑的师离渊",
+    "uid": "3006538810407220",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAA39qzVATSHKu2hC59pMD1xNOeMW1A-sV7eixJSIv2O59A9gja9hc9gUpy2sMXaU3D"
+  },
+  "stats": {
+    "favorites": 38,
+    "uses": 39,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 2059439,
+    "original_url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/ece083d1363d41a6a54177103d1e612c~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=RWVMrC7adisXkQYfxWAxPuJf96E%3D",
+    "urls": {
+      "360": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/ece083d1363d41a6a54177103d1e612c~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=X4X1boB%2Fr%2Fz%2ButZmBeNf2WdLOws%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/ece083d1363d41a6a54177103d1e612c~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=UnbqC%2F0T9%2FakPq7AssEZJEyThmA%3D",
+      "720": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/ece083d1363d41a6a54177103d1e612c~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=3Hans9k0%2FBipZUqmqA1RL%2BG9kNs%3D",
+      "1080": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/ece083d1363d41a6a54177103d1e612c~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=6F0WvqB05%2BRwmAUT5k0bWOABRGI%3D",
+      "2400": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/ece083d1363d41a6a54177103d1e612c~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=P5MueIyrdNP2aHZfqVbrQptOv54%3D",
+      "4096": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/ece083d1363d41a6a54177103d1e612c~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=ZsrTYQYjC7bWAOtWw4Jcw8zVCQc%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 5854135,
+      "url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/ece083d1363d41a6a54177103d1e612c~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=RWVMrC7adisXkQYfxWAxPuJf96E%3D",
+      "original": true
+    }
+  },
+  "references": [
+    {
+      "id": "7661296753999662386",
+      "cover": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/4e52cb7f36414bdcbdb64b2dde62a896~tplv-tb4s082cfz-aigc_resize:640:640.jpeg?lk3s=4fa96020&x-expires=1827763761&x-signature=dMZE631a1dHX43flxrpeGrjEm%2BA%3D",
+      "author": "茅山华阳丶法熹",
+      "author_uid": "3342112738781086"
+    }
+  ],
+  "categories": [],
+  "readme": "README.md"
+}

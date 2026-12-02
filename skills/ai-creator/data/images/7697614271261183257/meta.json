@@ -1,0 +1,54 @@
+{
+  "id": "7697614271261183257",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7697614271261183257",
+  "created_at": "2026-10-17T15:12:01.000Z",
+  "title": "",
+  "prompt": "Moebius (Jean Giraud)风格，极繁主义，极致表现力，浪漫感，细节完美，大师杰作。\n森林秘境，秋日的田野，画面干净，色彩治愈，画面中建筑，整体画面运用明亮鲜艳的黄橙色色为主色调，营造出一种奇幻、可爱且温馨的森林童话氛围，仿佛带领观众进入一个充满惊喜的童话世界。虚幻6渲染",
+  "reference_prompt": "Moebius (Jean Giraud)风格，极繁主义，极致表现力，浪漫感，细节完美，大师杰作。\n森林秘境，秋日的田野，画面干净，色彩治愈，画面中建筑，整体画面运用明亮鲜艳的黄橙色色为主色调，营造出一种奇幻、可爱且温馨的森林童话氛围，仿佛带领观众进入一个充满惊喜的童话世界。虚幻6渲染",
+  "model": {
+    "name": "图片美学模型 V8.2",
+    "req_key": "jm_image_model_yc_mj82",
+    "tip": "专注美学创作，生成高美感、艺术感图片"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 1648,
+    "height": 2944,
+    "steps": 25,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "设计学者有影有迹",
+    "uid": "400686881178335",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAAeXIQLcaznvcjy9F2vmyOyCLYR6iksMUW_fIR6KGvrug"
+  },
+  "stats": {
+    "favorites": 261,
+    "uses": 208,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 7787953,
+    "original_url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/9a9695bdb8794ed3bbeca02730996c94~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=NGbw48ZMueBOhDOWCxCVTE97pKI%3D",
+    "urls": {
+      "360": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/9a9695bdb8794ed3bbeca02730996c94~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=bb7eOVdyMwCYMoEysBd%2FoxQvgZw%3D",
+      "480": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/9a9695bdb8794ed3bbeca02730996c94~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=F9OIJc24FcTYhtB6F5cj%2FSNf47U%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/9a9695bdb8794ed3bbeca02730996c94~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=Fj%2FgetOkgX0BrfQSkTprCODqvVU%3D",
+      "1080": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/9a9695bdb8794ed3bbeca02730996c94~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=YnU8a5p%2F9%2F%2F62D541PeA4K6hlNo%3D",
+      "2400": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/9a9695bdb8794ed3bbeca02730996c94~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=GvkgJufXYzTwjqANXYOmPIWIVd4%3D",
+      "4096": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/9a9695bdb8794ed3bbeca02730996c94~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=5lLa2l6HAWirzXmetNfcWa431sE%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 7532989,
+      "url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/9a9695bdb8794ed3bbeca02730996c94~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=NGbw48ZMueBOhDOWCxCVTE97pKI%3D",
+      "original": true
+    }
+  },
+  "references": [],
+  "categories": [],
+  "readme": "README.md"
+}

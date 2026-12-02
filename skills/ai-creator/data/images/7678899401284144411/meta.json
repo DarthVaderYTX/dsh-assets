@@ -1,0 +1,54 @@
+{
+  "id": "7678899401284144411",
+  "source_page": "https://jimeng.jianying.com/ai-tool/explore",
+  "source_url": "https://jimeng.jianying.com/ai-tool/explore?item=7678899401284144411",
+  "created_at": "2026-08-28T02:13:39.000Z",
+  "title": "中国神仙孙悟空的抽象表达，手绘感强",
+  "prompt": "中国神仙孙悟空的抽象表达，手绘感强，现代简约线条艺术，拉长的艺术曲线，曲线延伸飘逸，构图完整，极致简约概括手绘毛笔线条，绿色和红色和黑色线条为主，流畅飘逸的线条质感，添加传统红色印章写着“大圣”，简洁白色背景，兼具动感与传统文化美学，高清细腻，细腻米白底色宣纸纹理。四周足够大面积留白。",
+  "reference_prompt": "现代简约线条艺术，手绘感强，极致简约概括手绘毛笔线条，绿色、红色、黑色线条为主，流畅飘逸的线条质感，中国神仙孙悟空的抽象表达，拉长的艺术曲线，曲线延伸飘逸，构图完整，添加传统红色印章写着“大圣”，简洁白色背景，细腻米白底色宣纸纹理，四周足够大面积留白，兼具动感与传统文化美学，高清细腻。",
+  "model": {
+    "name": "Seedream 4.7",
+    "req_key": "high_aes_general_v43",
+    "tip": "画质全面优化，指令响应能力再次提升"
+  },
+  "params": {
+    "ratio_code": 5,
+    "ratio": "9:16",
+    "width": 1440,
+    "height": 2560,
+    "steps": 16,
+    "sample_strength": 0.5,
+    "format": "png"
+  },
+  "author": {
+    "name": "AI李博士aidrlicom",
+    "uid": "536199446403016",
+    "profile": "https://jimeng.jianying.com/user/MS4wLjABAAAA8-O0SeRo647PBZ4otEAvGOLC7NuYG9CtaTQ1Yl404sI"
+  },
+  "stats": {
+    "favorites": 112,
+    "uses": 43,
+    "likes": 0
+  },
+  "image": {
+    "bytes": 764561,
+    "original_url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7fe2e0736a554e9a89905ef11a0e2314~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=AVowzyOVIep1wagmiN69i8au9Oo%3D",
+    "urls": {
+      "360": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7fe2e0736a554e9a89905ef11a0e2314~tplv-tb4s082cfz-aigc_resize:360:360.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=rWWWwIjbWTZwrv1qgf5EoyvvtrI%3D",
+      "480": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7fe2e0736a554e9a89905ef11a0e2314~tplv-tb4s082cfz-aigc_resize:480:480.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=sqCxjgaGQmsvVXOp8tLmjjBDK4E%3D",
+      "720": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7fe2e0736a554e9a89905ef11a0e2314~tplv-tb4s082cfz-aigc_resize:720:720.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=72XP2%2B5dcXMei8xi3WNxS%2FBjEFE%3D",
+      "1080": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7fe2e0736a554e9a89905ef11a0e2314~tplv-tb4s082cfz-aigc_resize:1080:1080.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=eWwJ9Bohx7OavK3yf2jqOFinDTA%3D",
+      "2400": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7fe2e0736a554e9a89905ef11a0e2314~tplv-tb4s082cfz-aigc_resize:2400:2400.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=dtYZm5K21rdifSmpg%2BLV3En0%2FVk%3D",
+      "4096": "https://p9-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7fe2e0736a554e9a89905ef11a0e2314~tplv-tb4s082cfz-aigc_resize:4096:4096.webp?lk3s=4fa96020&x-expires=1797552000&x-signature=5Rr%2FObXDzA%2FmMSGeTr%2FctDnJkCs%3D"
+    },
+    "downloaded": {
+      "file": "image.png",
+      "bytes": 2775753,
+      "url": "https://p26-dreamina-sign.byteimg.com/tos-cn-i-tb4s082cfz/7fe2e0736a554e9a89905ef11a0e2314~tplv-tb4s082cfz-aigc_resize:0:0.png?lk3s=4fa96020&x-expires=1797552000&x-signature=AVowzyOVIep1wagmiN69i8au9Oo%3D",
+      "original": true
+    }
+  },
+  "references": [],
+  "categories": [],
+  "readme": "README.md"
+}
