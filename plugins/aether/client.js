@@ -234,6 +234,7 @@ window.__ModuleLoader__.load({
       'canvas.dropHint': '放到画布上',
       'canvas.resizeSidebar': '拖动调整画布宽度',
       'canvas.resizePalette': '拖动调整添加模块区高度',
+      'canvas.resizeNode': '拖动调整节点大小',
       'canvas.portSummary': '{inputs} 入 · {outputs} 出',
       'canvas.direction': '布局',
       'canvas.vertical': '上下',
@@ -638,6 +639,7 @@ window.__ModuleLoader__.load({
       'canvas.dropHint': 'Drop on the canvas',
       'canvas.resizeSidebar': 'Drag to resize the canvas',
       'canvas.resizePalette': 'Drag to resize the module palette',
+      'canvas.resizeNode': 'Drag to resize the node',
       'canvas.portSummary': '{inputs} in · {outputs} out',
       'canvas.direction': 'Layout',
       'canvas.vertical': 'Vertical',
@@ -1169,15 +1171,24 @@ window.__ModuleLoader__.load({
 .ath-node-info { position: absolute; display: flex; flex-direction: column; overflow: hidden; pointer-events: none; }
 .ath-node-id { font-size: 8.5px; color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ath-node-kv { font-size: 8.5px; color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ath-resize-handle {
-  position: absolute; z-index: 4; width: 9px; height: 9px; border-radius: 2px;
-  background: var(--dsw-alias-bg-overlay); border: 1px solid var(--ath-edge);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, .12);
+.ath-node-resize-grip {
+  position: absolute; right: 0; bottom: 0; z-index: 4;
+  width: 24px; height: 24px;
+  border-bottom-right-radius: 7px;
+  background: linear-gradient(
+    135deg,
+    transparent 49%,
+    color-mix(in srgb, var(--ath-node-rail) 11%, #fff) 49%
+  );
+  cursor: nwse-resize; touch-action: none;
 }
-.ath-resize-nw { left: -5px; top: -5px; cursor: nwse-resize; }
-.ath-resize-ne { right: -5px; top: -5px; cursor: nesw-resize; }
-.ath-resize-sw { left: -5px; bottom: -5px; cursor: nesw-resize; }
-.ath-resize-se { right: -5px; bottom: -5px; cursor: nwse-resize; }
+.ath-node-resize-grip:hover {
+  background: linear-gradient(
+    135deg,
+    transparent 49%,
+    color-mix(in srgb, var(--ath-node-rail) 18%, #fff) 49%
+  );
+}
 .ath-param-chip { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 9.5px; color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-2); border-radius: 4px; padding: 1px 5px; }
 .ath-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
 .ath-module-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; padding: 10px 12px; }
@@ -4300,17 +4311,17 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
       const selectedRef = useRef(selectedPath);
       selectedRef.current = selectedPath;
 
-      const startNodeResize = (event, node, corner) => {
+      const startNodeResize = (event, node) => {
         if (event.button !== 0) return;
         event.stopPropagation();
         event.preventDefault();
+        setSelectedPath(node.path);
         const position = positionsRef.current.get(node.path) || { x: 0, y: 0 };
         const size = sizesRef.current.get(node.path);
         if (!size) return;
         setInteraction({
           type: 'resize',
           path: node.path,
-          corner,
           startX: event.clientX,
           startY: event.clientY,
           origin: { ...position, width: size.width, height: size.height },
@@ -4423,16 +4434,9 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
             const dx = (event.clientX - interaction.startX) / zoom;
             const dy = (event.clientY - interaction.startY) / zoom;
             const origin = interaction.origin;
-            const east = interaction.corner.includes('e');
-            const south = interaction.corner.includes('s');
-            let width = origin.width + (east ? dx : -dx);
-            let height = origin.height + (south ? dy : -dy);
-            width = Math.max(160, Math.min(2400, width));
-            height = Math.max(80, Math.min(2400, height));
-            const x = east ? origin.x : origin.x + origin.width - width;
-            const y = south ? origin.y : origin.y + origin.height - height;
+            const width = Math.max(160, Math.min(2400, origin.width + dx));
+            const height = Math.max(80, Math.min(2400, origin.height + dy));
             setSizeOverrides((previous) => ({ ...previous, [interaction.path]: { width, height } }));
-            setOverrides((previous) => ({ ...previous, [interaction.path]: { x, y } }));
           }
         };
         const onUp = () => {
@@ -4752,15 +4756,13 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
                             : { top: portTop(index) - 5 },
                       }),
                     ),
-                    node.path === selectedPath
-                      ? ['nw', 'ne', 'sw', 'se'].map((corner) =>
-                          h('div', {
-                            key: `handle-${corner}`,
-                            className: `ath-resize-handle ath-resize-${corner}`,
-                            onPointerDown: (event) => startNodeResize(event, node, corner),
-                          }),
-                        )
-                      : null,
+                    h('div', {
+                      className: 'ath-node-resize-grip',
+                      role: 'button',
+                      title: t('canvas.resizeNode'),
+                      'aria-label': t('canvas.resizeNode'),
+                      onPointerDown: (event) => startNodeResize(event, node),
+                    }),
                   );
                 }),
               )
@@ -5410,21 +5412,17 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
             const dx = (event.clientX - interaction.startX) / zoom;
             const dy = (event.clientY - interaction.startY) / zoom;
             const origin = interaction.origin;
-            const east = interaction.corner.includes('e');
-            const south = interaction.corner.includes('s');
-            let width = origin.width + (east ? dx : -dx);
-            let height = origin.height + (south ? dy : -dy);
-            width = Math.max(160, Math.min(2400, width));
-            height = Math.max(80, Math.min(2400, height));
-            const x = east ? origin.x : origin.x + origin.width - width;
-            const y = south ? origin.y : origin.y + origin.height - height;
+            const width = Math.max(160, Math.min(2400, origin.width + dx));
+            const height = Math.max(80, Math.min(2400, origin.height + dy));
             const current = draftRef.current;
             onDraftChange({
               ...current,
               graph: {
                 ...current.graph,
                 nodes: current.graph.nodes.map((node) =>
-                  node.id === interaction.nodeId ? { ...node, x, y, width, height } : node,
+                  node.id === interaction.nodeId
+                    ? { ...node, x: origin.x, y: origin.y, width, height }
+                    : node,
                 ),
               },
             });
@@ -5806,10 +5804,13 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
         });
       };
 
-      const onResizePointerDown = (event, node, corner) => {
+      const onResizePointerDown = (event, node) => {
         if (event.button !== 0) return;
         event.stopPropagation();
         event.preventDefault();
+        if (!selectionRef.current.nodes.includes(node.id) || selectionRef.current.nodes.length !== 1) {
+          setSelection({ nodes: [node.id], edges: [] });
+        }
         const position = positionsRef.current.get(node.id) || { x: 0, y: 0 };
         const size =
           sizesRef.current.get(node.id) ||
@@ -5817,7 +5818,6 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
         setInteraction({
           type: 'resize-node',
           nodeId: node.id,
-          corner,
           startX: event.clientX,
           startY: event.clientY,
           origin: { x: position.x, y: position.y, width: size.width, height: size.height },
@@ -6149,7 +6149,6 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
                     `id=${node.moduleId}`,
                     ...nodeInfoPairs(module, node).map(([key, value]) => `${key}=${value}`),
                   ].join('\n');
-                  const showHandles = selected && selection.nodes.length === 1;
                   return h(
                     'div',
                     {
@@ -6301,15 +6300,13 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
                         onContextMenu: (event) => openPortMenu(event, node, 'output', port),
                       }),
                     ),
-                    showHandles
-                      ? ['nw', 'ne', 'sw', 'se'].map((corner) =>
-                          h('div', {
-                            key: `handle-${corner}`,
-                            className: `ath-resize-handle ath-resize-${corner}`,
-                            onPointerDown: (event) => onResizePointerDown(event, node, corner),
-                          }),
-                        )
-                      : null,
+                    h('div', {
+                      className: 'ath-node-resize-grip',
+                      role: 'button',
+                      title: t('canvas.resizeNode'),
+                      'aria-label': t('canvas.resizeNode'),
+                      onPointerDown: (event) => onResizePointerDown(event, node),
+                    }),
                   );
                 }),
                 connecting

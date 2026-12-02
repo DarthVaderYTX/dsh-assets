@@ -340,15 +340,24 @@
 .ath-node-info { position: absolute; display: flex; flex-direction: column; overflow: hidden; pointer-events: none; }
 .ath-node-id { font-size: 8.5px; color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ath-node-kv { font-size: 8.5px; color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ath-resize-handle {
-  position: absolute; z-index: 4; width: 9px; height: 9px; border-radius: 2px;
-  background: var(--dsw-alias-bg-overlay); border: 1px solid var(--ath-edge);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, .12);
+.ath-node-resize-grip {
+  position: absolute; right: 0; bottom: 0; z-index: 4;
+  width: 24px; height: 24px;
+  border-bottom-right-radius: 7px;
+  background: linear-gradient(
+    135deg,
+    transparent 49%,
+    color-mix(in srgb, var(--ath-node-rail) 11%, #fff) 49%
+  );
+  cursor: nwse-resize; touch-action: none;
 }
-.ath-resize-nw { left: -5px; top: -5px; cursor: nwse-resize; }
-.ath-resize-ne { right: -5px; top: -5px; cursor: nesw-resize; }
-.ath-resize-sw { left: -5px; bottom: -5px; cursor: nesw-resize; }
-.ath-resize-se { right: -5px; bottom: -5px; cursor: nwse-resize; }
+.ath-node-resize-grip:hover {
+  background: linear-gradient(
+    135deg,
+    transparent 49%,
+    color-mix(in srgb, var(--ath-node-rail) 18%, #fff) 49%
+  );
+}
 .ath-param-chip { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 9.5px; color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-2); border-radius: 4px; padding: 1px 5px; }
 .ath-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
 .ath-module-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; padding: 10px 12px; }

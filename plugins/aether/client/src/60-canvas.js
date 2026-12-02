@@ -417,17 +417,17 @@
       const selectedRef = useRef(selectedPath);
       selectedRef.current = selectedPath;
 
-      const startNodeResize = (event, node, corner) => {
+      const startNodeResize = (event, node) => {
         if (event.button !== 0) return;
         event.stopPropagation();
         event.preventDefault();
+        setSelectedPath(node.path);
         const position = positionsRef.current.get(node.path) || { x: 0, y: 0 };
         const size = sizesRef.current.get(node.path);
         if (!size) return;
         setInteraction({
           type: 'resize',
           path: node.path,
-          corner,
           startX: event.clientX,
           startY: event.clientY,
           origin: { ...position, width: size.width, height: size.height },
@@ -540,16 +540,9 @@
             const dx = (event.clientX - interaction.startX) / zoom;
             const dy = (event.clientY - interaction.startY) / zoom;
             const origin = interaction.origin;
-            const east = interaction.corner.includes('e');
-            const south = interaction.corner.includes('s');
-            let width = origin.width + (east ? dx : -dx);
-            let height = origin.height + (south ? dy : -dy);
-            width = Math.max(160, Math.min(2400, width));
-            height = Math.max(80, Math.min(2400, height));
-            const x = east ? origin.x : origin.x + origin.width - width;
-            const y = south ? origin.y : origin.y + origin.height - height;
+            const width = Math.max(160, Math.min(2400, origin.width + dx));
+            const height = Math.max(80, Math.min(2400, origin.height + dy));
             setSizeOverrides((previous) => ({ ...previous, [interaction.path]: { width, height } }));
-            setOverrides((previous) => ({ ...previous, [interaction.path]: { x, y } }));
           }
         };
         const onUp = () => {
@@ -869,15 +862,13 @@
                             : { top: portTop(index) - 5 },
                       }),
                     ),
-                    node.path === selectedPath
-                      ? ['nw', 'ne', 'sw', 'se'].map((corner) =>
-                          h('div', {
-                            key: `handle-${corner}`,
-                            className: `ath-resize-handle ath-resize-${corner}`,
-                            onPointerDown: (event) => startNodeResize(event, node, corner),
-                          }),
-                        )
-                      : null,
+                    h('div', {
+                      className: 'ath-node-resize-grip',
+                      role: 'button',
+                      title: t('canvas.resizeNode'),
+                      'aria-label': t('canvas.resizeNode'),
+                      onPointerDown: (event) => startNodeResize(event, node),
+                    }),
                   );
                 }),
               )

@@ -498,21 +498,17 @@
             const dx = (event.clientX - interaction.startX) / zoom;
             const dy = (event.clientY - interaction.startY) / zoom;
             const origin = interaction.origin;
-            const east = interaction.corner.includes('e');
-            const south = interaction.corner.includes('s');
-            let width = origin.width + (east ? dx : -dx);
-            let height = origin.height + (south ? dy : -dy);
-            width = Math.max(160, Math.min(2400, width));
-            height = Math.max(80, Math.min(2400, height));
-            const x = east ? origin.x : origin.x + origin.width - width;
-            const y = south ? origin.y : origin.y + origin.height - height;
+            const width = Math.max(160, Math.min(2400, origin.width + dx));
+            const height = Math.max(80, Math.min(2400, origin.height + dy));
             const current = draftRef.current;
             onDraftChange({
               ...current,
               graph: {
                 ...current.graph,
                 nodes: current.graph.nodes.map((node) =>
-                  node.id === interaction.nodeId ? { ...node, x, y, width, height } : node,
+                  node.id === interaction.nodeId
+                    ? { ...node, x: origin.x, y: origin.y, width, height }
+                    : node,
                 ),
               },
             });
@@ -894,10 +890,13 @@
         });
       };
 
-      const onResizePointerDown = (event, node, corner) => {
+      const onResizePointerDown = (event, node) => {
         if (event.button !== 0) return;
         event.stopPropagation();
         event.preventDefault();
+        if (!selectionRef.current.nodes.includes(node.id) || selectionRef.current.nodes.length !== 1) {
+          setSelection({ nodes: [node.id], edges: [] });
+        }
         const position = positionsRef.current.get(node.id) || { x: 0, y: 0 };
         const size =
           sizesRef.current.get(node.id) ||
@@ -905,7 +904,6 @@
         setInteraction({
           type: 'resize-node',
           nodeId: node.id,
-          corner,
           startX: event.clientX,
           startY: event.clientY,
           origin: { x: position.x, y: position.y, width: size.width, height: size.height },
@@ -1237,7 +1235,6 @@
                     `id=${node.moduleId}`,
                     ...nodeInfoPairs(module, node).map(([key, value]) => `${key}=${value}`),
                   ].join('\n');
-                  const showHandles = selected && selection.nodes.length === 1;
                   return h(
                     'div',
                     {
@@ -1389,15 +1386,13 @@
                         onContextMenu: (event) => openPortMenu(event, node, 'output', port),
                       }),
                     ),
-                    showHandles
-                      ? ['nw', 'ne', 'sw', 'se'].map((corner) =>
-                          h('div', {
-                            key: `handle-${corner}`,
-                            className: `ath-resize-handle ath-resize-${corner}`,
-                            onPointerDown: (event) => onResizePointerDown(event, node, corner),
-                          }),
-                        )
-                      : null,
+                    h('div', {
+                      className: 'ath-node-resize-grip',
+                      role: 'button',
+                      title: t('canvas.resizeNode'),
+                      'aria-label': t('canvas.resizeNode'),
+                      onPointerDown: (event) => onResizePointerDown(event, node),
+                    }),
                   );
                 }),
                 connecting
