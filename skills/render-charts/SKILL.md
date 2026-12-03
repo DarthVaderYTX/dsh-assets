@@ -122,7 +122,7 @@ data_table: true
 
 ### 配色
 
-默认色板是 `feishu`：系列色取自飞书色彩规范的纯色（13 色）（蓝/绿/橙/红/紫），明度比飞书“字体颜色”高一档，适合柱形与面积。需要浅彩冷调写 `palette: frost`，低饱和印刷风写 `palette: editorial`，高饱和写 `palette: vivid`；命令行 `--palette` 同样生效。四套色板共用墨色、网格与热力色阶，只换系列颜色。
+默认色板是 `feishu`，取自飞书[《数据可视化设计指南》](https://open.feishu.cn/document/design-specification/data-visualization/data-visualization-design-guide)的 DS 默认**分类色板**（14 个色位，明暗交替，按顺序取色、超过 14 类循环）。热力图与数据条的**顺序色板**、表格条件格式的**发散色板**、以及 Danger/Warning/Success/Info 四种**功能色**同样按该指南取值；分类色与功能色分开，红色只表示负向或危险。需要浅彩冷调写 `palette: frost`，低饱和印刷风写 `palette: editorial`，高饱和写 `palette: vivid`；命令行 `--palette` 同样生效。四套分类色板共用墨色、网格与顺序/发散色阶，只换系列颜色。色卡与全部色值见 [references/design.md](references/design.md#1-色板)。
 
 完整字段见 [references/spec.md](references/spec.md)。
 
@@ -148,7 +148,7 @@ node bin/render-charts.mjs --gallery templates -o gallery.html   # 一次渲染�
 
 ## 六、设计与交互
 
-默认视觉按文档场景调好：8 色分类色板、只保留横向网格线、无边框卡片、等宽数字、标题/副标题/来源分层。**不要为了「好看」加渐变背景、3D、阴影或彩虹色**；改样式只改 `src/theme.mjs` 与 `assets/page.css`，规则见 [references/design.md](references/design.md)。
+默认视觉按文档场景调好：14 色位分类色板（前 10 个是默认色序）、只保留横向网格线、无边框卡片、等宽数字、标题/副标题/来源分层。**不要为了「好看」加渐变背景、3D、阴影或彩虹色**；改样式只改 `src/theme.mjs` 与 `assets/page.css`，规则见 [references/design.md](references/design.md)。
 
 图表交互：
 
@@ -221,11 +221,11 @@ skills/render-charts/
   assets/runtime.js            # 浏览器运行时：水合 formatter、工具栏、表格、导出
   vendor/echarts.min.cjs       # Apache ECharts 6（含 LICENSE）
   templates/                   # 15 个可直接改的示例：13 张图 + 1 个表格 + 1 个「图带表」 + CSV 示例
-  tools/build-showcase.mjs     # 生成仓库根目录的分组展示页（演示用，不是渲染管线的一部分）
+  tools/build-showcase.mjs     # 生成仓库根目录的展示页：色板图例 + 分组图表（演示用，不是渲染管线的一部分）
   tests/                       # node:test：解析、校验、SSR、CLI、格式化
   references/                  # 字段参考、选型、视觉规范、交付
 ```
 
-自检：`node --test tests/`（64 个用例，含 SSR 与 CLI）。
+自检：`node --test tests/`（69 个用例，含 SSR、gallery 与 CLI）。
 
 改本 skill 时同步更新 `templates/` 与 `references/`；改配色或字号要同时改 `src/theme.mjs` 与 `assets/page.css`。

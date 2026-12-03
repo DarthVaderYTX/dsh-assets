@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { audit, loadSpec } from "../src/spec.mjs";
 import { buildChart, chartTable } from "../src/build-chart.mjs";
-import { figureHtml, pageHtml, snippetHtml } from "../src/html.mjs";
+import { figureHtml, galleryHtml, pageHtml, snippetHtml } from "../src/html.mjs";
 import { renderSvg } from "../src/render-svg.mjs";
 import { loadRuntime } from "../src/runtime.mjs";
 
@@ -115,13 +115,22 @@ test("waterfall series uses a floating base and a connector", () => {
 });
 
 
+test("gallery puts every spec on one page", () => {
+  const payloads = ["line", "bar", "table"].map((name) => buildChart(spec(name)));
+  const html = galleryHtml(payloads);
+  assert.match(html, /^<!doctype html>/i);
+  assert.equal((html.match(/class="rc-figure"/g) || []).length, payloads.length);
+  assert.match(html, /--rc-s1:/);
+  assert.match(html, /图表总览/);
+});
+
 test("palette changes the series colours", () => {
   const spec = loadSpec(path.join(ROOT, "templates", "line.yaml"));
   const before = buildChart(spec);
   spec.palette = "vivid";
   const after = buildChart(spec);
   assert.notEqual(before.option.light.series[0].color, after.option.light.series[0].color);
-  assert.equal(before.option.light.series[0].color, "#5083FB");
+  assert.equal(before.option.light.series[0].color, "#3370EB");
   assert.equal(after.option.light.series[0].color, "#2563EB");
 });
 

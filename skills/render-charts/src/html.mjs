@@ -185,7 +185,7 @@ export function galleryHtml(payloads, { title = "图表总览", subtitle = "", g
 <meta name="color-scheme" content="light dark">
 <title>${escapeHtml(title)}</title>
 <style>
-${styles(":root", true, meta.palette)}
+${styles(":root", true, payloads[0]?.meta?.palette)}
 ${content.css}
 </style>
 </head>

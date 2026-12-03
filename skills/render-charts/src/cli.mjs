@@ -25,7 +25,7 @@ const USAGE = `用法: render-charts <配置.yaml|json> [选项]
   -o, --out <file>       输出文件；省略时写入 <配置名>.html 或标准输出
   --format <fmt>         html | snippet | svg | png（默认按 -o 扩展名推断）
   --theme <mode>         auto | light | dark（覆盖配置）
-  --palette <name>       配色方案：editorial（默认）| vivid
+  --palette <name>       配色方案：feishu（默认）| frost | editorial | vivid
   --width <px>           覆盖画布宽度
   --height <px>          覆盖画布高度
   --check                只做校验与文档级检查，不渲染

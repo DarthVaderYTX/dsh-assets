@@ -530,10 +530,13 @@ function heatmapOption(spec, mode) {
   const high = Math.max(...values);
   const fmt = spec.y.format || { style: "number" };
 
+  const ramp = sequential(mode);
   const data = cells.map(([col, row, value]) => {
     const ratio = high === low ? 0.5 : (value - low) / (high - low);
     const bucket = Math.max(1, Math.min(7, Math.floor(ratio * 7) + 1));
-    const labelInk = mode === "dark" ? (bucket >= 7 ? "#0B1220" : "#E9EEF7") : bucket <= 5 ? "#0B1220" : "#FFFFFF";
+    // Pick the label ink from the cell's own step, so a darker mid-ramp step
+    // flips to white text instead of relying on a fixed bucket threshold.
+    const labelInk = readableInk(ramp[bucket - 1]);
     return { value: [col, row, value], label: { color: labelInk } };
   });
 

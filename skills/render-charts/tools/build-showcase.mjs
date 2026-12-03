@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { loadSpec } from "../src/spec.mjs";
 import { buildChart } from "../src/build-chart.mjs";
 import { figureHtml, styles } from "../src/html.mjs";
+import { DIVERGING, PALETTES, SEQUENTIAL, SEQUENTIAL_RAMPS, STATUS } from "../src/theme.mjs";
 
 const SKILL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ROOT = path.resolve(SKILL, "..", "..");
@@ -47,6 +48,8 @@ const SECTIONS = [
 
 const CSS = `
 .sc-page { max-width: 940px; margin: 0 auto; padding: 56px 28px 88px; }
+.sc-page a { color: var(--rc-focus); text-decoration-color: color-mix(in srgb, var(--rc-focus) 45%, transparent); text-underline-offset: 2px; }
+.sc-page a:hover { text-decoration-color: currentColor; }
 .sc-topline { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .sc-title { margin: 16px 0 14px; font-size: 34px; line-height: 1.18; letter-spacing: -0.025em; font-weight: 650; }
 .sc-lede { margin: 0; max-width: 640px; font-size: 15px; line-height: 1.65; color: var(--rc-muted); }
@@ -68,6 +71,32 @@ const CSS = `
 .sc-type span { color: var(--rc-faint); }
 .sc-footer { margin-top: 66px; padding-top: 20px; border-top: 1px solid var(--rc-grid); font-size: 12px; line-height: 1.9; color: var(--rc-faint); }
 .sc-footer code { font-size: 11.5px; color: var(--rc-chip-ink); }
+.pf-block { margin: 24px 0 6px; }
+.sc-section h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--rc-ink); }
+.sc-section h3 span { margin-left: 8px; font-size: 11.5px; font-weight: 400; color: var(--rc-faint); }
+.pf-note { margin: 0 0 12px; font-size: 12.5px; line-height: 1.6; color: var(--rc-muted); max-width: 680px; }
+.pf-row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 5px; margin-bottom: 6px; }
+.pf-cell { border: 1px solid var(--rc-grid); border-radius: 8px; overflow: hidden; background: var(--rc-card); }
+.pf-chip { height: 52px; }
+.pf-meta { display: flex; flex-direction: column; gap: 1px; padding: 5px 6px; }
+.pf-idx { font-size: 9.5px; letter-spacing: 0.06em; color: var(--rc-faint); }
+.pf-hex { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 9.5px; color: var(--rc-chip-ink); }
+.pf-sub { margin: 16px 0 8px; font-size: 11.5px; letter-spacing: 0.04em; color: var(--rc-faint); }
+.pf-ramprow { display: grid; grid-template-columns: 132px 1fr; gap: 12px; align-items: center; margin-bottom: 7px; }
+.pf-rampname { font-size: 12px; color: var(--rc-chip-ink); }
+.pf-rampname em { font-style: normal; font-size: 11px; color: var(--rc-faint); margin-left: 5px; }
+.pf-ramp { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; }
+.pf-ramp .pf-cell { border-radius: 4px; }
+.pf-ramp .pf-chip { height: 28px; }
+.pf-ends { display: flex; justify-content: space-between; margin: 2px 1px 0; font-size: 11px; color: var(--rc-faint); }
+.pf-alt { display: grid; grid-template-columns: 132px 1fr; gap: 12px; align-items: center; margin-top: 9px; }
+.pf-altname { font-size: 12px; color: var(--rc-chip-ink); }
+.pf-status { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 6px; }
+.pf-status .pf-card { border: 1px solid var(--rc-grid); border-radius: 10px; overflow: hidden; background: var(--rc-card); }
+.pf-status .pf-big { height: 54px; display: flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 600; color: #FFFFFF; }
+.pf-status .pf-body { padding: 9px 10px 10px; font-size: 11px; color: var(--rc-muted); display: grid; gap: 5px; }
+.pf-status .pf-body code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--rc-chip-ink); }
+.pf-tint { padding: 4px 7px; border-radius: 6px; color: var(--rc-chip-ink); }
 `;
 
 const TOGGLE = `
@@ -75,17 +104,92 @@ const TOGGLE = `
 (function () {
   var button = document.querySelector("[data-sc-theme]");
   if (!button) return;
-  button.addEventListener("click", function () {
-    var root = document.documentElement;
-    var dark = root.dataset.theme === "dark";
-    root.dataset.theme = dark ? "light" : "dark";
+  function setTheme(mode) {
+    document.documentElement.dataset.theme = mode;
     var figures = document.querySelectorAll(".rc-figure");
-    for (var i = 0; i < figures.length; i++) figures[i].dataset.theme = root.dataset.theme;
-    button.textContent = dark ? "切换深色" : "切换浅色";
+    for (var i = 0; i < figures.length; i++) {
+      figures[i].dataset.theme = mode;
+      if (figures[i].__rcRecolor) figures[i].__rcRecolor();
+    }
+    document.querySelectorAll("[data-rc-action='theme']").forEach(function (btn) {
+      btn.textContent = mode === "dark" ? "浅色" : "深色";
+    });
+    button.textContent = mode === "dark" ? "切换浅色" : "切换深色";
+  }
+  button.addEventListener("click", function () {
+    setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
   });
+  if (/[?&]theme=dark/.test(window.location.search)) setTheme("dark");
 })();
 </script>
 `;
+
+const PALETTE_SOURCE = "https://open.feishu.cn/document/design-specification/data-visualization/data-visualization-design-guide";
+const STATUS_LABELS = { danger: "Danger 危险", warning: "Warning 警告", success: "Success 成功", info: "Info 信息" };
+const RAMP_LABELS = {
+  blue: ["Blue", "蓝色"],
+  plainBlue: ["Plain Blue", "浅蓝"],
+  wathet: ["Wathet", "水蓝"],
+  green: ["Green", "绿色"],
+  purple: ["Purple", "紫色"],
+  gray: ["Gray", "灰色"],
+};
+
+function swatchRow(colors, prefix = "") {
+  return `<div class="pf-row">${colors
+    .map((hex, position) => {
+      const slot = String(position + 1).padStart(2, "0");
+      return `<div class="pf-cell" title="${prefix}${slot} ${hex}"><div class="pf-chip" style="background:${hex}"></div><div class="pf-meta"><span class="pf-idx">${slot}</span><code class="pf-hex">${hex}</code></div></div>`;
+    })
+    .join("")}</div>`;
+}
+
+function rampChips(colors) {
+  return `<div class="pf-ramp">${colors.map((hex) => `<div class="pf-cell" title="${hex}"><div class="pf-chip" style="background:${hex}"></div></div>`).join("")}</div>`;
+}
+
+const paletteSection = `
+<section class="sc-section" id="palette">
+  <div class="sc-sechead"><span class="sc-num">00</span><h2>色板与图例</h2></div>
+  <p>色板取自飞书<a href="${PALETTE_SOURCE}" target="_blank" rel="noreferrer">《数据可视化设计指南》</a>：分类色只做区分、顺序色表达大小、发散色表达正负、功能色只表示状态。默认分类色板 <code>feishu</code> 按序取色、超过 14 类循环，下面每张图的系列色都来自它。</p>
+
+  <div class="pf-block">
+    <h3>分类色板 · Categorical<span>feishu（默认）· 14 个色位 · 明暗交替</span></h3>
+    <p class="pf-note">第一行浅色主题、第二行深色主题。单系列用 01，多系列按 02、03… 顺序取；相邻色位一亮一暗，色弱读者也能分开。另外三套备选色板只换系列色。</p>
+    ${swatchRow(PALETTES.feishu.light, "cat")}
+    ${swatchRow(PALETTES.feishu.dark, "cat")}
+    ${["frost", "editorial", "vivid"].map((name) => `<div class="pf-alt"><span class="pf-altname">${name}</span>${rampChips(PALETTES[name].light)}</div>`).join("")}
+  </div>
+
+  <div class="pf-block">
+    <h3>顺序色板 · Sequential<span>6 条 × 10 档，浅 → 深</span></h3>
+    <p class="pf-note">同一色相由浅到深表示单一量的大小，用于热力图、数据条、漏斗与色块图。悬停色块可看十六进制。</p>
+    ${Object.entries(SEQUENTIAL_RAMPS)
+      .map(([key, steps]) => `<div class="pf-ramprow"><span class="pf-rampname">${RAMP_LABELS[key][0]}<em>${RAMP_LABELS[key][1]}</em></span>${rampChips(steps)}</div>`)
+      .join("")}
+    <p class="pf-sub">热力图与数据条实际使用的 7 档（Blue）：第一行浅色主题，第二行深色主题（深底上由暗到亮）。</p>
+    ${swatchRow(SEQUENTIAL.light, "seq")}
+    ${swatchRow(SEQUENTIAL.dark, "seq")}
+  </div>
+
+  <div class="pf-block">
+    <h3>发散色板 · Diverging<span>负向 → 0 → 正向，以 0 为中心</span></h3>
+    <p class="pf-note">表格条件格式与瀑布图的语义色：负值红、零为中性灰、正值蓝；不按 min–max 铺满，避免把 +3% 染成「差」。</p>
+    ${swatchRow(DIVERGING.light, "div")}
+    ${swatchRow(DIVERGING.dark, "div")}
+    <div class="pf-ends"><span>− 负向</span><span>0</span><span>正向 +</span></div>
+  </div>
+
+  <div class="pf-block">
+    <h3>功能色 · Function<span>只表示状态，不进分类色序</span></h3>
+    <p class="pf-note">填充用于图元，文字色用于小字与标签，底色用于提示与卡片背景。</p>
+    <div class="pf-status">
+      ${Object.entries(STATUS.light)
+        .map(([name, color]) => `<div class="pf-card"><div class="pf-big" style="background:${color.element}">${STATUS_LABELS[name]}</div><div class="pf-body"><span>填充 <code>${color.element}</code></span><span>文字 <code>${color.text}</code></span><span class="pf-tint" style="background:${color.tint}">底色 <code>${color.tint}</code></span></div></div>`)
+        .join("")}
+    </div>
+  </div>
+</section>`;
 
 const figures = {};
 let index = 0;
@@ -103,7 +207,9 @@ const cards = SECTIONS.map(([anchor, title, note, items], position) => {
   return `<section class="sc-section" id="${anchor}"><div class="sc-sechead"><span class="sc-num">${String(position + 1).padStart(2, "0")}</span><h2>${title}</h2></div><p>${note}</p>${blocks}</section>`;
 }).join("\n");
 
-const nav = SECTIONS.map(([anchor, title]) => `<a href="#${anchor}">${title}</a>`).join("");
+const nav = ["#palette", ...SECTIONS.map(([anchor]) => `#${anchor}`)]
+  .map((href, position) => `<a href="${href}">${position === 0 ? "色板与图例" : SECTIONS[position - 1][1]}</a>`)
+  .join("");
 const css = fs.readFileSync(path.join(SKILL, "assets/page.css"), "utf8");
 const runtime = fs.readFileSync(path.join(SKILL, "assets/runtime.js"), "utf8");
 const echarts = fs.readFileSync(path.join(SKILL, "vendor/echarts.min.cjs"), "utf8");
@@ -129,15 +235,17 @@ ${CSS}
       <button type="button" class="sc-cta" data-sc-theme>切换深色</button>
     </div>
     <h1 class="sc-title">一套文档视觉语言，<br>${index} 种图表与表格表达</h1>
-    <p class="sc-lede">下面每一项都由同一份 YAML 配置、同一套色板与排版规则渲染，引擎是 Apache ECharts 6。图表有入场与悬停动画，悬浮看数值、点图例开关系列；表格可以排序、搜索、分页、导出 CSV。</p>
+    <p class="sc-lede">下面每一项都由同一份 YAML 配置、同一套色板与排版规则渲染，引擎是 Apache ECharts 6；分类、顺序、发散与功能色取自飞书《数据可视化设计指南》。图表有入场与悬停动画，悬浮看数值、点图例开关系列；表格可以排序、搜索、分页、导出 CSV。</p>
     <div class="sc-facts">
       <span><b>${index}</b> 项</span>
-      <span><b>5</b> 组主题</span>
+      <span><b>6</b> 组主题</span>
+      <span><b>飞书</b> 数据可视化色板</span>
       <span>静态 HTML · 可离线打开</span>
       <span>ECharts 6 · 无外部请求</span>
     </div>
     <nav class="sc-nav">${nav}</nav>
   </header>
+  ${paletteSection}
   ${cards}
   <footer class="sc-footer">
     生成：<code>node tools/build-showcase.mjs</code>（分组展示版）或 <code>node bin/render-charts.mjs --gallery templates -o gallery.html</code>（平铺版）。<br>
