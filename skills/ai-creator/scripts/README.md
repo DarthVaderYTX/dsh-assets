@@ -4,10 +4,40 @@
 
 | 脚本 | 用途 |
 | --- | --- |
+| `new-project.mjs` | 在指定目录创建项目：按类型生成阶段文件夹、project.json、README、CHANGELOG |
+| `artifact.mjs` | 创建或修订版本化产出（v<major>.r<revision>），维护 project.json 与 CHANGELOG |
 | `collect-images.mjs` | 从即梦探索页的 5 个图片子 tab 采集原图 + 提示词 + 参数，按作品一文件夹存放，默认每个子 tab 1 屏、自动去重 |
 | `check-source.mjs` | 检查数据源：列出分类与图片子 tab，抽样一页确认提示词/模型/原图链接仍可用 |
 | `check-docs.mjs` | 校验 skill 内 Markdown 的相对链接 |
 | `verify-data.mjs` | 校验 `data/images`：索引重复、文件夹缺失、meta 不一致、原图缺失 |
+
+## new-project.mjs
+
+```bash
+node scripts/new-project.mjs --type tvc --path D:/work/acme-tvc --name "Acme 30s"
+```
+
+类型：`ugc-short`、`ugc-long`、`tvc`、`series`、`film`。创建 `00-brief` 到 `06-delivery` 七个阶段目录、`refs/`、`project.json`、`README.md`、`CHANGELOG.md`；目录非空时需加 `--force`。
+
+## artifact.mjs
+
+```bash
+# 首次创建 v1.r1
+node scripts/artifact.mjs --project . --artifact 01-development/script --mode new
+
+# 同一版本更新：v1.r1 → v1.r2
+node scripts/artifact.mjs --project . --artifact 01-development/script --mode update --note "改结尾"
+
+# 新版本：v2.r1
+node scripts/artifact.mjs --project . --artifact 01-development/script --mode new --note "改方向"
+
+# 查看登记
+node scripts/artifact.mjs --project . --list
+```
+
+- 文件名：`<产出>.v<major>.r<revision>.<ext>`，从不覆盖已有文件。
+- 不带 `--mode` 且产出已存在时，打印当前版本并以退出码 2 结束——强制先与用户确认「更新当前版本」还是「新版本」。
+- `--mode update` 会复制上一版内容到新 revision，便于在其上修改。
 
 ## collect-images.mjs
 

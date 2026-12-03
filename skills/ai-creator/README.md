@@ -27,8 +27,11 @@ skills/ai-creator/
 ├── README.md                     # 本文件：完整说明
 ├── scripts/
 │   ├── README.md                 # 脚本清单与约定（所有代码都在 scripts/ 内）
+│   ├── new-project.mjs           # 按类型创建项目骨架
+│   ├── artifact.mjs              # 版本化产出（v.major.r.revision）
 │   ├── collect-images.mjs        # 即梦探索图片采集器（零依赖，Node 18+）
 │   ├── check-source.mjs          # 检查数据源与图片子 tab
+│   ├── check-docs.mjs            # 相对链接校验
 │   └── verify-data.mjs           # 数据一致性校验
 ├── references/
 │   ├── image.md                  # 图片提示词、模型、参数、失败修复
@@ -84,6 +87,49 @@ node scripts/collect-images.mjs --limit 20 --dry-run
 ### 3. 开始创作
 
 对 dsh 说「帮我做一张 9:16 的国风海报」即可触发；skill 会先问用途、主体与风格，再给出提示词与参数建议。
+
+## 项目创建与版本管理
+
+skill 以「项目」为单位工作：先建项目，再按阶段推进，每个产出都有版本。
+
+### 创建
+
+```bash
+node scripts/new-project.mjs --type tvc --path D:/work/acme-tvc --name "Acme 30s"
+```
+
+类型：`ugc-short`、`ugc-long`、`tvc`、`series`、`film`。创建：
+
+```text
+<项目>/
+├── project.json      # 类型、当前阶段、产出登记、版本历史
+├── README.md         # 阶段表与推进顺序
+├── CHANGELOG.md
+├── 00-brief/  01-development/  02-preproduction/  03-production/
+├── 04-post/   05-review/       06-delivery/
+└── refs/             # 参考资料
+```
+
+### 阶段推进
+
+从 `00-brief` 开始，一次一个阶段：生成 AI 产出 → 确认 → 更新 `project.json` 的 `stage` → 进入下一阶段；未过门禁不跳步。
+
+### 版本规则
+
+文件名：`<产出>.v<major>.r<revision>.<ext>`，例如 `script.v1.r1.md`、`script.v1.r2.md`、`script.v2.r1.md`。
+
+**每次修改产出前先问用户**：更新当前版本（`r+1`），还是生成新版本（`v+1.r1`）？确认后用脚本执行，绝不覆盖已有文件：
+
+```bash
+node scripts/artifact.mjs --project . --artifact 01-development/script --mode new
+node scripts/artifact.mjs --project . --artifact 01-development/script --mode update --note "改结尾"
+node scripts/artifact.mjs --project . --artifact 01-development/script --mode new --note "改方向"
+node scripts/artifact.mjs --project . --list
+```
+
+不带 `--mode` 且产出已存在时，脚本会打印当前版本并以退出码 2 结束，强制先确认。
+
+回到已有项目时，先读 `project.json` 与 `CHANGELOG.md`，报告当前阶段与产出，再继续。
 
 ## 图片创作
 

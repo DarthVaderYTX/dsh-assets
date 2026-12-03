@@ -22,7 +22,91 @@ whenToUse: 用户想用 AI 生成图片、配音/音乐/音效或视频，需要
 
 用户没有说类型时，按用途判断：需要「可看的成品画面」→ 图片；需要「声音」→ 音频；需要「运动/叙事」→ 视频。一个需求同时要多类（如短片 = 视频 + 配音 + 音乐），拆成子任务分别做，最后在剪辑里合成。
 
-## 二、先问清楚（不要直接生成）
+## 二、项目创建与推进（重要）
+
+这个 skill 以「项目」为单位工作：先建项目、再逐阶段推进，每个产出都有版本。
+
+### 1. 先问清楚
+
+用户要创建项目时，先问三个问题（已有的不重复问）：
+
+1. **项目类型**：UGC 短视频 / UGC 长视频 / TVC / 电视剧 / 电影（以后新增类型按同一结构扩展）。
+2. **项目位置**：放在哪个目录（给出绝对路径或确认默认目录）。
+3. **项目名**：用于标题与文件命名。
+
+### 2. 创建项目
+
+```bash
+node scripts/new-project.mjs --type <ugc-short|ugc-long|tvc|series|film> --path <目录> --name "项目名"
+```
+
+自动创建：
+
+```text
+<项目>/
+├── project.json      # 类型、当前阶段、产出登记、版本历史
+├── README.md         # 阶段表、版本规则、推进顺序
+├── CHANGELOG.md      # 每次产出的变更记录
+├── 00-brief/         # 立项与 brief
+├── 01-development/   # 脚本/分镜/视觉
+├── 02-preproduction/ # 角色/场景/资产
+├── 03-production/    # 关键帧/镜头/音频
+├── 04-post/          # 剪辑/声音/字幕/封面
+├── 05-review/        # 审核与 QC
+├── 06-delivery/      # 交付
+└── refs/             # 参考资料（可用数据采集器补充）
+```
+
+### 3. 按阶段推进
+
+从 `00-brief` 开始，一次只推进一个阶段：
+
+1. 说明本阶段要产出什么、用什么模型/参数。
+2. 生成 AI 产出并落盘（版本化，见下）。
+3. 与用户确认：通过 → 进入下一阶段；不通过 → 修改或重生成。
+4. 更新 `project.json` 的 `stage` 与 `CHANGELOG.md`，不跳阶段。
+
+### 4. 版本规则（必须执行）
+
+同一阶段同一产出允许多个版本，文件名统一为：
+
+```text
+<产出>.v<major>.r<revision>.<ext>
+例如 script.v1.r1.md → script.v1.r2.md → script.v2.r1.md
+```
+
+**每次要修改产出前，必须先问用户**：
+
+> 这次是对当前版本 `vX.rY` 的更新（生成 `r+1`），还是生成新版本（`vX+1.r1`）？
+
+确认后用脚本执行，脚本**不会覆盖**任何已有文件：
+
+```bash
+# 首次创建（v1.r1）
+node scripts/artifact.mjs --project . --artifact 01-development/script --mode new
+
+# 同一版本更新（v1.r1 → v1.r2）
+node scripts/artifact.mjs --project . --artifact 01-development/script --mode update --note "按意见改结尾"
+
+# 新版本（v2.r1）
+node scripts/artifact.mjs --project . --artifact 01-development/script --mode new --note "改叙事方向"
+
+# 查看当前产出
+node scripts/artifact.mjs --project . --list
+```
+
+判断建议（仍以用户确认为准）：
+
+- 错别字、参数微调、局部措辞 → 更新当前版本（`update`）。
+- 结构、方向、核心创意变化，或客户要求「再给一版」→ 新版本（`new`）。
+
+不带 `--mode` 时脚本会打印当前版本并以退出码 2 结束，强制先确认，不猜。
+
+### 5. 恢复项目
+
+用户回到已有项目时，先读 `project.json` 与 `CHANGELOG.md`，报告：当前阶段、已完成产出及版本、待确认项，再继续推进。
+
+## 三、先问清楚（不要直接生成）
 
 每类只问最少的问题，用户已经说清的不重复问：
 
@@ -46,7 +130,7 @@ whenToUse: 用户想用 AI 生成图片、配音/音乐/音效或视频，需要
 
 缺关键信息时给**默认值并说明**（例如「没有指定就按 9:16、8 秒、写实电影感来做」），不要停在提问上。
 
-## 三、工作流路由
+## 四、工作流路由
 
 | 场景 | 工作流 |
 | --- | --- |
@@ -61,7 +145,7 @@ whenToUse: 用户想用 AI 生成图片、配音/音乐/音效或视频，需要
 | 背景音乐 / 歌曲 | [references/workflows/music.md](references/workflows/music.md) |
 | 配音 / 音效 | [references/audio.md](references/audio.md) 的 TTS 与音效章节 |
 
-## 四、提示词写法（图片与视频共用）
+## 五、提示词写法（图片与视频共用）
 
 按「主体 → 场景/动作 → 镜头 → 光线 → 风格 → 画质与文字」六段写，一段一个信息层，避免堆形容词：
 
@@ -84,7 +168,7 @@ whenToUse: 用户想用 AI 生成图片、配音/音乐/音效或视频，需要
 
 模板：[templates/image-prompt.md](templates/image-prompt.md)。
 
-## 五、参数速查
+## 六、参数速查
 
 图片（以即梦当前界面为准）：
 
@@ -99,7 +183,7 @@ whenToUse: 用户想用 AI 生成图片、配音/音乐/音效或视频，需要
 
 音频：音乐先定 BPM、时长、结构（前奏/主歌/副歌）；配音先定音色与语速；响度与平台有关，交付前统一。详见 [references/audio.md](references/audio.md)。
 
-## 六、数据采集（图片）
+## 七、数据采集（图片）
 
 数据源是即梦探索页下的**图片子 tab**，从官方分类树自动识别（`scene_list` 里 `item_type_list` 含 `9` 或 `109`）：
 
@@ -145,14 +229,14 @@ node scripts/collect-images.mjs --limit 20 --dry-run      # 只看前 20 条，�
 
 **用法**：翻 `data/images/` 找同类作品 → 读 `README.md` 的提示词与参数 → 改成自己的 brief。**不要直接复用他人提示词发布作品**；图片与提示词版权归原作者，采集仅作学习参考，商用需授权。
 
-## 七、交付规范
+## 八、交付规范
 
 - 文件命名：`<项目>-<类型>-<序号>.<ext>`，例如 `spring-film-shot03.mp4`、`spring-poster-v2.png`。
 - 目录：一个项目一个文件夹，内含 `brief.md`、`prompts/`、`outputs/`、`selects/`。
 - 每次生成记录：模型、参数、提示词、种子/参考图、生成时间，便于复现。
 - 交付前检查：画幅与平台匹配、文字无错别字、无水印/畸形、音频无爆音、视频无闪烁。
 
-## 八、质量检查
+## 九、质量检查
 
 **图片**：主体清晰、比例正确、文字可读、手部/五官无畸形、风格统一、无多余水印。
 
@@ -160,7 +244,7 @@ node scripts/collect-images.mjs --limit 20 --dry-run      # 只看前 20 条，�
 
 **视频**：镜头运动自然、主体不变形、跨镜头角色一致、转场不跳、音画同步、首尾帧完整。
 
-## 九、参考文件
+## 十、参考文件
 
 - [参考图与提示词](references/image.md) · [音频](references/audio.md) · [视频](references/video.md)
 - 工作流：[类型总览](references/workflows/video-types.md) · [系列图](references/workflows/image-series.md) · [短视频](references/workflows/short-video.md) · [长视频](references/workflows/ugc-long.md) · [TVC](references/workflows/tvc.md) · [剧集](references/workflows/series.md) · [电影](references/workflows/film.md) · [音乐](references/workflows/music.md)
