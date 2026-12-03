@@ -221,7 +221,8 @@ skills/render-charts/
   assets/runtime.js            # 浏览器运行时：水合 formatter、工具栏、表格、导出
   vendor/echarts.min.cjs       # Apache ECharts 6（含 LICENSE）
   templates/                   # 15 个可直接改的示例：13 张图 + 1 个表格 + 1 个「图带表」 + CSV 示例
-  tools/build-showcase.mjs     # 生成仓库根目录的展示页：色板图例 + 分组图表（演示用，不是渲染管线的一部分）
+  tools/build-showcase.mjs     # 生成 charts-showcase.html：色板图例 + 分组图表（演示用，不是渲染管线的一部分）
+  charts-showcase.html         # 已生成的样式总览（可直接双击打开；由上面的工具重建）
   tests/                       # node:test：解析、校验、SSR、CLI、格式化
   references/                  # 字段参考、选型、视觉规范、交付
 ```

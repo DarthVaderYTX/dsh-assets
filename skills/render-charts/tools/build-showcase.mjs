@@ -1,8 +1,10 @@
 /**
- * Build the grouped showcase page (`charts-showcase.html` at the repo root).
+ * Build the grouped showcase page (`charts-showcase.html` inside this skill).
  *
- * This is a demo/documentation artifact, not part of the rendering pipeline:
- * every card is produced by the normal build + figure path. Run from anywhere:
+ * Everything the skill ships lives inside its own directory, so the demo page
+ * is written next to SKILL.md rather than into the repo root. This is a
+ * demo/documentation artifact, not part of the rendering pipeline: every card
+ * is produced by the normal build + figure path. Run from anywhere:
  *
  *     node skills/render-charts/tools/build-showcase.mjs
  */
@@ -16,7 +18,6 @@ import { figureHtml, styles } from "../src/html.mjs";
 import { DIVERGING, PALETTES, SEQUENTIAL, SEQUENTIAL_RAMPS, STATUS } from "../src/theme.mjs";
 
 const SKILL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const ROOT = path.resolve(SKILL, "..", "..");
 
 const SECTIONS = [
   ["trend", "趋势与时间", "看一个指标随时间怎么变。时间轴会按跨度自动选择日期粒度，折线可以平滑但不允许过冲。", [
@@ -263,6 +264,6 @@ ${TOGGLE}
 </html>
 `;
 
-const target = path.join(ROOT, "charts-showcase.html");
+const target = path.join(SKILL, "charts-showcase.html");
 fs.writeFileSync(target, html, "utf8");
 console.log("written", target, fs.statSync(target).size);
