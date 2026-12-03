@@ -35,6 +35,7 @@ skills/ai-creator/
 │   ├── audio.md                  # 音乐/配音/音效与混音
 │   ├── video.md                  # 视频生成方式、镜头语言、一致性
 │   └── workflows/
+│       ├── video-types.md        # 五类视频流程调研与类型对比（UGC/广告/剧集/电影）
 │       ├── film.md               # 电影级短片全流程（10 阶段）
 │       ├── short-video.md        # 15–60 秒短视频
 │       ├── image-series.md       # 系列图/角色一致性
@@ -103,6 +104,7 @@ node scripts/collect-images.mjs --limit 20 --dry-run
 
 - 优先图生视频：先出首帧，再写运动。
 - 单镜头 5–10 秒，复杂动作拆镜头；跨镜头用三视图 + 固定首帧保持一致。
+- 先看类型与流程差异：[video-types.md](references/workflows/video-types.md)（UGC 短/长视频、TVC、电视剧、电影的统一主干与覆盖参数）。
 - 短视频：[short-video.md](references/workflows/short-video.md)。
 - 电影级：[film.md](references/workflows/film.md)（立项 → 剧本 → 视觉开发 → 分镜 → 角色设定 → 关键帧 → 视频 → 剪辑 → 声音 → 调色 QC → 交付）。
 

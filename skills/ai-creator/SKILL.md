@@ -50,6 +50,7 @@ whenToUse: 用户想用 AI 生成图片、配音/音乐/音效或视频，需要
 
 | 场景 | 工作流 |
 | --- | --- |
+| 先判断视频属于哪类（UGC 短/长、TVC、电视剧、电影） | [references/workflows/video-types.md](references/workflows/video-types.md) |
 | 单张图 / 快速出图 | [references/image.md](references/image.md) 的六段式提示词 |
 | 同一角色/风格的多张图 | [references/workflows/image-series.md](references/workflows/image-series.md) |
 | 15–60 秒短视频 | [references/workflows/short-video.md](references/workflows/short-video.md) |
