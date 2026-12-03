@@ -6,6 +6,7 @@
 | --- | --- |
 | `collect-images.mjs` | 从即梦探索页的 5 个图片子 tab 采集原图 + 提示词 + 参数，按作品一文件夹存放，默认每个子 tab 1 屏、自动去重 |
 | `check-source.mjs` | 检查数据源：列出分类与图片子 tab，抽样一页确认提示词/模型/原图链接仍可用 |
+| `check-docs.mjs` | 校验 skill 内 Markdown 的相对链接 |
 | `verify-data.mjs` | 校验 `data/images`：索引重复、文件夹缺失、meta 不一致、原图缺失 |
 
 ## collect-images.mjs
@@ -43,6 +44,14 @@ node scripts/check-source.mjs --json           # 机器可读
 ```
 
 站点改版或采集报错时先跑它：确认 5 个图片子 tab 仍能被识别、列表接口仍返回 `prompt`、`model`、`large_images`。
+
+## check-docs.mjs
+
+```bash
+node scripts/check-docs.mjs
+```
+
+扫描 skill 内所有 Markdown 的相对链接（忽略 http/https 与纯锚点），断链时打印并退出 1。
 
 ## verify-data.mjs
 

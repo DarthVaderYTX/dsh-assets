@@ -36,8 +36,11 @@ skills/ai-creator/
 │   ├── video.md                  # 视频生成方式、镜头语言、一致性
 │   └── workflows/
 │       ├── video-types.md        # 五类视频流程调研与类型对比（UGC/广告/剧集/电影）
-│       ├── film.md               # 电影级短片全流程（10 阶段）
-│       ├── short-video.md        # 15–60 秒短视频
+│       ├── short-video.md        # UGC 短视频 AI 全流程
+│       ├── ugc-long.md           # UGC 长视频（解说/知识）AI 全流程
+│       ├── tvc.md                # TVC 广告 AI 全流程
+│       ├── series.md             # 电视剧开发包 + 样片 AI 流程
+│       ├── film.md               # 电影级概念片/预告片 AI 流程
 │       ├── image-series.md       # 系列图/角色一致性
 │       └── music.md              # 音乐制作流程
 ├── templates/
@@ -106,6 +109,9 @@ node scripts/collect-images.mjs --limit 20 --dry-run
 - 单镜头 5–10 秒，复杂动作拆镜头；跨镜头用三视图 + 固定首帧保持一致。
 - 先看类型与流程差异：[video-types.md](references/workflows/video-types.md)（UGC 短/长视频、TVC、电视剧、电影的统一主干与覆盖参数）。
 - 短视频：[short-video.md](references/workflows/short-video.md)。
+- 长视频解说：[ugc-long.md](references/workflows/ugc-long.md)。
+- 广告片：[tvc.md](references/workflows/tvc.md)。
+- 剧集开发：[series.md](references/workflows/series.md)。
 - 电影级：[film.md](references/workflows/film.md)（立项 → 剧本 → 视觉开发 → 分镜 → 角色设定 → 关键帧 → 视频 → 剪辑 → 声音 → 调色 QC → 交付）。
 
 ## 数据采集

@@ -54,6 +54,9 @@ whenToUse: 用户想用 AI 生成图片、配音/音乐/音效或视频，需要
 | 单张图 / 快速出图 | [references/image.md](references/image.md) 的六段式提示词 |
 | 同一角色/风格的多张图 | [references/workflows/image-series.md](references/workflows/image-series.md) |
 | 15–60 秒短视频 | [references/workflows/short-video.md](references/workflows/short-video.md) |
+| 5–15 分钟解说/知识长视频 | [references/workflows/ugc-long.md](references/workflows/ugc-long.md) |
+| TVC / 品牌广告（15/30/60s + cutdown） | [references/workflows/tvc.md](references/workflows/tvc.md) |
+| 电视剧集（bible + 试播集 + 样片） | [references/workflows/series.md](references/workflows/series.md) |
 | 电影级短片 / 预告片 | [references/workflows/film.md](references/workflows/film.md) |
 | 背景音乐 / 歌曲 | [references/workflows/music.md](references/workflows/music.md) |
 | 配音 / 音效 | [references/audio.md](references/audio.md) 的 TTS 与音效章节 |
@@ -160,7 +163,7 @@ node scripts/collect-images.mjs --limit 20 --dry-run      # 只看前 20 条，�
 ## 九、参考文件
 
 - [参考图与提示词](references/image.md) · [音频](references/audio.md) · [视频](references/video.md)
-- 工作流：[系列图](references/workflows/image-series.md) · [短视频](references/workflows/short-video.md) · [电影](references/workflows/film.md) · [音乐](references/workflows/music.md)
+- 工作流：[类型总览](references/workflows/video-types.md) · [系列图](references/workflows/image-series.md) · [短视频](references/workflows/short-video.md) · [长视频](references/workflows/ugc-long.md) · [TVC](references/workflows/tvc.md) · [剧集](references/workflows/series.md) · [电影](references/workflows/film.md) · [音乐](references/workflows/music.md)
 - 模板：[图片提示词](templates/image-prompt.md) · [分镜表](templates/shot-list.md) · [音频 brief](templates/audio-brief.md)
 - 数据：[data/README.md](data/README.md)（采集格式、版权与刷新方式）
 - 完整说明：[README.md](README.md)
