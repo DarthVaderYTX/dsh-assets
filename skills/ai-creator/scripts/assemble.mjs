@@ -22,7 +22,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { loadProject } from "./lib/project.mjs";
 
 const args = parseArgs(process.argv.slice(2));
@@ -46,6 +46,7 @@ if (!args.project) {
   process.exit(2);
 }
 
+const FFMPEG = process.env.FFMPEG_PATH || "ffmpeg";
 const ctx = loadProject(String(args.project));
 const projectDir = ctx.dir;
 const edlPath = path.resolve(projectDir, String(args.edl ?? "edl.json"));
@@ -71,6 +72,11 @@ function rel(file) {
   return path.relative(projectDir, absolute).replace(/\\/g, "/");
 }
 
+function filterPath(file) {
+  // ffmpeg filtergraph escaping: backslashes to slashes, then escape separators.
+  return rel(file).replace(/([:'\[\],; ])/g, "\\$1");
+}
+
 const inputs = [];
 const videoParts = [];
 let duration = 0;
@@ -91,7 +97,7 @@ clips.forEach((clip, i) => {
 
 const videoLabels = clips.map((_, i) => `[v${i}]`).join("");
 let videoChain = `${videoLabels}concat=n=${clips.length}:v=1:a=0[vcat]`;
-videoChain += `;[vcat]${edl.subtitles ? `subtitles=${rel(edl.subtitles)},` : ""}null[v]`;
+videoChain += `;[vcat]${edl.subtitles ? `subtitles=${filterPath(edl.subtitles)},` : ""}null[v]`;
 videoParts.push(videoChain);
 
 const audioTracks = [...(edl.audio ?? []), ...(edl.music ?? []).map((track) => ({ ...track, music: true }))];
@@ -141,10 +147,21 @@ if (args["dry-run"]) {
   process.exit(0);
 }
 
+const probe = spawnSync(FFMPEG, ["-version"], { encoding: "utf8" });
+if (probe.error) {
+  console.error(
+    `无法启动 ffmpeg（${FFMPEG}）。\n` +
+    "macOS: brew install ffmpeg\n" +
+    "Ubuntu/Debian: sudo apt install ffmpeg\n" +
+    "Windows: winget install Gyan.FFmpeg（或设置 FFMPEG_PATH）",
+  );
+  process.exit(2);
+}
+
 fs.mkdirSync(path.dirname(output), { recursive: true });
-const child = spawn("ffmpeg", ffArgs, { cwd: projectDir, stdio: "inherit" });
+const child = spawn(FFMPEG, ffArgs, { cwd: projectDir, stdio: "inherit" });
 child.on("error", (error) => {
-  console.error(`无法启动 ffmpeg：${error.message}`);
+  console.error(`无法启动 ffmpeg（${FFMPEG}）：${error.message}。可设置 FFMPEG_PATH 指向可执行文件。`);
   process.exit(2);
 });
 child.on("exit", (code) => {

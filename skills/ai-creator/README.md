@@ -91,6 +91,22 @@ node scripts/collect-images.mjs --limit 20 --dry-run
 
 对 dsh 说「帮我做一张 9:16 的国风海报」即可触发；skill 会先问用途、主体与风格，再给出提示词与参数建议。
 
+## 环境与跨平台
+
+- **Node.js 18+**（使用内置 `fetch`、`node:test` 不需要额外依赖），Windows / macOS / Linux 均可。
+- **ffmpeg** 只在 `scripts/assemble.mjs` 拼接成片时需要：
+  - macOS：`brew install ffmpeg`
+  - Ubuntu/Debian：`sudo apt install ffmpeg`
+  - Windows：`winget install Gyan.FFmpeg`，或下载后把 `ffmpeg.exe` 加入 PATH
+  - 自定义路径：设置环境变量 `FFMPEG_PATH`（例如 CI 里指向独立二进制）
+- 所有脚本只用 Node 内置模块，路径由 `import.meta.url` 推导；项目内路径统一用 `/`，Windows 下同样可跑。
+- 脚本带 `#!/usr/bin/env node`，仓库用 `.gitattributes` 强制 LF，macOS/Linux 可直接 `./scripts/xxx.mjs` 执行。
+- 环境有疑问先跑：
+
+```bash
+node scripts/doctor.mjs
+```
+
 ## 项目创建与版本管理
 
 skill 以「项目」为单位工作：先建项目，再按阶段推进，每个产出都有版本。
@@ -98,7 +114,7 @@ skill 以「项目」为单位工作：先建项目，再按阶段推进，每�
 ### 创建
 
 ```bash
-node scripts/new-project.mjs --type tvc --path D:/work/acme-tvc --name "Acme 30s"
+node scripts/new-project.mjs --type tvc --path ./work/acme-tvc --name "Acme 30s"
 ```
 
 类型：`ugc-short`、`ugc-long`、`tvc`、`series`、`film`。创建：

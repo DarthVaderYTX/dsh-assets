@@ -13,7 +13,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
-  STAGES, artifactsByStage, loadProject, saveProject, stageIndex, stageOutputs, typeConfig,
+  STAGES, artifactsByStage, loadProject, saveProject, stageIndex, typeConfig,
 } from "./lib/project.mjs";
 
 function parseArgs(argv) {

@@ -1,0 +1,2 @@
+# Keep scripts and docs LF so shebangs work on macOS/Linux checkouts.
+* text=auto eol=lf

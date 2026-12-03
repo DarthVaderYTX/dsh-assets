@@ -4,6 +4,7 @@
 
 | 脚本 | 用途 |
 | --- | --- |
+| `doctor.mjs` | 跨平台环境自检：Node 版本、目录写权限、ffmpeg 是否可用 |
 | `new-project.mjs` | 在指定目录创建项目：按类型生成阶段文件夹、project.json、README、CHANGELOG |
 | `stage.mjs` | 查看项目状态、推进/回退阶段（写回 project.json 与 CHANGELOG） |
 | `artifact.mjs` | 创建或修订版本化产出（v<major>.r<revision>），维护 project.json 与 CHANGELOG |
@@ -14,10 +15,18 @@
 | `verify-data.mjs` | 校验 `data/images`：索引重复、文件夹缺失、meta 不一致、原图缺失 |
 | `lib/project.mjs` | 共享的类型/阶段定义与项目读写（内部模块） |
 
+## doctor.mjs
+
+```bash
+node scripts/doctor.mjs
+```
+
+输出平台/架构、Node 版本、skill 目录写权限与 ffmpeg 版本。Node < 18 或目录不可写时退出 1；缺 ffmpeg 只提示（仅 `assemble.mjs` 需要）。
+
 ## new-project.mjs
 
 ```bash
-node scripts/new-project.mjs --type tvc --path D:/work/acme-tvc --name "Acme 30s"
+node scripts/new-project.mjs --type tvc --path ./work/acme-tvc --name "Acme 30s"
 ```
 
 类型：`ugc-short`、`ugc-long`、`tvc`、`series`、`film`。创建 `00-brief` 到 `06-delivery` 七个阶段目录、`refs/`、`project.json`、`README.md`、`CHANGELOG.md`；目录非空时需加 `--force`。

@@ -40,6 +40,8 @@ whenToUse: 用户想用 AI 生成图片、配音/音乐/音效或视频，需要
 node scripts/new-project.mjs --type <ugc-short|ugc-long|tvc|series|film> --path <目录> --name "项目名"
 ```
 
+跨平台：脚本只依赖 Node 18+，Windows / macOS / Linux 通用；拼接成片的 `assemble.mjs` 另需 ffmpeg（可用 `FFMPEG_PATH` 指定）。环境不确定时先跑 `node scripts/doctor.mjs`。
+
 自动创建：
 
 ```text

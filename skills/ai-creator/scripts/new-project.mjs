@@ -5,14 +5,13 @@
  * in project.json by scripts/artifact.mjs.
  *
  * Usage:
- *   node scripts/new-project.mjs --type tvc --path D:/work/acme-tvc --name "Acme 30s"
+ *   node scripts/new-project.mjs --type tvc --path ./work/acme-tvc --name "Acme 30s"
  *   node scripts/new-project.mjs --type ugc-short --path ./my-short
  */
 
 import fs from "node:fs";
 import path from "node:path";
-
-const skillTypes = (await import("./lib/project.mjs")).TYPES;
+import { TYPES } from "./lib/project.mjs";
 
 const args = parseArgs(process.argv.slice(2));
 
@@ -37,9 +36,9 @@ if (!args.type || !args.path) {
   process.exit(2);
 }
 const type = String(args.type);
-const config = skillTypes[type];
+const config = TYPES[type];
 if (!config) {
-  console.error(`未知类型：${type}；可选：${Object.keys(skillTypes).join(" / ")}`);
+  console.error(`未知类型：${type}；可选：${Object.keys(TYPES).join(" / ")}`);
   process.exit(2);
 }
 
