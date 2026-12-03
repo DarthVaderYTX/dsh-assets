@@ -5,11 +5,14 @@
 | 脚本 | 用途 |
 | --- | --- |
 | `new-project.mjs` | 在指定目录创建项目：按类型生成阶段文件夹、project.json、README、CHANGELOG |
+| `stage.mjs` | 查看项目状态、推进/回退阶段（写回 project.json 与 CHANGELOG） |
 | `artifact.mjs` | 创建或修订版本化产出（v<major>.r<revision>），维护 project.json 与 CHANGELOG |
+| `assemble.mjs` | 按 `edl.json` 用 ffmpeg 自动拼接成片（剪辑、混音、烧字幕） |
 | `collect-images.mjs` | 从即梦探索页的 5 个图片子 tab 采集原图 + 提示词 + 参数，按作品一文件夹存放，默认每个子 tab 1 屏、自动去重 |
 | `check-source.mjs` | 检查数据源：列出分类与图片子 tab，抽样一页确认提示词/模型/原图链接仍可用 |
 | `check-docs.mjs` | 校验 skill 内 Markdown 的相对链接 |
 | `verify-data.mjs` | 校验 `data/images`：索引重复、文件夹缺失、meta 不一致、原图缺失 |
+| `lib/project.mjs` | 共享的类型/阶段定义与项目读写（内部模块） |
 
 ## new-project.mjs
 
@@ -38,6 +41,39 @@ node scripts/artifact.mjs --project . --list
 - 文件名：`<产出>.v<major>.r<revision>.<ext>`，从不覆盖已有文件。
 - 不带 `--mode` 且产出已存在时，打印当前版本并以退出码 2 结束——强制先与用户确认「更新当前版本」还是「新版本」。
 - `--mode update` 会复制上一版内容到新 revision，便于在其上修改。
+
+## stage.mjs
+
+```bash
+node scripts/stage.mjs --project .              # 当前阶段、产出、下一阶段
+node scripts/stage.mjs --project . --next --note "brief 通过"
+node scripts/stage.mjs --project . --goto 03-production --note "回退补镜头"
+```
+
+- 推进/回退都会写 `project.json` 与 `CHANGELOG.md`。
+- 当前阶段没有任何登记产出时，`--next` 会拒绝并要求加 `--force`。
+
+## assemble.mjs
+
+```bash
+node scripts/assemble.mjs --project .            # 读取 edl.json，输出 06-delivery/master.mp4
+node scripts/assemble.mjs --project . --dry-run  # 只打印 ffmpeg 命令
+```
+
+EDL 示例：
+
+```json
+{
+  "width": 1080, "height": 1920, "fps": 30,
+  "clips": [{"file": "03-production/shots/S01-01/take-01.mp4", "in": 0, "out": 3.2}],
+  "audio": [{"file": "04-post/audio/vo.mp3", "start": 0, "gain": 0}],
+  "music": [{"file": "04-post/audio/bgm.mp3", "gain": -15, "loop": true}],
+  "subtitles": "04-post/subtitles/subs.srt",
+  "output": "06-delivery/master.mp4"
+}
+```
+
+需要本机 `ffmpeg`（含 subtitles/libass）。剪辑时间线是数据，渲染是确定性执行：改节奏改 EDL，不手剪。
 
 ## collect-images.mjs
 

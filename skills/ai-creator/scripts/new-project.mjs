@@ -12,73 +12,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const TYPES = {
-  "ugc-short": {
-    label: "UGC 短视频",
-    stages: [
-      ["00-brief", "立项与 brief", ["brief.md"]],
-      ["01-development", "开发：钩子、脚本、分镜", ["hooks", "script", "storyboard"]],
-      ["02-preproduction", "视觉锚点：角色、风格", ["characters", "style"]],
-      ["03-production", "关键帧与镜头视频", ["keyframes", "shots"]],
-      ["04-post", "配音、音乐、字幕、封面、剪辑", ["audio", "subtitles", "cover", "edit"]],
-      ["05-review", "平台规则与终审", ["compliance.md", "qc.md"]],
-      ["06-delivery", "成片与发布包", ["master", "publish.md"]],
-    ],
-    gate: "平台规则/版权/广告标识",
-  },
-  "ugc-long": {
-    label: "UGC 长视频",
-    stages: [
-      ["00-brief", "立项与 brief", ["brief.md"]],
-      ["01-development", "研究、提纲、脚本、画面方案", ["research", "outline", "script", "shot-plan"]],
-      ["02-preproduction", "风格锚点与视觉母题", ["style", "characters"]],
-      ["03-production", "静帧与动态插入", ["visuals", "motion"]],
-      ["04-post", "旁白、音乐、字幕、章节、剪辑", ["audio", "subtitles", "chapters", "cover", "edit"]],
-      ["05-review", "事实核查与终审", ["fact-check.md", "qc.md"]],
-      ["06-delivery", "成片与发布包", ["master", "publish.md"]],
-    ],
-    gate: "事实核查/赞助披露/版权",
-  },
-  tvc: {
-    label: "TVC 广告",
-    stages: [
-      ["00-brief", "客户 brief", ["brief.md"]],
-      ["01-development", "策略、创意、脚本、故事板", ["strategy", "concepts", "script", "storyboard"]],
-      ["02-preproduction", "产品/场景资产与 animatic", ["assets", "animatic"]],
-      ["03-production", "成片镜头", ["shots"]],
-      ["04-post", "配音、音乐、剪辑与多版本", ["audio", "edit"]],
-      ["05-review", "合规与客户终审", ["compliance.md", "approval.md"]],
-      ["06-delivery", "Master 与平台版本", ["master", "deliver", "publish.md"]],
-    ],
-    gate: "PPM1/PPM2、客户签字、广告法",
-  },
-  series: {
-    label: "电视剧集",
-    stages: [
-      ["00-brief", "立项与 bible", ["bible.md", "brief.md"]],
-      ["01-development", "季弧线、分集大纲、试播集剧本", ["season-arc", "episodes", "scripts"]],
-      ["02-preproduction", "角色、场景、连续性", ["characters", "locations", "continuity.md"]],
-      ["03-production", "分镜、关键帧、样片镜头", ["storyboard", "keyframes", "shots"]],
-      ["04-post", "剪辑、配音、音乐、字幕", ["edit", "audio", "subtitles"]],
-      ["05-review", "送审包与平台审片", ["pitch", "compliance.md", "qc.md"]],
-      ["06-delivery", "样片与提案交付", ["master", "publish.md"]],
-    ],
-    gate: "剧本终审、平台审片、连续性",
-  },
-  film: {
-    label: "电影 / 概念片",
-    stages: [
-      ["00-brief", "概念与立项", ["concept.md", "brief.md"]],
-      ["01-development", "剧本、lookbook、分镜", ["script", "lookbook", "storyboard", "shot-list.md"]],
-      ["02-preproduction", "角色、场景、道具", ["characters", "locations", "props"]],
-      ["03-production", "关键帧与镜头视频", ["keyframes", "shots", "audio"]],
-      ["04-post", "剪辑、声音、调色", ["edit", "sound", "grade"]],
-      ["05-review", "技术 QC 与合规", ["qc.md", "compliance.md"]],
-      ["06-delivery", "Master、预告片、提案包", ["master", "teaser", "pitch"]],
-    ],
-    gate: "剧本终审、技术 QC、交付规范",
-  },
-};
+const skillTypes = (await import("./lib/project.mjs")).TYPES;
 
 const args = parseArgs(process.argv.slice(2));
 
@@ -103,9 +37,9 @@ if (!args.type || !args.path) {
   process.exit(2);
 }
 const type = String(args.type);
-const config = TYPES[type];
+const config = skillTypes[type];
 if (!config) {
-  console.error(`未知类型：${type}；可选：${Object.keys(TYPES).join(" / ")}`);
+  console.error(`未知类型：${type}；可选：${Object.keys(skillTypes).join(" / ")}`);
   process.exit(2);
 }
 

@@ -64,7 +64,22 @@ node scripts/new-project.mjs --type <ugc-short|ugc-long|tvc|series|film> --path 
 1. 说明本阶段要产出什么、用什么模型/参数。
 2. 生成 AI 产出并落盘（版本化，见下）。
 3. 与用户确认：通过 → 进入下一阶段；不通过 → 修改或重生成。
-4. 更新 `project.json` 的 `stage` 与 `CHANGELOG.md`，不跳阶段。
+4. 用脚本推进阶段，不手改 `project.json`：
+
+```bash
+node scripts/stage.mjs --project .                        # 当前阶段、产出数、下一阶段
+node scripts/stage.mjs --project . --next --note "brief 通过"
+node scripts/stage.mjs --project . --goto 03-production --note "回退补镜头"
+```
+
+当前阶段没有登记产出时 `--next` 会拒绝，确认要跳才加 `--force`；推进/回退自动写 `project.json` 与 `CHANGELOG.md`。
+
+5. 进入后期时，用 `scripts/assemble.mjs` 按 EDL 自动拼接，不手剪：
+
+```bash
+node scripts/assemble.mjs --project .            # 读 edl.json → 06-delivery/master.mp4
+node scripts/assemble.mjs --project . --dry-run  # 只看 ffmpeg 命令
+```
 
 ### 4. 版本规则（必须执行）
 
@@ -104,7 +119,7 @@ node scripts/artifact.mjs --project . --list
 
 ### 5. 恢复项目
 
-用户回到已有项目时，先读 `project.json` 与 `CHANGELOG.md`，报告：当前阶段、已完成产出及版本、待确认项，再继续推进。
+用户回到已有项目时，先跑 `node scripts/stage.mjs --project .` 读状态，再报告：当前阶段、已完成产出及版本、待确认项，然后继续推进。
 
 ## 三、先问清楚（不要直接生成）
 

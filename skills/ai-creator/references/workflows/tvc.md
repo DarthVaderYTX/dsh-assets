@@ -19,7 +19,7 @@
 | 4 产品/场景资产 | `assets/product-*.png`、`assets/scene-*.png` | 参考产品图生成，保持包装/Logo 准确 | 品牌方确认 |
 | 5 成片镜头 | `shots/S01/take-*.mp4` | 图生视频，每镜 2–3 条 | 导演/代理选片 |
 | 6 声音 | `audio/vo-*.wav`、`music.mp3`、`sfx/` | 配音 + 音乐 + 音效生成 | 客户试听 |
-| 7 剪辑与版本 | `edl-30s.json`、`edl-15s.json`、`edl-6s.json` + 成片 | AI 生成 EDL，ffmpeg 自动输出 | 代理/客户审片 |
+| 7 剪辑与版本 | `edl-30s.json`、`edl-15s.json`、`edl-6s.json` + 成片 | AI 生成 EDL，`scripts/assemble.mjs` 自动输出 | 代理/客户审片 |
 | 8 合规 | `compliance.md`（宣称、版权、肖像、平台规则） | AI 起草检查表，人工确认 | 法务/平台 |
 | 9 交付 | `deliver/master.mp4`、平台版本、字幕 | 自动转码与版本导出 | 媒介验收 |
 
@@ -58,7 +58,7 @@ Brief 必须写清：单一主张（one message）、目标人群、使用场景
 ### 7 版本与剪辑
 
 - 先出 30 秒主版，再从主版派生 15 秒与 6 秒：保留主张与产品露出，删次要信息。
-- 每个版本独立 EDL；ffmpeg 自动渲染，避免手工剪辑造成版本不一致。
+- 每个版本独立 EDL；`scripts/assemble.mjs` 自动渲染，避免手工剪辑造成版本不一致。
 - 输出横版 16:9、竖版 9:16（信息流）两套构图；竖版需要重新构图，不是简单裁切。
 
 ### 8 合规

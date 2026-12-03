@@ -18,7 +18,7 @@
 | 3 角色/场景 | `characters/*.png`（三视图+表情）、`locations/*.png` | 图像生成，固定描述与风格锚点 | 角色一致性验收 |
 | 4 分镜 | `storyboard/EP01/S01-01.png…` | 图像生成，按镜头表 | 分镜会通过 |
 | 5 关键帧 | `shots/S01-01/frame-*.png` | 图像生成，同角色/同场景 | 构图与光线一致 |
-| 6 预演/样片 | `animatic.mp4`、`pilot.mp4`（3–5 分钟） | 图生视频 + 配音 + 音乐，按 EDL 拼接 | 制片/平台看片 |
+| 6 预演/样片 | `animatic.mp4`、`pilot.mp4`（3–5 分钟） | 图生视频 + 配音 + 音乐，按 EDL 用 `scripts/assemble.mjs` 拼接 | 制片/平台看片 |
 | 7 声音 | `audio/vo/`、`music/`、`sfx/` | 配音、音乐、音效生成 | 混音验收 |
 | 8 送审包 | `pitch/`（bible、剧本、样片、字幕、物料） | 汇总以上 AI 产出，AI 生成提案文档 | 平台/审查 |
 

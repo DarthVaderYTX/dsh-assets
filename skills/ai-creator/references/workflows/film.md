@@ -19,7 +19,7 @@
 | 4 角色/场景 | `characters/`、`locations/`（三视图+主参考） | 图像生成，固定描述 | 一致性验收 |
 | 5 关键帧 | `shots/S01-01/frame-*.png` | 图像生成，每镜 4–8 张 | 构图/光线/角色一致 |
 | 6 镜头视频 | `shots/S01-01/take-*.mp4` | 图生视频，每镜 2–5 条 | 无闪烁/形变，动作完整 |
-| 7 剪辑 | `edl.json` + `edit-v1.mp4` | AI 生成 EDL，ffmpeg 自动拼接 | 粗剪节奏成立 |
+| 7 剪辑 | `edl.json` + `edit-v1.mp4` | AI 生成 EDL，`scripts/assemble.mjs` 自动拼接 | 粗剪节奏成立 |
 | 8 声音 | `audio/vo/`、`music/`、`sfx/` | 配音、音乐、音效生成 | 混音验收 |
 | 9 调色/QC | `grade.md` + `final.mp4` | AI 给调色方案与 LUT 参数；自动检查闪烁/黑帧/响度 | 技术 QC 通过 |
 | 10 交付 | `master.mp4`、`teaser.mp4`、`pitch/` | 自动转码 + AI 提案文档 | 交付验收 |
@@ -53,7 +53,7 @@
 
 ### 7 剪辑
 
-- AI 生成 EDL：镜头顺序、入出点、转场、声音轨；ffmpeg 按 EDL 自动拼接。
+- AI 生成 EDL：镜头顺序、入出点、转场、声音轨；`scripts/assemble.mjs` 按 EDL 自动拼接。
 - 粗剪先验证叙事，细剪调节奏：动作镜头短、情绪镜头长；切点落在动作完成处。
 - 需要补镜头回阶段 5/6，不用剪辑硬凑。
 

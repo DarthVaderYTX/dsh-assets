@@ -20,7 +20,7 @@
 | 5 镜头视频 | `shots/S01-01/take-01.mp4`（每镜 2–3 条） | 图生视频，单镜 3–5s | 动作完整、无闪烁/形变 |
 | 6 声音 | `audio/vo.mp3`、`audio/bgm.mp3`、`audio/sfx/*.wav` | 配音 TTS + 音乐生成 + 音效生成 | 人声清晰、音乐不抢、卡点 |
 | 7 字幕/封面 | `subs.srt`、`cover.png`、`title.md` | AI 转写/翻译字幕；封面图生成 | 无错字、封面可读 |
-| 8 组装 | `edl.json` + `final.mp4` | AI 生成剪辑决策表，ffmpeg 按表自动拼接 | 时长/画幅/音画同步 |
+| 8 组装 | `edl.json` + `final.mp4` | AI 生成剪辑决策表，`scripts/assemble.mjs` 按表自动拼接 | 时长/画幅/音画同步 |
 | 9 发布包 | `publish.md`（标题/标签/文案/发布时间） | 对话生成 | 合规、有 CTA |
 
 ## 各阶段做法
@@ -61,7 +61,7 @@
 
 ### 8 组装（确定性执行）
 
-AI 输出 `edl.json`：镜头顺序、入出点、配音/音乐/字幕轨道、转场。用 ffmpeg 按 EDL 拼接，**不做人工剪辑判断**；需要改节奏就改 EDL 重新生成。
+AI 输出 `edl.json`：镜头顺序、入出点、配音/音乐/字幕轨道、转场。用 `scripts/assemble.mjs` 按 EDL 拼接，**不做人工剪辑判断**；需要改节奏就改 EDL 重新生成。
 
 ```json
 {

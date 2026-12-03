@@ -28,11 +28,14 @@ skills/ai-creator/
 ├── scripts/
 │   ├── README.md                 # 脚本清单与约定（所有代码都在 scripts/ 内）
 │   ├── new-project.mjs           # 按类型创建项目骨架
+│   ├── stage.mjs                 # 项目状态与阶段推进
 │   ├── artifact.mjs              # 版本化产出（v.major.r.revision）
+│   ├── assemble.mjs              # 按 edl.json 用 ffmpeg 自动拼接
 │   ├── collect-images.mjs        # 即梦探索图片采集器（零依赖，Node 18+）
 │   ├── check-source.mjs          # 检查数据源与图片子 tab
 │   ├── check-docs.mjs            # 相对链接校验
-│   └── verify-data.mjs           # 数据一致性校验
+│   ├── verify-data.mjs           # 数据一致性校验
+│   └── lib/project.mjs           # 共享类型/阶段定义
 ├── references/
 │   ├── image.md                  # 图片提示词、模型、参数、失败修复
 │   ├── audio.md                  # 音乐/配音/音效与混音
@@ -112,7 +115,20 @@ node scripts/new-project.mjs --type tvc --path D:/work/acme-tvc --name "Acme 30s
 
 ### 阶段推进
 
-从 `00-brief` 开始，一次一个阶段：生成 AI 产出 → 确认 → 更新 `project.json` 的 `stage` → 进入下一阶段；未过门禁不跳步。
+从 `00-brief` 开始，一次一个阶段：生成 AI 产出 → 确认 → 推进阶段 → 进入下一阶段；未过门禁不跳步。
+
+```bash
+node scripts/stage.mjs --project .                        # 状态：当前阶段、产出、下一阶段
+node scripts/stage.mjs --project . --next --note "brief 通过"
+node scripts/stage.mjs --project . --goto 03-production --note "回退补镜头"
+```
+
+后期用 EDL 自动拼接，不手剪：
+
+```bash
+node scripts/assemble.mjs --project .            # edl.json → 06-delivery/master.mp4
+node scripts/assemble.mjs --project . --dry-run
+```
 
 ### 版本规则
 
