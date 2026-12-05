@@ -1,0 +1,48 @@
+{
+  "name": "ai-creator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AI Creator — multimodal content studio: image, audio, and video workflows, versioned project stages, and a Jimeng reference library.",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "src/host/**/*.js",
+    "skills/ai-creator/SKILL.md",
+    "skills/ai-creator/README.md",
+    "skills/ai-creator/references/**/*.md",
+    "skills/ai-creator/templates/**/*.md",
+    "skills/ai-creator/scripts/**/*.mjs",
+    "skills/ai-creator/scripts/**/*.md",
+    "skills/ai-creator/data/README.md",
+    "skills/ai-creator/data/images/index.json",
+    "skills/ai-creator/data/images/*/meta.json",
+    "skills/ai-creator/data/images/*/README.md"
+  ],
+  "engines": {
+    "dsh": ">=0.2.0 <0.3.0"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test/smoke.mjs && node test/panel-contract.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  }
+}

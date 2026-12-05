@@ -108,6 +108,7 @@ skill 附带的脚本、模板、参考资料放在同一目录下按用途分�
 | `code-style` | skill | [skills/code-style](skills/code-style) | 所有写代码场景的规范基线：项目/团队代码按 Google / Microsoft / Meta / Amazon 官方规范（先问选哪家，未覆盖时告知并给替代），一次性脚本与自动化小工具按轻量脚本基线（单文件可跑、`--help`/`--dry-run`、跨平台路径、安全与幂等、smoke 验证），存量代码跟随仓库与邻近风格；优先服从仓库既有配置，偏离需说明；官方原文已按公司归档到 references/<公司>/sources/，可离线检索。 |
 | `render-charts` | skill | [skills/render-charts](skills/render-charts) | 文档图表与交互表格：一份 YAML/JSON 配置（或直接吃 CSV）用 Node.js + Apache ECharts 6 生成可交互 HTML、可嵌 Markdown/HTML 的片段、或进 Word/PPT/PDF 的静态 SVG/PNG；支持折线/面积/柱/分组/堆叠/排名/散点/气泡/环形/饼图/热力/瀑布/双轴/时间轴，以及可排序、搜索、分页、看合计、条件着色、数据条与 CSV 导出的表格（图表也可用 `data_table: true` 把底层数据表直接展开在卡片里）；内置四套分类色板（feishu / frost / editorial / vivid，默认 feishu：取自飞书《数据可视化设计指南》的 DS 默认分类色板 14 色，并按其取值顺序色板、发散色板与 Danger/Warning/Success/Info 功能色）与文档排版、深浅色切换、数据表与图片导出，并做标题、单位、口径、来源、柱状基线截断等文档级检查；ECharts 随 skill 分发（Apache-2.0），无需 npm install，静态 SVG 走 ECharts SSR、PNG 用本机无头浏览器 |
 | `dsh-perf-profiler` | plugin | [plugins/dsh-perf-profiler](plugins/dsh-perf-profiler) | 把 hook 监听器与工具执行体的耗时可归因到插件/hook 点/工具/单次调用；支持实时报告与离线 JSONL 分析 |
+| `ai-creator` | plugin | [plugins/ai-creator](plugins/ai-creator) | 左侧栏 AI 创作**只读工作台**：展示当前项目与 7 阶段进度、各阶段产出清单（text/media/collection 状态与版本、文本/图片/视频/音频/目录预览；文本产出可编辑并保存为新版本，不覆盖当前文件）、当前阶段建议与最近变更；选中项目会写入 agent 上下文指针，配合 skill 的 `context.mjs` 让对话直接接上项目；参考作品页浏览即梦采集的 106 个作品（提示词/参数/作者/来源，支持筛选与参数一键复制）；创作通过对话 + skill 脚本完成（`artifact --from` 登记外部文件、`--manifest` 登记目录、`handoff` 出外部工具交接包），右键项目可打开目录位置或删除项目（二次确认）；另有「配置中心」页签配置项目目录、参考数据目录、缩略图宽度、参考页大小、文本默认保存方式，以及图片/音频/视频生成各自的子代理模型（从 DSH 可选模型中选择）与 MiniMax 引擎/API 参数；对话中调用 `media_agent` 即可由对应子代理完成生成并自动登记（项目内保存副本），主对话模型不变；面板不创建/登记/推进；skill 随插件分发并在加载时注册、卸载时注销 |
 | `work-clock` | plugin | [plugins/work-clock](plugins/work-clock) | 浮窗工作时钟：打卡工时（下班 = 打卡 + 9 小时）、天气、今日飞书日程，临近日程 10/5/1 分钟与午餐/晚餐/会议开始时提醒 |
 | `dsh-autoeval` | plugin | [plugins/dsh-autoeval](plugins/dsh-autoeval) | 左侧栏 AutoEval 面板：四阶段评测流水线（Scraping 抓取 → Annotation 标注 → Metrics 指标 → Reporting 报告），模板只排阶段（四个预置阶段相对顺序固定、可插自定义阶段、拖拽排序），各阶段用哪个执行模块、参数多少在提交任务时为每个组单独决定；提交任务时配 Control + 多个 Treatment 组，每组独立设定各阶段的实现与参数、可折叠查看，报告出组间对比；三个页签分别是「评测任务」（按模板提交——模板用带关键词过滤的下拉选、筛选、重跑、删除，点进去看指标、可折叠的分阶段进度、逐条结果与报告）、「Queryset」（JSONL / CSV / XLSX / 飞书表格 / 飞书智能表格导入，可增删改；依赖本机 lark-cli 读飞书）与「任务模板」（模板即 `templates/<id>.yaml`，点进去默认只读、点「编辑」才改，内置只能复制；提交任务与保存模板都会先二次确认）；插件有独立工作区（`storages/autoeval`：config.yaml + templates/ + querysets/ + runs/），面板顶部显示路径并可复制/打开/改配置；内置 WebSearchTool 检索覆盖模板，报告与逐条结果落盘 |
 | `footprint` | plugin | [plugins/footprint](plugins/footprint) | 左侧栏 FootPrint 面板：CesiumJS 3D 地球（本地随插件分发，无需 CDN / ion token），输入城市、地标或地址即飞抵定位；默认按用户当地时间用 SunLight 呈现昼夜，区域级叠加 NASA 夜间灯光、城市近景改用高清 Esri 夜面，顶栏显示本地时间；放大时自动淡入 Esri World Imagery 卫星细节层并由 Cesium 按屏幕误差选择瓦片层级，画布按设备像素比渲染，缩回全球视角则回到 Natural Earth II；鼠标移动、拖拽和缩放时实时显示光标下经纬度与 Nominatim 反向地理编码的详细地区名；点击推荐景点时在球面高亮区域并浮出可加入行程/打开原页的交互卡片；宿主经 Nominatim / Photon 检索并通过 Wikipedia 摘要与 geosearch 返回地点介绍；推荐 Provider 按类别/服务商组织：景点来自马蜂窝，餐饮来自马蜂窝 + OpenStreetMap，住宿来自 OpenStreetMap，Provider 注册表预留携程、小红书或官方 API；可创建多个本地持久化行程，把景点/餐饮/住宿逐项加入并按类别管理；内置 16 个目的地的离线导览与双语界面，支持 Windows 系统代理 |
@@ -124,6 +125,8 @@ skill 附带的脚本、模板、参考资料放在同一目录下按用途分�
   ```bash
   ln -s "$PWD/skills/<name>" ~/.dsh/skills/<name>
   ```
+
+  skill 也可以内嵌在插件里（见 `plugins/ai-creator/skills/`）：这种资产按插件安装，由插件在加载时注册为 runtime skill，不再单独软链到 `~/.dsh/skills`。
 
   插件不比 skill，需要装进 profile 才生效：
 

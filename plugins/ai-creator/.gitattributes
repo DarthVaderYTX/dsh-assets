@@ -1,0 +1,3 @@
+# Keep plugin sources LF so the client bundle and host modules stay diffable
+# and the bundled skill's shebangs work on macOS/Linux checkouts.
+* text=auto eol=lf

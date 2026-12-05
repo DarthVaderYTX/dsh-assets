@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="AI Creator studio mark">
+  <rect x="4" y="4" width="56" height="56" rx="15" fill="#ffffff" stroke="#111827" stroke-width="2.5"/>
+  <rect x="15" y="21" width="30" height="24" rx="4" fill="none" stroke="#111827" stroke-width="2.6" stroke-linejoin="round"/>
+  <circle cx="23" cy="29" r="2.6" fill="#f5a623"/>
+  <path d="M17.5 42.5 25 34.5l5.4 5.6 4.2-4.1 5.9 6.5" fill="none" stroke="#111827" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M47 12.5c.9 3.9 1.9 4.9 5.8 5.8-3.9.9-4.9 1.9-5.8 5.8-.9-3.9-1.9-4.9-5.8-5.8 3.9-.9 4.9-1.9 5.8-5.8Z" fill="#7c5cff"/>
+  <circle cx="50.5" cy="31.5" r="2.1" fill="#7c5cff"/>
+</svg>
