@@ -1,6 +1,6 @@
 {
   "name": "dsh-perf-profiler",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "Attribute hook-listener and tool-body execution time to the plugin that owns it, without patching the harness.",
   "license": "MIT",
@@ -16,7 +16,8 @@
     "README.md"
   ],
   "scripts": {
-    "analyze": "node scripts/analyze.mjs"
+    "analyze": "node scripts/analyze.mjs",
+    "test": "node test/launch.mjs"
   },
   "dsh": {
     "bundle": {
@@ -24,6 +25,6 @@
     }
   },
   "engines": {
-    "dsh": ">=0.2.0 <0.3.0"
+    "dsh": "^0.3.0-rc.2"
   }
 }
