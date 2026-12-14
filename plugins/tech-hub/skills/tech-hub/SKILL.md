@@ -144,6 +144,7 @@ API 使用 DSH 本地连接鉴权。浏览器中的同源请求会自动携带�
 - 只有配置在 `outputs` 中的文件才能被下游引用。
 - 阶段**不保存**“谁给我值”：输入与参数的来源由模板在引用阶段时绑定（见 2.3）。
 - `id` 必须唯一且非空；编辑阶段后，所有引用它的模板立即生效。
+- **宿主的保存校验**：新增或修改阶段时，与编辑器使用同一套规则——输出路径不能越界、端口名不能与内置变量冲突、命令占位符必须合法且命令非空；不满足时 `PUT /state` 返回 400（`error.details` 列出全部问题）。加载旧数据只做规范化（丢弃非法端口/输出），不阻塞。
 
 #### 提交文件 / 文件夹（asset）
 
@@ -219,7 +220,7 @@ Content-Type: application/json
 - `stages[].inputs` 为阶段声明的每个输入提供来源；`inputs[].name` 必须与阶段声明的输入同名。
 - `stages[].parameters` 为阶段声明的每个参数提供来源；`source` 为 `null` 表示使用阶段默认值。
 - 阶段按数组顺序串行执行；下游只能引用前面的阶段，不能形成循环。
-- 同一个模板里一个阶段最多出现一次。
+- 同一个模板里一个阶段最多出现一次；重复引用会被去重（保留第一次出现）。
 
 #### 取值来源（source）
 
@@ -233,14 +234,14 @@ Content-Type: application/json
 - `kind: "parameter"`：取**前面某个阶段**解析后的参数值。
 - `kind: "global"`：取模板全局参数（任务分组可以覆盖）。
 - 三种来源之外的写法无效；来源必须指向前面的阶段（`stageId` 是 `stages[].id`，不是阶段库 id），或模板已声明的全局参数 key。
-- **类型必须兼容**：目标端口是 `string` 时接受任何来源；否则来源类型必须与端口类型一致（`file→file`、`directory→directory`、`number→number`…）。全局参数一律视作 `string`。
-- **必填输入**（`required !== false`）必须绑定；可选输入可以留空，未绑定时命令里的 `@@名称@@` 保持原样。
+- **类型必须兼容**：目标端口是 `string` 时接受任何来源；否则来源类型必须与端口类型一致（`file→file`、`directory→directory`、`number→number`…）。全局参数按声明的 `type` 参与校验（`string` 全局不能喂 `file`/`directory`/`number`）。宿主与编辑器使用同一规则。
+- **必填输入**（`required !== false`）必须绑定；可选输入可以留空，未绑定时命令里的 `@@名称@@` 保持原样。模板本身可以暂时保留未绑定的必填输入（例如阶段新增输入后）：模板保存成功，但引用它的任务在 **`POST /runs` 启动时会被 400 拒绝**（`required input "…" is unbound`），运行引擎也会在准备输入时让阶段失败。
 - 不合法、类型不兼容或找不到的来源会在保存时被清空：输入变回未绑定（`source: null`，需要重新选择），参数回退到默认值。
 
 #### 全局参数
 
 - `key` 必须是 `[A-Za-z_][A-Za-z0-9_]*`；同一模板内不能重复。
-- `type`：`string|number|boolean|json`，默认 `string`；`defaultValue` 必须符合类型（number 要能转数字，boolean 为 true/false/1/0，json 要能解析）。
+- `type`：`string|number|boolean|json`，默认 `string`；`defaultValue` 必须符合类型（number 要能转数字，boolean 为 true/false/1/0，json 要能解析；空串表示未设置，允许）。新增/修改模板时默认值不匹配会被宿主 400 拒绝，编辑器也会阻止保存。
 - 在阶段命令/参数中使用 `{{KEY}}`；运行时会替换为该组配置的值（任务分组可以覆盖默认值）。
 - 全局参数也是一类来源：`{ "kind": "global", "name": "KEY" }`。它的类型参与绑定的类型校验（`number` 全局只能喂 `number`/`string` 端口，`string` 全局不能喂 `file`/`directory`/`number`）。
 - 阶段输入/参数/输出名与全局 key 分属两套占位符（`@@` / `{{ }}`），同名也不冲突。
@@ -313,10 +314,20 @@ Content-Type: application/json
 - 必须有且只有一个 `control` 组；可以有 0 个或多个 `treatment` 组。
 - 数据集由**分组引用的模板**决定（模板的 `datasetId`），任务本身不再选数据集；旧任务的 `task.datasetId` 只在模板没有声明数据集时作为回退。
 - `parameters` 是该组的全局参数值；缺失的 key 会在启动运行时用模板默认值补齐。值应按模板里声明的类型填写（`number`/`boolean`/`json` 会在 UI 保存时校验）。
-- `stageConfigs` 是**解析后的快照**：把模板引用的阶段从阶段库展开，复制 `name`、`command`（单条命令字符串）、`outputs`，以及每个输入/参数的绑定 `inputs` / `parameters`（参数带 `defaultValue`），并保留模板实例 id 作为 `stageId`。
+- `stageConfigs` 是**解析后的快照**：把模板引用的阶段从阶段库展开，复制 `name`、`command`（单条命令字符串）、`timeoutSec`、`libraryStageId`、`assetKind`/`assetName`、`outputs`，以及每个输入/参数的绑定 `inputs` / `parameters`（参数带 `defaultValue`，输入保留声明时的 `type` 与 `required`），并保留模板实例 id 作为 `stageId`。
+- `POST /runs` 会先校验：任务必须有分组、每个分组至少一个阶段、快照里 `required: true` 的输入必须已绑定；不满足时返回 400 且不会创建 run。
+- 快照的 `libraryStageId` 缺失时，宿主回退到该分组模板中对应 `stageId` 的阶段库 id；`assetKind`/`assetName` 缺失时参考阶段库当前值。任务创建后阶段或其提交文件被删除/清空时，该任务运行会明确失败（阶段报告“提交的文件不存在”），不会悄悄改在任务工作目录执行。提交的文件本身不复制进快照：运行时从阶段文件夹读取，因此替换阶段提交文件会影响之后的新运行（快照只保存元数据）。
 - `stageConfigs[].inputs[].source` / `parameters[].source` 的 `stageId` 指向同一个 group 内上游阶段的 `stageConfigs[].stageId`；`kind: "global"` 指向该组 `parameters` 里的 key。
 - 旧任务的 `stageConfigs[].inputRefs` 仍然有效（运行引擎继续支持），新任务不再生成它。
 - `cwd` 为空时使用 DSH 默认工作目录；否则为绝对路径或相对于默认目录的路径。
+
+### 2.5 规模与限制
+
+- 请求体：`PUT /state` 等 JSON ≤ 64MB；`/stage-assets` ≤ 96MB（原始提交 ≤ 64MB）；导入 ZIP ≤ 512MB，解压总量同样受限，最多 20000 个条目。
+- 阶段提交：≤ 1000 个文件、≤ 64MB；`kind: "file"` 只能是一个位于根目录的文件（不支持子目录路径）。
+- 阶段端口：输入/参数各 40 个、输出 20 个；模板全局参数 60 个；模板引用 60 个；阶段库 500 个；任务每组阶段 60 个。
+- 命令 ≤ 12,000 字符；`timeoutSec` 上限 86,400 秒；单阶段日志最多保留最后 160,000 字符。
+- 运行记录保留最近 20 条（`MAX_RUNS`）；输出列表最多 2000 个文件；单个输出文件预览/下载上限 32MB（超过返回 413，`.html/.htm/.svg/.xml` 以纯文本返回）。
 
 ---
 
@@ -447,6 +458,8 @@ async function saveState(mutator) {
 - 被移除的任务对应的 runs 会被删除，活跃运行会被停止。
 - `stages` 省略时保留现有阶段库（旧客户端不会误删）；显式传 `[]` 会清空阶段库，并从所有模板里移除对应阶段。
 - 保存后检查返回的阶段/模板/任务/数据集 ID，确认没有被校验丢弃。
+- 阶段/模板的语义问题（非法命令占位符、内置名冲突、越界输出路径、非法全局默认值）会让 `PUT /state` 返回 **400**，`error.details` 列出全部问题；未修改的旧数据不会因此被阻塞。
+- 保存是“先更新内存、再落盘”：落盘失败时响应仍为 200，但会带 `saveError` 字符串（`GET /state` 同样暴露）。agent 必须检查 `result.saveError`，不能只看 HTTP 状态；下一次成功保存后才会清空。
 
 ---
 
@@ -668,16 +681,23 @@ const group = {
       if (!stage) throw new Error(`阶段不存在：${entry.stageId}`);
       return {
         stageId: entry.id,
+        libraryStageId: stage.id,
         name: stage.name,
         command: stage.command,
+        timeoutSec: stage.timeoutSec || 0,
+        assetKind: stage.assetKind || '',
+        assetName: stage.assetName || '',
         inputs: (stage.inputs || []).map((declaration) => ({
           id: declaration.id,
           name: declaration.name,
+          type: declaration.type || 'string',
+          required: declaration.required !== false,
           source: (entry.inputs || []).find((binding) => binding.name === declaration.name)?.source || null
         })),
         parameters: (stage.parameters || []).map((declaration) => ({
           id: declaration.id,
           name: declaration.name,
+          type: declaration.type || 'string',
           defaultValue: declaration.defaultValue,
           source: (entry.parameters || []).find((binding) => binding.name === declaration.name)?.source || null
         })),
@@ -789,6 +809,10 @@ await fetch('/techhub/api/runs/' + runId + '/stop', { method: 'POST' });
 await fetch('/techhub/api/runs/' + runId, { method: 'DELETE' });
 ```
 
+删除记录的同时会删除 `runs/<run-id>/` 结果目录；之后的导出/导入不会复活已删除的运行。保存状态时移除任务也会一并删除它名下运行的记录和目录。
+
+只保留最近 20 条运行记录（`MAX_RUNS`）：更早的记录会被裁剪，其结果目录留在 workspace 中，但不会再被列出或导出。
+
 ### 导出结果
 
 ```js
@@ -836,9 +860,11 @@ await fetch('/techhub/api/open-folder', {
 ```
 
 - 只传 `datasetId`：打开数据集目录
-- 只传 `runId`：打开运行根目录
+- 只传 `libraryStageId`：打开阶段文件夹（含 `files/`）
+- 只传 `templateId`：打开模板文件夹
+- 传 `runId`：打开运行根目录
 - 传 `runId + groupId`：打开分组目录
-- 传 `runId + stageId`：打开阶段目录
+- 传 `runId + stageId`：打开阶段目录（`stageId` 是阶段实例 id，如 `group-id:instance-id`）
 
 此操作会打开系统文件管理器，除非用户要求，否则不要自动调用。
 
@@ -928,7 +954,8 @@ await fetch('/techhub/api/workspace', {
 ```
 
 - 路径必须是绝对路径；空字符串表示恢复默认。
-- 修改后只影响未来运行；已有结果保留在原路径。
+- 切换到另一个已含 TechHub manifest 的目录时，会加载该项目的数据集/阶段/模板/任务与 runs；manifest 损坏、或目录里存在 TechHub 文件夹但缺 manifest 时返回 400，不会覆盖目标。
+- 切换到空目录或普通目录时保留当前目录对象，之后保存会写入新目录；已有结果保留在原路径。
 
 ### 导出 workspace
 
@@ -938,8 +965,8 @@ GET /techhub/api/workspace/export?includeTasks=1
 ```
 
 - 返回 ZIP。
-- `includeTasks=0`（默认）：导出数据集、模板、workspace manifest 以及 workspace 下的脚本/资源文件；**不导出任务和 runs**。
-- `includeTasks=1`：额外导出任务定义和整个 `runs/` 目录。
+- `includeTasks=0`（默认）：导出数据集、阶段、模板、workspace manifest 以及 workspace 下的脚本/资源文件；**不导出任务和 runs**。
+- `includeTasks=1`：额外导出任务定义和当前运行记录对应的 `runs/` 目录（已删除/被裁剪运行的目录不会导出）。
 - 导出始终包含当前 workspace 下除 `runs/` 外的文件，因此脚本和代码应放在 workspace 内。
 
 ### 导入 workspace
@@ -950,8 +977,9 @@ Content-Type: application/zip
 Body: ZIP
 ```
 
+- 导入会先校验 ZIP（含校验和与解压总量限制）与全部目标路径（越界、非法文件名返回 400），再写入；校验失败不会改动当前目录对象。
 - 导入会**替换当前 workspace 的项目内容**：
-  - 数据集和模板按 bundle 替换。
+  - 数据集、阶段和模板按 bundle 替换。
   - 如果 bundle 的 `includeTasks` 为 true，任务和 runs 也替换。
   - 如果未包含任务，当前任务和 runs 会被清空。
 - 导入前必须先停止所有活跃运行。
@@ -968,8 +996,8 @@ POST /techhub/api/workspace/reset
 
 - 停止活跃运行
 - 清空所有任务和 runs
-- 删除当前 workspace 下的 `run-*` 目录
-- 保留 datasets 和 templates
+- 删除当前 workspace 下的 `run-*` 目录（`runs/` 下用户自己的其它文件保留）
+- 保留 datasets、stages 和 templates
 
 除非用户明确要求，否则绝不要调用。
 
@@ -1065,6 +1093,9 @@ Content-Type: application/json
 - **运行报“提交的文件不存在”**：阶段声明了 `assetKind`，但 `stages/<名称>__<id>/files/` 被删除或从未保存；重新上传并保存阶段即可。
 - **阶段一直不结束**：给阶段设置 `timeoutSec`（秒，0 = 不限制），超时后宿主会终止进程树并把阶段标记失败（`timedOut: true`）。
 - **改了阶段但模板没变**：模板只存引用与绑定，阶段编辑（含默认值）会立即影响模板；如果任务里没变，是因为任务用的是 `stageConfigs` 快照，可以「从模板重新生成」或重新创建任务。
-- **运行失败但看不到日志**：检查 run 的 `groups[].stages[].stderr`，以及 `groups/<group>/stages/<stage>.stderr.log`。
+- **运行失败但看不到日志**：检查 run 的 `groups[].stages[].stderr`，以及 `groups/<group>/stages/<stage>/stderr.log`。
+- **`POST /runs` 返回 400 “required input … is unbound”**：任务快照里的必填输入没有绑定（通常是阶段新增输入后模板未更新）；回到模板补上绑定并重新生成/创建任务。
+- **`PUT /state` 返回 400**：新增/修改的阶段或模板有语义问题；看 `error.details` 逐项修复（旧数据未修改时不受影响）。
+- **workspace manifest 损坏**：启动时会把损坏文件备份为 `techhub-workspace.json.corrupt-<时间戳>`，不会自动清理目录；修复或导入后重新保存即可。
 - **`PUT /state` 后其他数据消失**：请求只带了部分数组。必须提交完整的 `datasets`、`stages`、`templates`、`tasks`。
 - **运行中的 run 无法删除**：先 `POST /runs/:id/stop`。

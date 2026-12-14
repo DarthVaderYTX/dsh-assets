@@ -1,7 +1,7 @@
 ---
 name: human-intelligence
-description: Operate the HumanIntelligence annotation workbench: datasets, annotation tasks, annotation tools, task configuration, annotation results, media, export, and the supported data formats.
-whenToUse: Use when creating, inspecting, editing, deleting, configuring, annotating, or exporting HumanIntelligence datasets, annotation tasks, or annotation tools, or when explaining the plugin data formats and task options.
+description: "Operate the HumanIntelligence annotation workbench: datasets, annotation tasks, annotation tools, task configuration, annotation results, media, export, and the supported data formats."
+whenToUse: "Use when creating, inspecting, editing, deleting, configuring, annotating, or exporting HumanIntelligence datasets, annotation tasks, or annotation tools, or when explaining the plugin data formats and task options."
 ---
 
 # HumanIntelligence annotation workbench
@@ -184,7 +184,7 @@ Image and video items need an uploaded media reference. Upload the file first wi
 }
 ~~~
 
-Media items are validated against the uploaded file on disk. Only image and video MIME types are accepted.
+Media items are validated against the uploaded file on disk, including a matching image/video extension and MIME type.
 
 ### Web ranking item format
 
@@ -381,7 +381,7 @@ Media:
 
 - Upload image/video.
 - Read media with Range.
-- Media is deleted with its item, dataset, or task as applicable.
+- Media is deleted with its item or dataset only when no other item references the same file; deleting a task keeps its dataset and media.
 
 ## Recommended workflows
 

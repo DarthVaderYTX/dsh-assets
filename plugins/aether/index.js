@@ -294,7 +294,12 @@ async function importWorkspaceBundle(bundle) {
     await fsp.writeFile(target, file.buffer);
   }
   state.modules = await materializeModules(dataDir(), state.modules);
-  await materializeGraphs(dataDir(), state.graphs, (graph) => graphUsage(state, graph.id).length > 0);
+  const importedUsage = usageFor(state);
+  await materializeGraphs(
+    dataDir(),
+    state.graphs,
+    (graph) => importedUsage.modulesUsingGraph(graph.id).length > 0,
+  );
   state.updatedAt = Date.now();
   await writeState(state);
   await writeWorkspaceManifest(dataDir(), bundle.manifest || {});
@@ -548,11 +553,14 @@ async function loadState() {
   stateCache.modules = await materializeModules(dataDir(), stateCache.modules);
   const changed = stateCache.modules.some((module, index) => module.assetPath !== assetPaths[index]);
   if (changed) await writeState(stateCache);
+  const loadedUsage = usageFor(stateCache);
   await materializeGraphs(
     dataDir(),
     stateCache.graphs,
-    (graph) => graphUsage(stateCache, graph.id).length > 0,
+    (graph) => loadedUsage.modulesUsingGraph(graph.id).length > 0,
   );
+  // 资源目录已经落盘后，暂存区里放久了的目录就一定是被放弃的草稿文件。
+  await pruneStaleUploads().catch(() => {});
   return stateCache;
 }
 
@@ -651,14 +659,6 @@ function summarizeRun(run, { detail = false } = {}) {
   };
 }
 
-function summarizeRunLight(run) {
-  const summary = summarizeRun(run);
-  return {
-    ...summary,
-    nodes: summary.nodes.map(({ stdoutTail, stderrTail, ...node }) => node),
-  };
-}
-
 async function persistRun(run) {
   await fsp.mkdir(run.dir, { recursive: true });
   const file = path.join(run.dir, 'run.json');
@@ -731,6 +731,13 @@ async function recoverInterruptedRuns() {
 const activeRuns = new Map();
 const executorRegistry = new Map();
 
+/** 活跃运行读内存里的记录；已结束（或来自其它进程）的运行从磁盘读取。 */
+async function resolveRun(id) {
+  const active = activeRuns.get(id);
+  if (active && active.run) return active.run;
+  return readRunFromDisk(id);
+}
+
 function clampConcurrency(value) {
   const number = Number(value);
   if (!Number.isFinite(number)) return 3;
@@ -776,8 +783,10 @@ async function startExperiment(input = {}) {
   const draft = input.graph && typeof input.graph === 'object' ? normalizeGraph(input.graph) : null;
   const graph = draft || state.graphs.find((item) => item.id === input.graphId);
   if (!graph) throw httpError(404, `实验不存在：${input.graphId || '（空）'}`);
+  // 旧连线可能只带 from/to；校验与执行前补齐默认端口，和保存时的处理保持一致。
+  hydrateGraphPorts(graph, state.modules);
   if (graph.id) {
-    const referencedBy = graphUsage(state, graph.id);
+    const referencedBy = usageFor(state).modulesUsingGraph(graph.id);
     if (referencedBy.length) {
       throw httpError(
         400,
@@ -856,7 +865,6 @@ async function startExperiment(input = {}) {
       stderrTail: '',
     };
   });
-  const byPath = new Map(nodes.map((node) => [node.path, node]));
   const usedDirNames = new Set();
   for (const node of nodes) {
     const base = (safeSegment(node.path) || 'node').slice(0, 100);
@@ -870,44 +878,13 @@ async function startExperiment(input = {}) {
     usedDirNames.add(dirName);
     node.dirName = dirName;
   }
-  const runEdges = Array.isArray(plan.edges)
-    ? plan.edges.map((edge, index) => ({
-        id: `e-${index + 1}`,
-        from: edge.from,
-        to: edge.to,
-        fromPort: edge.fromPort,
-        toPort: edge.toPort,
-      }))
-    : [];
-  if (!runEdges.length && plan.edges === undefined) {
-    const outCounts = new Map();
-    const inCounts = new Map();
-    const seenEdges = new Set();
-    for (const node of nodes) {
-      for (const depPath of node.deps || []) {
-        const source = byPath.get(depPath);
-        if (!source) continue;
-        const outputs = source.outputs || [];
-        const inputs = node.inputs || [];
-        const outIndex = outCounts.get(depPath) || 0;
-        const inIndex = inCounts.get(node.path) || 0;
-        const fromPort = outputs.length ? outputs[outIndex % outputs.length] : '';
-        const toPort = inputs.length ? inputs[inIndex % inputs.length] : '';
-        const key = `${depPath}>${node.path}>${fromPort}>${toPort}`;
-        if (seenEdges.has(key)) continue;
-        seenEdges.add(key);
-        outCounts.set(depPath, outIndex + 1);
-        inCounts.set(node.path, inIndex + 1);
-        runEdges.push({
-          id: `e-${runEdges.length + 1}`,
-          from: depPath,
-          to: node.path,
-          fromPort,
-          toPort,
-        });
-      }
-    }
-  }
+  const runEdges = plan.edges.map((edge, index) => ({
+    id: `e-${index + 1}`,
+    from: edge.from,
+    to: edge.to,
+    fromPort: edge.fromPort,
+    toPort: edge.toPort,
+  }));
   const run = {
     id,
     graphId: graph.id || '',
@@ -1002,20 +979,35 @@ function openDirectory(directory) {
 
 // ------------------------------------------------------------------ 视图
 
-function moduleUsage(state, moduleId) {
-  const graphs = [];
+/**
+ * 一次遍历算出资源与实验的互相引用：使用了某个资源的实验、把某张图当子图引用的模块。
+ * 同一轮请求里要查询多次时（例如 /state、materialize）先建一次索引，避免反复整表扫描。
+ */
+function usageFor(state) {
+  const graphsByModule = new Map();
+  const modulesByGraph = new Map();
+  for (const module of state.modules) {
+    if (module.kind !== 'graph' || !module.graphId) continue;
+    const list = modulesByGraph.get(module.graphId);
+    const entry = { id: module.id, name: module.name };
+    if (list) list.push(entry);
+    else modulesByGraph.set(module.graphId, [entry]);
+  }
   for (const graph of state.graphs) {
-    if (graph.nodes.some((node) => node.moduleId === moduleId)) {
-      graphs.push({ id: graph.id, name: graph.name });
+    const seen = new Set();
+    for (const node of graph.nodes) {
+      if (seen.has(node.moduleId)) continue;
+      seen.add(node.moduleId);
+      const list = graphsByModule.get(node.moduleId);
+      const entry = { id: graph.id, name: graph.name };
+      if (list) list.push(entry);
+      else graphsByModule.set(node.moduleId, [entry]);
     }
   }
-  return graphs;
-}
-
-function graphUsage(state, graphId) {
-  return state.modules
-    .filter((module) => module.kind === 'graph' && module.graphId === graphId)
-    .map((module) => ({ id: module.id, name: module.name }));
+  return {
+    graphsUsingModule: (moduleId) => graphsByModule.get(moduleId) || [],
+    modulesUsingGraph: (graphId) => modulesByGraph.get(graphId) || [],
+  };
 }
 
 function graphSummary(graph) {
@@ -1034,8 +1026,10 @@ function graphSummary(graph) {
 async function buildStatePayload() {
   const state = await readState();
   const runs = await listRunsFromDisk();
+  const usage = usageFor(state);
+  const moduleById = new Map(state.modules.map((module) => [module.id, module]));
   const modules = state.modules.map((module) => {
-    const usedBy = moduleUsage(state, module.id);
+    const usedBy = usage.graphsUsingModule(module.id);
     const environment = state.environments.find((item) => item.id === module.environmentId);
     const { versions = [], ...rest } = module;
     return {
@@ -1049,8 +1043,7 @@ async function buildStatePayload() {
     };
   });
   const graphs = state.graphs.map((graph) => {
-    const usedBy = graphUsage(state, graph.id);
-    const moduleById = new Map(state.modules.map((module) => [module.id, module]));
+    const usedBy = usage.modulesUsingGraph(graph.id);
     const references = [
       ...new Set(
         graph.nodes
@@ -1075,7 +1068,7 @@ async function buildStatePayload() {
     graphs,
     environments: state.environments,
     executors: executorDescriptors(),
-    experiments: runs.map(summarizeRunLight),
+    experiments: runs.map((run) => summarizeRun(run)),
     activeRuns: activeRuns.size,
     maxConcurrency: MAX_CONCURRENCY,
   };
@@ -1125,6 +1118,23 @@ function generateEntityId(state) {
 
 function assetBaseDir() {
   return path.join(dataDir(), 'resources', '.uploads');
+}
+
+// 上传的资源文件会暂存在 resources/.uploads，创建成功后被移进资源目录。
+// 放弃或失败的草稿会留下暂存目录；加载工作区时顺手清掉放了很久的孤儿。
+const STAGED_UPLOAD_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+async function pruneStaleUploads() {
+  const base = assetBaseDir();
+  const entries = await fsp.readdir(base, { withFileTypes: true }).catch(() => []);
+  const cutoff = Date.now() - STAGED_UPLOAD_TTL_MS;
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const directory = path.join(base, entry.name);
+    const stat = await fsp.stat(directory).catch(() => null);
+    if (!stat || stat.mtimeMs > cutoff) continue;
+    await fsp.rm(directory, { recursive: true, force: true }).catch(() => {});
+  }
 }
 
 function moduleAssetRoot(module) {
@@ -1253,7 +1263,8 @@ async function saveModule(input, options = {}) {
 
   await writeState({ ...state, modules: moduleList, updatedAt: Date.now() });
   const next = await readState();
-  await materializeGraphs(dataDir(), next.graphs, (graph) => graphUsage(next, graph.id).length > 0);
+  const nextUsage = usageFor(next);
+  await materializeGraphs(dataDir(), next.graphs, (graph) => nextUsage.modulesUsingGraph(graph.id).length > 0);
   return savedModule;
 }
 
@@ -1261,7 +1272,7 @@ async function deleteModule(id) {
   const state = await readState();
   const module = state.modules.find((item) => item.id === id);
   if (!module) throw httpError(404, '模块不存在');
-  const usedBy = moduleUsage(state, id);
+  const usedBy = usageFor(state).graphsUsingModule(id);
   if (usedBy.length) {
     throw httpError(409, `模块仍被这些实验使用：${usedBy.map((graph) => graph.name).join('、')}，请先删除对应节点`);
   }
@@ -1270,7 +1281,8 @@ async function deleteModule(id) {
   const assetRoot = moduleAssetRoot(module);
   if (assetRoot) await fsp.rm(assetRoot, { recursive: true, force: true }).catch(() => {});
   const next = await readState();
-  await materializeGraphs(dataDir(), next.graphs, (graph) => graphUsage(next, graph.id).length > 0);
+  const nextUsage = usageFor(next);
+  await materializeGraphs(dataDir(), next.graphs, (graph) => nextUsage.modulesUsingGraph(graph.id).length > 0);
   return { ok: true, id };
 }
 
@@ -1292,7 +1304,9 @@ async function saveGraph(input, options = {}) {
   hydrateGraphPorts(graph, state.modules);
   // 子图的必填输入由父图连线提供；保存子图本身时不能要求它在内部已连线。
   const asSubgraph =
-    Boolean(options.asSubgraph) || Boolean(graph.interfaceExplicit) || graphUsage(state, graph.id).length > 0;
+    Boolean(options.asSubgraph) ||
+    Boolean(graph.interfaceExplicit) ||
+    usageFor(state).modulesUsingGraph(graph.id).length > 0;
   const errors = validateGraph(graph, state.modules, state.graphs, { skipRequiredInputs: asSubgraph });
   if (errors.length) throw httpError(400, errors.join('；'));
 
@@ -1350,7 +1364,7 @@ async function saveGraph(input, options = {}) {
     await writeModuleFolder(dataDir(), module);
   }
   const next = await readState();
-  await writeGraphFolder(dataDir(), graph, graphUsage(next, graph.id).length > 0);
+  await writeGraphFolder(dataDir(), graph, usageFor(next).modulesUsingGraph(graph.id).length > 0);
   return graph;
 }
 
@@ -1358,7 +1372,7 @@ async function deleteGraph(id) {
   const state = await readState();
   const graph = state.graphs.find((item) => item.id === id);
   if (!graph) throw httpError(404, '实验不存在');
-  const usedBy = graphUsage(state, id);
+  const usedBy = usageFor(state).modulesUsingGraph(id);
   if (usedBy.length) {
     throw httpError(409, `实验仍被这些子图模块引用：${usedBy.map((module) => module.name).join('、')}，请先删除对应模块`);
   }
@@ -1381,8 +1395,16 @@ function artifactContext(run, nodePath, port) {
 }
 
 async function ensureInside(root, target) {
-  const realRoot = await fsp.realpath(root);
-  const realTarget = await fsp.realpath(target);
+  let realRoot;
+  let realTarget;
+  try {
+    realRoot = await fsp.realpath(root);
+    realTarget = await fsp.realpath(target);
+  } catch (error) {
+    // 产物在运行结束后可能被清理；这种情况按“不存在”处理，而不是 500。
+    if (error && error.code === 'ENOENT') throw httpError(404, '输出文件或目录不存在');
+    throw error;
+  }
   if (realTarget !== realRoot && !realTarget.startsWith(realRoot + path.sep)) {
     throw httpError(400, '输出路径越界');
   }
@@ -1447,6 +1469,14 @@ async function artifactDownloadTarget(root, fileParam) {
   return safe;
 }
 
+/** 视图 / 下载共用的目标：文件产物不可进入子路径，目录产物允许按 file 进入。 */
+async function artifactTargetFor(context, fileParam) {
+  if (context.artifact.kind === 'file' || !fileParam) {
+    return ensureInside(context.root, context.root);
+  }
+  return artifactDownloadTarget(context.root, fileParam);
+}
+
 async function stdoutOutputText(run, node) {
   const file = path.join(run.dir, 'outputs', `${nodeDirName(node)}.out`);
   try {
@@ -1486,7 +1516,7 @@ async function handleApi(req, res) {
       ok: true,
       graph,
       plan: planSummary(graph, state),
-      usedBy: graphUsage(state, id),
+      usedBy: usageFor(state).modulesUsingGraph(id),
     });
     return;
   }
@@ -1507,10 +1537,12 @@ async function handleApi(req, res) {
     const body = await readBody(req);
     const state = await readState();
     const graph = normalizeGraph(body.graph || body);
+    // 保存时会补默认端口，预检也要用同样的规则，否则旧连线会被误报为未连线。
+    hydrateGraphPorts(graph, state.modules);
     const asSubgraph =
       Boolean(body.asSubgraph) ||
       Boolean(graph.interfaceExplicit) ||
-      (Boolean(graph.id) && graphUsage(state, graph.id).length > 0);
+      (Boolean(graph.id) && usageFor(state).modulesUsingGraph(graph.id).length > 0);
     const errors = validateGraph(graph, state.modules, state.graphs, { skipRequiredInputs: asSubgraph });
     const candidate = graph.id ? state.graphs.map((item) => (item.id === graph.id ? graph : item)) : [...state.graphs, graph];
     const refErrors = graphReferenceErrors(candidate, state.modules);
@@ -1546,11 +1578,10 @@ async function handleApi(req, res) {
   if (method === 'GET' && route === '/experiments') {
     const id = url.searchParams.get('id') || '';
     if (!id) {
-      sendJson(res, 200, { ok: true, experiments: (await listRunsFromDisk()).map(summarizeRunLight) });
+      sendJson(res, 200, { ok: true, experiments: (await listRunsFromDisk()).map((run) => summarizeRun(run)) });
       return;
     }
-    const active = activeRuns.get(id)?.run;
-    const run = active || (await readRunFromDisk(id));
+    const run = await resolveRun(id);
     if (!run) throw httpError(404, '实验不存在');
     const detail = summarizeRun(run, { detail: true });
     sendJson(res, 200, { ok: true, experiment: detail, logRoot: path.join(run.dir, 'nodes') });
@@ -1562,7 +1593,7 @@ async function handleApi(req, res) {
     const nodePath = url.searchParams.get('node') || '';
     const stream = url.searchParams.get('stream') === 'err' ? 'err' : 'out';
     if (!id || !nodePath) throw httpError(400, '缺少 run 或 node 参数');
-    const run = activeRuns.get(id)?.run || (await readRunFromDisk(id));
+    const run = await resolveRun(id);
     if (!run) throw httpError(404, '实验不存在');
     const executor = executorFor(run.executor);
     if (!executor) throw httpError(501, `执行器「${run.executor || 'local'}」未注册`);
@@ -1577,7 +1608,7 @@ async function handleApi(req, res) {
     const port = String(url.searchParams.get('port') || '');
     const fileParam = url.searchParams.get('file') || '';
     if (!id || !nodePath || !port) throw httpError(400, '缺少 run、node 或 port 参数');
-    const run = activeRuns.get(id)?.run || (await readRunFromDisk(id));
+    const run = await resolveRun(id);
     if (!run) throw httpError(404, '实验不存在');
     const context = artifactContext(run, nodePath, port);
     if (!context.artifact) {
@@ -1594,14 +1625,7 @@ async function handleApi(req, res) {
       });
       return;
     }
-    let target;
-    if (context.artifact.kind === 'file') {
-      target = await ensureInside(context.root, context.root);
-    } else {
-      target = fileParam
-        ? await artifactDownloadTarget(context.root, fileParam)
-        : await ensureInside(context.root, context.root);
-    }
+    const target = await artifactTargetFor(context, fileParam);
     const stat = await fsp.stat(target).catch(() => null);
     if (!stat) throw httpError(404, '输出文件或目录不存在');
     if (stat.isDirectory()) {
@@ -1624,7 +1648,7 @@ async function handleApi(req, res) {
     const port = String(url.searchParams.get('port') || '');
     const fileParam = url.searchParams.get('file') || '';
     if (!id || !nodePath || !port) throw httpError(400, '缺少 run、node 或 port 参数');
-    const run = activeRuns.get(id)?.run || (await readRunFromDisk(id));
+    const run = await resolveRun(id);
     if (!run) throw httpError(404, '实验不存在');
     const context = artifactContext(run, nodePath, port);
     if (!context.artifact) {
@@ -1639,14 +1663,7 @@ async function handleApi(req, res) {
       res.end(content);
       return;
     }
-    let target;
-    if (context.artifact.kind === 'file') {
-      target = await ensureInside(context.root, context.root);
-    } else {
-      target = fileParam
-        ? await artifactDownloadTarget(context.root, fileParam)
-        : await ensureInside(context.root, context.root);
-    }
+    const target = await artifactTargetFor(context, fileParam);
     const stat = await fsp.stat(target).catch(() => null);
     if (!stat) throw httpError(404, '输出文件或目录不存在');
     if (stat.isDirectory()) {
@@ -1680,7 +1697,7 @@ async function handleApi(req, res) {
       .replace(/[^A-Za-z0-9_.-]+/g, '_')
       .slice(0, 60);
     if (!id || !nodePath) throw httpError(400, '缺少 run 或 node 参数');
-    const run = activeRuns.get(id)?.run || (await readRunFromDisk(id));
+    const run = await resolveRun(id);
     if (!run) throw httpError(404, '实验不存在');
     const node = (run.nodes || []).find((item) => item.path === nodePath);
     if (!node) throw httpError(404, '节点不存在');
@@ -1717,8 +1734,7 @@ async function handleApi(req, res) {
   if (method === 'POST' && route === '/experiments/rerun') {
     const body = await readBody(req);
     const id = String(body.id || '');
-    const active = activeRuns.get(id)?.run;
-    const run = active || (await readRunFromDisk(id));
+    const run = await resolveRun(id);
     if (!run) throw httpError(404, '实验不存在');
     const experiment = await startExperiment({
       graphId: run.graphId,
@@ -1771,7 +1787,7 @@ async function handleApi(req, res) {
   if (method === 'POST' && route === '/experiments/open') {
     const body = await readBody(req);
     const id = String(body.id || '');
-    const run = activeRuns.get(id)?.run || (await readRunFromDisk(id));
+    const run = await resolveRun(id);
     if (!run) throw httpError(404, '实验不存在');
     sendJson(res, 200, openDirectory(run.dir));
     return;

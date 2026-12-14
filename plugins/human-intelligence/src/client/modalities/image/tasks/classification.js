@@ -87,8 +87,11 @@ const createImageClassificationTask = ({ h, React, ui }) => {
     ],
     initial: () => ({ label: '' }),
     validate: (value) =>
-      value && typeof value.label === 'string' && value.label !== '' ? null : 'task.imageClassification.required',
-    summary: (value) => (value && typeof value.label === 'string' && value.label !== '' ? value.label : '—'),
+      value && typeof value.label === 'string' && value.label.trim() !== ''
+        ? null
+        : 'task.imageClassification.required',
+    summary: (value) =>
+      value && typeof value.label === 'string' && value.label.trim() !== '' ? value.label : '—',
     Editor,
   };
 };

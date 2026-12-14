@@ -141,7 +141,8 @@ function coerceParam(value, type) {
 }
 
 /** 参数既支持 `{ key: value }`，也支持 `[{ key, value }]` 的编辑态。 */
-export function normalizeParams(raw) {  const params = {};
+export function normalizeParams(raw) {
+  const params = {};
   if (Array.isArray(raw)) {
     for (const row of raw) {
       if (!row || typeof row !== 'object') continue;

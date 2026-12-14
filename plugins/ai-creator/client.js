@@ -154,23 +154,36 @@ const MESSAGES = {
     settingsFailed: '保存失败：{message}',
     settingsEnvOverride: '{name} 已设置，环境变量优先，面板值不会生效。',
     settingsEnvHint: '无需重启 DSH；项目目录与数据目录变更会立即影响面板和 skill 的 context 解析。',
-    mediaSection: '媒体生成',
-    mediaEnabled: '启用媒体生成',
-    mediaIntro: '每种媒体任务由一个独立的子代理完成：子代理模型必须来自 DSH 可选模型列表；引擎模型是 MiniMax 接口使用的生成模型。主对话模型不切换。',
+    mediaSection: '多模态生成',
+    mediaEnabled: '启用多模态生成',
+    mediaIntro: '两类模型各管一段：① 子代理 LLM 模型（必须从 DSH 可选模型中选择）负责思考、写提示词、调用工具；② 生成引擎模型（MiniMax API）负责真正生成图片/音频/视频。主对话模型不切换，生成结果可登记并复制到项目。',
     mediaImageKind: '图片生成',
     mediaAudioKind: '音频生成',
     mediaVideoKind: '视频生成',
-    mediaAgentModel: '子代理模型',
+    mediaAgentModel: '子代理 LLM 模型',
     mediaAgentModelHint: '必须从 DSH 可选模型中选择；留空则使用默认 agent 模型。',
     mediaEngineModel: '引擎模型',
     mediaEngineModelHint: 'MiniMax 接口模型名，可编辑。',
-    mediaFallbackModel: '默认模型（不指定）',
+    mediaAgentBlockTitle: '子代理 LLM 模型',
+    mediaAgentBlockHint: '决定由哪个模型来“思考并调用生成工具”；选项来自 DSH 可选模型，留空使用默认 agent 模型。',
+    mediaEngineBlockTitle: '生成引擎（MiniMax API）',
+    mediaEngineBlockHint: '真正产出素材的模型与默认参数；引擎模型名按 MiniMax 接口填写。',
+    mediaConnBlockTitle: '连接与输出',
+    mediaColKind: '任务类型',
+    mediaColAgent: '子代理 LLM 模型（DSH 可选）',
+    mediaColEngine: '引擎模型',
+    mediaColDefaults: '默认参数',
+    mediaAspectShort: '比例',
+    mediaVoiceShort: '音色',
+    mediaDurationShort: '时长',
+    mediaResolutionShort: '分辨率',
+    mediaFallbackModel: '默认模型（不指定，沿用默认 agent 模型）',
     mediaModelsLoading: '正在读取 DSH 可选模型…',
     mediaModelsFailed: '读取 DSH 可选模型失败：{message}',
-    mediaBaseURL: '媒体 API 地址',
+    mediaBaseURL: 'MiniMax API 地址',
     mediaBaseURLHint: '默认 https://api.minimax.cn；国外账号可改为 https://api.minimax.io。',
-    mediaOutputDir: '默认输出目录',
-    mediaOutputDirHint: '留空则为 $DSH_HOME/ai-creator/generated/<类型>/。',
+    mediaOutputDir: '原始输出目录',
+    mediaOutputDirHint: '留空则为 $DSH_HOME/ai-creator/generated/<类型>/；登记到项目时会复制一份到项目对应位置。',
     mediaImageAspect: '默认图片比例',
     mediaAudioVoice: '默认音色',
     mediaVideoDuration: '默认视频时长',
@@ -372,23 +385,36 @@ const MESSAGES = {
     settingsFailed: 'Could not save settings: {message}',
     settingsEnvOverride: '{name} is set; the environment variable wins and this panel value is ignored.',
     settingsEnvHint: 'No restart needed; changing the projects or data directory applies immediately to the panel and the skill context resolver.',
-    mediaSection: 'Media generation',
-    mediaEnabled: 'Enable media generation',
-    mediaIntro: 'Each media task runs in its own subagent. The subagent model must be one of the models selectable in DSH; the engine model is the MiniMax generation model. The conversation model does not switch.',
+    mediaSection: 'Multimodal generation',
+    mediaEnabled: 'Enable multimodal generation',
+    mediaIntro: 'Two model layers: (1) the subagent LLM model (chosen from DSH-selectable models) thinks, writes prompts and calls tools; (2) the engine model (MiniMax API) actually generates images/audio/video. The conversation model does not switch; outputs can be registered and copied into a project.',
     mediaImageKind: 'Image',
     mediaAudioKind: 'Audio',
     mediaVideoKind: 'Video',
-    mediaAgentModel: 'Subagent model',
+    mediaAgentModel: 'Subagent LLM model',
     mediaAgentModelHint: 'Choose from DSH-selectable models; leave empty to use the default agent model.',
     mediaEngineModel: 'Engine model',
     mediaEngineModelHint: 'MiniMax API model name; editable.',
-    mediaFallbackModel: 'Default model (unspecified)',
+    mediaAgentBlockTitle: 'Subagent LLM models',
+    mediaAgentBlockHint: 'Which model thinks and calls the generation tools; options come from DSH-selectable models; empty uses the default agent model.',
+    mediaEngineBlockTitle: 'Generation engines (MiniMax API)',
+    mediaEngineBlockHint: 'Models and defaults that actually produce the assets; engine names follow the MiniMax API.',
+    mediaConnBlockTitle: 'Connection and output',
+    mediaColKind: 'Task type',
+    mediaColAgent: 'Subagent LLM model (DSH-selectable)',
+    mediaColEngine: 'Engine model',
+    mediaColDefaults: 'Default parameters',
+    mediaAspectShort: 'Aspect',
+    mediaVoiceShort: 'Voice',
+    mediaDurationShort: 'Duration',
+    mediaResolutionShort: 'Resolution',
+    mediaFallbackModel: 'Default model (unspecified; uses the default agent model)',
     mediaModelsLoading: 'Loading DSH-selectable models…',
     mediaModelsFailed: 'Could not load DSH models: {message}',
-    mediaBaseURL: 'Media API base URL',
+    mediaBaseURL: 'MiniMax API base URL',
     mediaBaseURLHint: 'Default https://api.minimax.cn; use https://api.minimax.io for international accounts.',
-    mediaOutputDir: 'Default output directory',
-    mediaOutputDirHint: 'Empty uses $DSH_HOME/ai-creator/generated/<kind>/.',
+    mediaOutputDir: 'Raw output directory',
+    mediaOutputDirHint: 'Empty uses $DSH_HOME/ai-creator/generated/<kind>/; registering to a project copies the file into the project.',
     mediaImageAspect: 'Default aspect ratio',
     mediaAudioVoice: 'Default voice',
     mediaVideoDuration: 'Default video duration',
@@ -822,10 +848,31 @@ button.ac-stage { appearance: none; width: 100%; font: inherit; text-align: left
 /* config center */
 .ac-settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .ac-settings-actions { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
-.ac-media-row { display: grid; grid-template-columns: 92px minmax(0, 1.25fr) minmax(0, 1fr); gap: 12px; align-items: end; margin: 12px 0; }
-.ac-media-kind { display: flex; align-items: center; min-height: 30px; }
-.ac-media-kind strong { font-size: 12.5px; }
-@media (max-width: 900px) { .ac-media-row { grid-template-columns: 1fr; } }
+.ac-media-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.ac-media-block { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--dsw-alias-border-l1); }
+.ac-media-block-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.ac-media-step { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 18px; height: 18px; border-radius: 50%; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 11%, transparent); color: var(--dsw-alias-brand-primary); font-size: 10.5px; font-weight: 700; }
+.ac-media-block-head strong { font-size: 12.5px; }
+.ac-media-table { display: flex; flex-direction: column; gap: 6px; }
+.ac-media-thead, .ac-media-trow { display: grid; gap: 10px; align-items: center; }
+.ac-media-table.is-agent .ac-media-thead, .ac-media-table.is-agent .ac-media-trow { grid-template-columns: 92px minmax(0, 1fr); }
+.ac-media-table.is-engine .ac-media-thead, .ac-media-table.is-engine .ac-media-trow { grid-template-columns: 92px minmax(0, 1.15fr) minmax(0, 1fr); }
+.ac-media-thead { padding: 0 10px; font-size: 10.5px; color: var(--dsw-alias-label-secondary); }
+.ac-media-trow { padding: 7px 10px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--dsw-alias-bg-layer-2); }
+.ac-media-kind-label { font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-primary); }
+.ac-media-table .ac-select, .ac-media-table .ac-input { width: 100%; max-width: none; }
+.ac-mini { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 11px; color: var(--dsw-alias-label-secondary); }
+.ac-mini > span { flex: 0 0 auto; }
+.ac-mini > .ac-select, .ac-mini > .ac-input { flex: 1 1 auto; min-width: 0; height: 30px; }
+.ac-mini-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ac-media-conn { margin-top: 2px; }
+.ac-media-conn .ac-field { margin-bottom: 0; }
+.ac-media-cred { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+@media (max-width: 900px) {
+  .ac-media-table.is-agent .ac-media-thead, .ac-media-table.is-agent .ac-media-trow,
+  .ac-media-table.is-engine .ac-media-thead, .ac-media-table.is-engine .ac-media-trow { grid-template-columns: 1fr; }
+  .ac-media-thead { display: none; }
+}
 
 /* context menu */
 .ac-contextmenu {
@@ -2538,12 +2585,13 @@ function ModelSelect({ id, value, providers, loading, fallbackLabel, t, onChange
         entry.models.map((item) => {
           const optionValue = `${entry.id}::${item.id}`;
           if (optionValue === value) found = true;
-          return h('option', { key: optionValue, value: optionValue }, `${item.name || item.id}（${item.id}）`);
+          const modelLabel = item.name && item.name !== item.id ? `${item.name}（${item.id}）` : item.id;
+          return h('option', { key: optionValue, value: optionValue }, `${entry.name || entry.id} / ${modelLabel}`);
         }),
       ),
     );
   }
-  if (value && !found) options.push(h('option', { key: value, value }, value));
+  if (value && !found) options.push(h('option', { key: value, value }, value.replace('::', ' / ')));
   return h(
     'select',
     {
@@ -2699,40 +2747,70 @@ function SettingsTab({ state, t, showToast, onRefresh }) {
       ? h('span', { className: 'ac-badge is-success' }, `${credential.name} ${t('mediaCredentialConfigured')}`)
       : h('span', { className: 'ac-badge' }, `${t('mediaCredentialMissing')} ${credential ? credential.name : 'MINIMAX_API_KEY'}`);
 
-  const engineRow = (kind, label) =>
-    h(
-      'div',
-      { className: 'ac-media-row', key: kind },
-      h('div', { className: 'ac-media-kind' }, h('strong', null, label)),
-      h(
-        Field,
-        { id: `ac-set-${kind}-agent`, label: t('mediaAgentModel'), hint: t('mediaAgentModelHint') },
-        h(ModelSelect, {
-          id: `ac-set-${kind}-agent`,
-          value: modelValue(kind),
-          providers: models.providers,
-          loading: models.phase === 'loading',
-          t,
-          onChange: updateAgent(kind),
-        }),
-      ),
-      h(
-        Field,
-        { id: `ac-set-${kind}-engine`, label: t('mediaEngineModel'), hint: t('mediaEngineModelHint') },
-        h('input', {
-          id: `ac-set-${kind}-engine`,
-          className: 'ac-input ac-mono',
-          value: form[`media${kind}Engine`],
-          list: `ac-engine-${kind}`,
-          onChange: update(`media${kind}Engine`),
-          style: { width: '100%' },
-        }),
+  const kindMeta = [
+    { kind: 'Image', label: t('mediaImageKind') },
+    { kind: 'Audio', label: t('mediaAudioKind') },
+    { kind: 'Video', label: t('mediaVideoKind') },
+  ];
+  const aspectOptions = ['auto', '1:1', '16:9', '9:16', '4:3', '3:4', '21:9', '3:2', '2:3'];
+  const defaultParams = (kind) => {
+    if (kind === 'Image') {
+      return h(
+        'label',
+        { className: 'ac-mini', htmlFor: 'ac-set-media-aspect' },
+        h('span', null, t('mediaAspectShort')),
         h(
-          'datalist',
-          { id: `ac-engine-${kind}` },
-          (MEDIA_ENGINE_HINTS[kind] || []).map((name) => h('option', { key: name, value: name })),
+          'select',
+          { id: 'ac-set-media-aspect', className: 'ac-select', value: form.mediaImageAspect, onChange: update('mediaImageAspect') },
+          aspectOptions.map((ratio) => h('option', { key: ratio, value: ratio }, ratio)),
+        ),
+      );
+    }
+    if (kind === 'Audio') {
+      return h(
+        'label',
+        { className: 'ac-mini', htmlFor: 'ac-set-media-voice' },
+        h('span', null, t('mediaVoiceShort')),
+        h('input', {
+          id: 'ac-set-media-voice',
+          className: 'ac-input ac-mono',
+          value: form.mediaAudioVoice,
+          onChange: update('mediaAudioVoice'),
+        }),
+      );
+    }
+    return h(
+      'div',
+      { className: 'ac-mini-pair' },
+      h(
+        'label',
+        { className: 'ac-mini', htmlFor: 'ac-set-media-duration' },
+        h('span', null, t('mediaDurationShort')),
+        h(
+          'select',
+          { id: 'ac-set-media-duration', className: 'ac-select', value: form.mediaVideoDuration, onChange: update('mediaVideoDuration') },
+          ['6', '10'].map((seconds) => h('option', { key: seconds, value: seconds }, seconds + ' s')),
         ),
       ),
+      h(
+        'label',
+        { className: 'ac-mini', htmlFor: 'ac-set-media-resolution' },
+        h('span', null, t('mediaResolutionShort')),
+        h(
+          'select',
+          { id: 'ac-set-media-resolution', className: 'ac-select', value: form.mediaVideoResolution, onChange: update('mediaVideoResolution') },
+          ['768P', '1080P', '720P'].map((value) => h('option', { key: value, value }, value)),
+        ),
+      ),
+    );
+  };
+  const mediaStep = (step, title, hint) =>
+    h(
+      'div',
+      { className: 'ac-media-block-head' },
+      h('span', { className: 'ac-media-step' }, step),
+      h('strong', null, title),
+      hint ? h('span', { className: 'ac-hint' }, hint) : null,
     );
 
   return h(
@@ -2845,7 +2923,7 @@ function SettingsTab({ state, t, showToast, onRefresh }) {
       { className: 'ac-card' },
       h(
         'div',
-        { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' } },
+        { className: 'ac-media-card-head' },
         h('div', { className: 'ac-group-title', style: { marginTop: 0 } }, t('mediaSection')),
         h(
           'label',
@@ -2860,75 +2938,95 @@ function SettingsTab({ state, t, showToast, onRefresh }) {
         : models.phase === 'loading'
           ? h('p', { className: 'ac-hint' }, t('mediaModelsLoading'))
           : null,
-      engineRow('Image', t('mediaImageKind')),
-      engineRow('Audio', t('mediaAudioKind')),
-      engineRow('Video', t('mediaVideoKind')),
       h(
         'div',
-        { className: 'ac-settings-grid' },
+        { className: 'ac-media-block' },
+        mediaStep('1', t('mediaAgentBlockTitle'), t('mediaAgentBlockHint')),
         h(
-          Field,
-          { id: 'ac-set-media-base', label: t('mediaBaseURL'), hint: t('mediaBaseURLHint') },
-          h('input', {
-            id: 'ac-set-media-base',
-            className: 'ac-input ac-mono',
-            value: form.mediaBaseURL,
-            onChange: update('mediaBaseURL'),
-            style: { width: '100%' },
-          }),
-        ),
-        h(
-          Field,
-          { id: 'ac-set-media-output', label: t('mediaOutputDir'), hint: t('mediaOutputDirHint') },
-          h('input', {
-            id: 'ac-set-media-output',
-            className: 'ac-input ac-mono',
-            value: form.mediaOutputDir,
-            placeholder: defaults.mediaOutputDir || '',
-            onChange: update('mediaOutputDir'),
-            style: { width: '100%' },
-          }),
-        ),
-        h(
-          Field,
-          { id: 'ac-set-media-aspect', label: t('mediaImageAspect') },
-          h(
-            'select',
-            { id: 'ac-set-media-aspect', className: 'ac-select', value: form.mediaImageAspect, onChange: update('mediaImageAspect'), style: { width: '100%' } },
-            ['auto', '1:1', '16:9', '9:16', '4:3', '3:4', '21:9', '3:2', '2:3'].map((ratio) => h('option', { key: ratio, value: ratio }, ratio)),
-          ),
-        ),
-        h(
-          Field,
-          { id: 'ac-set-media-voice', label: t('mediaAudioVoice') },
-          h('input', {
-            id: 'ac-set-media-voice',
-            className: 'ac-input ac-mono',
-            value: form.mediaAudioVoice,
-            onChange: update('mediaAudioVoice'),
-            style: { width: '100%' },
-          }),
-        ),
-        h(
-          Field,
-          { id: 'ac-set-media-duration', label: t('mediaVideoDuration') },
-          h(
-            'select',
-            { id: 'ac-set-media-duration', className: 'ac-select', value: form.mediaVideoDuration, onChange: update('mediaVideoDuration'), style: { width: '100%' } },
-            ['6', '10'].map((seconds) => h('option', { key: seconds, value: seconds }, seconds + ' s')),
-          ),
-        ),
-        h(
-          Field,
-          { id: 'ac-set-media-resolution', label: t('mediaVideoResolution') },
-          h(
-            'select',
-            { id: 'ac-set-media-resolution', className: 'ac-select', value: form.mediaVideoResolution, onChange: update('mediaVideoResolution'), style: { width: '100%' } },
-            ['768P', '1080P', '720P'].map((value) => h('option', { key: value, value }, value)),
+          'div',
+          { className: 'ac-media-table is-agent' },
+          h('div', { className: 'ac-media-thead' }, h('span', null, t('mediaColKind')), h('span', null, t('mediaColAgent'))),
+          kindMeta.map(({ kind, label }) =>
+            h(
+              'div',
+              { className: 'ac-media-trow', key: kind },
+              h('span', { className: 'ac-media-kind-label' }, label),
+              h(ModelSelect, {
+                id: `ac-set-${kind.toLowerCase()}-agent`,
+                value: modelValue(kind),
+                providers: models.providers,
+                loading: models.phase === 'loading',
+                t,
+                onChange: updateAgent(kind),
+              }),
+            ),
           ),
         ),
       ),
-      h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 6 } }, credentialHint, h('span', { className: 'ac-hint' }, t('mediaCredentialHint'))),
+      h(
+        'div',
+        { className: 'ac-media-block' },
+        mediaStep('2', t('mediaEngineBlockTitle'), t('mediaEngineBlockHint')),
+        h(
+          'div',
+          { className: 'ac-media-table is-engine' },
+          h('div', { className: 'ac-media-thead' }, h('span', null, t('mediaColKind')), h('span', null, t('mediaColEngine')), h('span', null, t('mediaColDefaults'))),
+          kindMeta.map(({ kind, label }) =>
+            h(
+              'div',
+              { className: 'ac-media-trow', key: kind },
+              h('span', { className: 'ac-media-kind-label' }, label),
+              h('input', {
+                id: `ac-set-${kind.toLowerCase()}-engine`,
+                className: 'ac-input ac-mono',
+                value: form[`media${kind}Engine`],
+                list: `ac-engine-${kind}`,
+                'aria-label': `${label} ${t('mediaColEngine')}`,
+                onChange: update(`media${kind}Engine`),
+              }),
+              defaultParams(kind),
+              h(
+                'datalist',
+                { id: `ac-engine-${kind}` },
+                (MEDIA_ENGINE_HINTS[kind] || []).map((name) => h('option', { key: name, value: name })),
+              ),
+            ),
+          ),
+        ),
+      ),
+      h(
+        'div',
+        { className: 'ac-media-block' },
+        mediaStep('3', t('mediaConnBlockTitle')),
+        h(
+          'div',
+          { className: 'ac-settings-grid ac-media-conn' },
+          h(
+            Field,
+            { id: 'ac-set-media-base', label: t('mediaBaseURL'), hint: t('mediaBaseURLHint') },
+            h('input', {
+              id: 'ac-set-media-base',
+              className: 'ac-input ac-mono',
+              value: form.mediaBaseURL,
+              onChange: update('mediaBaseURL'),
+              style: { width: '100%' },
+            }),
+          ),
+          h(
+            Field,
+            { id: 'ac-set-media-output', label: t('mediaOutputDir'), hint: t('mediaOutputDirHint') },
+            h('input', {
+              id: 'ac-set-media-output',
+              className: 'ac-input ac-mono',
+              value: form.mediaOutputDir,
+              placeholder: defaults.mediaOutputDir || '',
+              onChange: update('mediaOutputDir'),
+              style: { width: '100%' },
+            }),
+          ),
+        ),
+        h('div', { className: 'ac-media-cred' }, credentialHint, h('span', { className: 'ac-hint' }, t('mediaCredentialHint'))),
+      ),
     ),
     h(
       'div',

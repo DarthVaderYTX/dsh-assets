@@ -35,6 +35,9 @@ const MODULES = [
   'src/client/tools-home.js',
   'src/client/datasets-home.js',
   'src/client/workbench-home.js',
+  'src/client/workbench-shared.js',
+  'src/client/workbench-dialogs.js',
+  'src/client/annotator.js',
   'src/client/workbench.js',
   'src/client/bootstrap.js',
 ];

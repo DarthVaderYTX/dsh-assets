@@ -274,7 +274,8 @@ function ToolsHome(props) {
                   ),
                 )
               : null,
-            h(
+            custom.length > 0 || !hasCustom
+              ? h(
               'section',
               { key: 'custom', className: 'hi-section' },
               h(
@@ -286,7 +287,7 @@ function ToolsHome(props) {
                   h('h2', null, t('tools.customTitle')),
                   h('p', null, t('tools.customHint')),
                 ),
-                h('span', { className: 'hi-toolbar-count' }, t('tools.toolCount', { n: tools.filter((tool) => !tool.preset).length })),
+                h('span', { className: 'hi-toolbar-count' }, t('tools.toolCount', { n: custom.length })),
               ),
               custom.length > 0
                 ? h(
@@ -305,9 +306,7 @@ function ToolsHome(props) {
                       }),
                     ),
                   )
-                : hasCustom
-                  ? null
-                  : h(ui.EmptyState, {
+                : h(ui.EmptyState, {
                       icon: 'grid',
                       title: t('tools.customEmptyTitle'),
                       body: t('tools.customEmptyBody'),
@@ -317,7 +316,8 @@ function ToolsHome(props) {
                         t('tools.new'),
                       ),
                     }),
-            ),
+            )
+              : null,
           ],
     ),
   );

@@ -48,25 +48,26 @@ async function readDescription(folder) {
   return null;
 }
 
-async function listModuleFolders(root) {
+async function scanModuleFolders(root) {
   const folders = [];
   const seen = new Set();
   const roots = [
     { base: moduleRoot(root), categories: CATEGORIES },
     { base: legacyModuleRoot(root), categories: ['commands', ...CATEGORIES] },
   ];
+  const add = async (folder) => {
+    if (seen.has(folder)) return;
+    const description = await readDescription(folder);
+    if (!description) return;
+    seen.add(folder);
+    folders.push({ folder, description });
+  };
   for (const { base, categories } of roots) {
     for (const category of categories) {
       const parent = path.join(base, category);
       const entries = await fsp.readdir(parent, { withFileTypes: true }).catch(() => []);
       for (const entry of entries) {
-        if (!entry.isDirectory()) continue;
-        const folder = path.join(parent, entry.name);
-        const description = await readDescription(folder);
-        if (description && !seen.has(folder)) {
-          seen.add(folder);
-          folders.push(folder);
-        }
+        if (entry.isDirectory()) await add(path.join(parent, entry.name));
       }
     }
     // 兼容更早的 modules/<folder> 平铺目录。
@@ -79,29 +80,35 @@ async function listModuleFolders(root) {
       ) {
         continue;
       }
-      const folder = path.join(base, entry.name);
-      const description = await readDescription(folder);
-      if (description && !seen.has(folder)) {
-        seen.add(folder);
-        folders.push(folder);
-      }
+      await add(path.join(base, entry.name));
     }
   }
   return folders;
 }
 
+/** 按资源 id 归组目录：同一个 id 可能散落在新、旧目录里，清理时一起处理。 */
+async function moduleFolderIndex(root) {
+  const index = new Map();
+  for (const { folder, description } of await scanModuleFolders(root)) {
+    if (!description.id) continue;
+    const folders = index.get(description.id);
+    if (folders) folders.push(folder);
+    else index.set(description.id, [folder]);
+  }
+  return index;
+}
+
 export async function findModuleFolder(root, moduleId) {
-  for (const folder of await listModuleFolders(root)) {
-    const description = await readDescription(folder);
-    if (description && description.id === moduleId) return folder;
+  for (const { folder, description } of await scanModuleFolders(root)) {
+    if (description.id === moduleId) return folder;
   }
   return '';
 }
 
-async function chooseFolder(root, module) {
+async function chooseFolder(root, module, index) {
   const parent = path.join(moduleRoot(root), categoryFor(module));
   await fsp.mkdir(parent, { recursive: true });
-  const existing = await findModuleFolder(root, module.id);
+  const existing = (index.get(module.id) || [])[0] || '';
   if (existing) {
     if (path.dirname(existing) === parent) return existing;
     let target = path.join(parent, path.basename(existing));
@@ -173,19 +180,17 @@ async function writeVersionFiles(folder, module) {
   }
 }
 
-async function removeDuplicateFolders(root, moduleId, keepFolder) {
-  for (const folder of await listModuleFolders(root)) {
+async function removeDuplicateFolders(moduleId, keepFolder, index) {
+  for (const folder of index.get(moduleId) || []) {
     if (folder === keepFolder) continue;
-    const description = await readDescription(folder);
-    if (description && description.id === moduleId) {
-      await fsp.rm(folder, { recursive: true, force: true });
-    }
+    await fsp.rm(folder, { recursive: true, force: true });
   }
 }
 
-export async function writeModuleFolder(root, input) {
+export async function writeModuleFolder(root, input, folderIndex) {
   const module = normalizeModule(input);
-  const folder = await chooseFolder(root, module);
+  const index = folderIndex || (await moduleFolderIndex(root));
+  const folder = await chooseFolder(root, module, index);
   await fsp.mkdir(folder, { recursive: true });
   await fsp.mkdir(path.join(folder, 'files'), { recursive: true });
 
@@ -223,7 +228,8 @@ export async function writeModuleFolder(root, input) {
   );
   await fsp.rm(path.join(folder, LEGACY_DESCRIPTION_FILE), { force: true }).catch(() => {});
   await writeVersionFiles(folder, module);
-  await removeDuplicateFolders(root, module.id, folder);
+  await removeDuplicateFolders(module.id, folder, index);
+  index.set(module.id, [folder]);
   return module;
 }
 
@@ -241,45 +247,19 @@ async function pruneLegacyRoot(root) {
 }
 
 export async function materializeModules(root, modules) {
+  const index = await moduleFolderIndex(root);
   const updated = [];
   for (const module of modules || []) {
-    updated.push(await writeModuleFolder(root, module));
+    updated.push(await writeModuleFolder(root, module, index));
   }
   await pruneLegacyRoot(root);
   return updated;
 }
 
 export async function removeModuleFolder(root, module) {
-  for (const folder of await listModuleFolders(root)) {
-    const description = await readDescription(folder);
-    if (description && description.id === module.id) {
+  for (const { folder, description } of await scanModuleFolders(root)) {
+    if (description.id === module.id) {
       await fsp.rm(folder, { recursive: true, force: true });
     }
   }
-}
-
-export async function readModuleFolders(root) {
-  const modules = [];
-  for (const folder of await listModuleFolders(root)) {
-    const description = await readDescription(folder);
-    if (!description) continue;
-    const versions = [];
-    const versionsDir = path.join(folder, 'versions');
-    const versionFiles = await fsp.readdir(versionsDir).catch(() => []);
-    for (const name of versionFiles) {
-      if (!name.endsWith('.json')) continue;
-      try {
-        versions.push(JSON.parse(await fsp.readFile(path.join(versionsDir, name), 'utf8')));
-      } catch {
-        // 跳过损坏的版本快照。
-      }
-    }
-    modules.push(
-      normalizeModule({
-        ...description,
-        versions: versions.sort((left, right) => Number(left.version) - Number(right.version)),
-      }),
-    );
-  }
-  return modules;
 }

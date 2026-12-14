@@ -24,12 +24,13 @@ function ModelSelect({ id, value, providers, loading, fallbackLabel, t, onChange
         entry.models.map((item) => {
           const optionValue = `${entry.id}::${item.id}`;
           if (optionValue === value) found = true;
-          return h('option', { key: optionValue, value: optionValue }, `${item.name || item.id}（${item.id}）`);
+          const modelLabel = item.name && item.name !== item.id ? `${item.name}（${item.id}）` : item.id;
+          return h('option', { key: optionValue, value: optionValue }, `${entry.name || entry.id} / ${modelLabel}`);
         }),
       ),
     );
   }
-  if (value && !found) options.push(h('option', { key: value, value }, value));
+  if (value && !found) options.push(h('option', { key: value, value }, value.replace('::', ' / ')));
   return h(
     'select',
     {
@@ -185,40 +186,70 @@ function SettingsTab({ state, t, showToast, onRefresh }) {
       ? h('span', { className: 'ac-badge is-success' }, `${credential.name} ${t('mediaCredentialConfigured')}`)
       : h('span', { className: 'ac-badge' }, `${t('mediaCredentialMissing')} ${credential ? credential.name : 'MINIMAX_API_KEY'}`);
 
-  const engineRow = (kind, label) =>
-    h(
-      'div',
-      { className: 'ac-media-row', key: kind },
-      h('div', { className: 'ac-media-kind' }, h('strong', null, label)),
-      h(
-        Field,
-        { id: `ac-set-${kind}-agent`, label: t('mediaAgentModel'), hint: t('mediaAgentModelHint') },
-        h(ModelSelect, {
-          id: `ac-set-${kind}-agent`,
-          value: modelValue(kind),
-          providers: models.providers,
-          loading: models.phase === 'loading',
-          t,
-          onChange: updateAgent(kind),
-        }),
-      ),
-      h(
-        Field,
-        { id: `ac-set-${kind}-engine`, label: t('mediaEngineModel'), hint: t('mediaEngineModelHint') },
-        h('input', {
-          id: `ac-set-${kind}-engine`,
-          className: 'ac-input ac-mono',
-          value: form[`media${kind}Engine`],
-          list: `ac-engine-${kind}`,
-          onChange: update(`media${kind}Engine`),
-          style: { width: '100%' },
-        }),
+  const kindMeta = [
+    { kind: 'Image', label: t('mediaImageKind') },
+    { kind: 'Audio', label: t('mediaAudioKind') },
+    { kind: 'Video', label: t('mediaVideoKind') },
+  ];
+  const aspectOptions = ['auto', '1:1', '16:9', '9:16', '4:3', '3:4', '21:9', '3:2', '2:3'];
+  const defaultParams = (kind) => {
+    if (kind === 'Image') {
+      return h(
+        'label',
+        { className: 'ac-mini', htmlFor: 'ac-set-media-aspect' },
+        h('span', null, t('mediaAspectShort')),
         h(
-          'datalist',
-          { id: `ac-engine-${kind}` },
-          (MEDIA_ENGINE_HINTS[kind] || []).map((name) => h('option', { key: name, value: name })),
+          'select',
+          { id: 'ac-set-media-aspect', className: 'ac-select', value: form.mediaImageAspect, onChange: update('mediaImageAspect') },
+          aspectOptions.map((ratio) => h('option', { key: ratio, value: ratio }, ratio)),
+        ),
+      );
+    }
+    if (kind === 'Audio') {
+      return h(
+        'label',
+        { className: 'ac-mini', htmlFor: 'ac-set-media-voice' },
+        h('span', null, t('mediaVoiceShort')),
+        h('input', {
+          id: 'ac-set-media-voice',
+          className: 'ac-input ac-mono',
+          value: form.mediaAudioVoice,
+          onChange: update('mediaAudioVoice'),
+        }),
+      );
+    }
+    return h(
+      'div',
+      { className: 'ac-mini-pair' },
+      h(
+        'label',
+        { className: 'ac-mini', htmlFor: 'ac-set-media-duration' },
+        h('span', null, t('mediaDurationShort')),
+        h(
+          'select',
+          { id: 'ac-set-media-duration', className: 'ac-select', value: form.mediaVideoDuration, onChange: update('mediaVideoDuration') },
+          ['6', '10'].map((seconds) => h('option', { key: seconds, value: seconds }, seconds + ' s')),
         ),
       ),
+      h(
+        'label',
+        { className: 'ac-mini', htmlFor: 'ac-set-media-resolution' },
+        h('span', null, t('mediaResolutionShort')),
+        h(
+          'select',
+          { id: 'ac-set-media-resolution', className: 'ac-select', value: form.mediaVideoResolution, onChange: update('mediaVideoResolution') },
+          ['768P', '1080P', '720P'].map((value) => h('option', { key: value, value }, value)),
+        ),
+      ),
+    );
+  };
+  const mediaStep = (step, title, hint) =>
+    h(
+      'div',
+      { className: 'ac-media-block-head' },
+      h('span', { className: 'ac-media-step' }, step),
+      h('strong', null, title),
+      hint ? h('span', { className: 'ac-hint' }, hint) : null,
     );
 
   return h(
@@ -331,7 +362,7 @@ function SettingsTab({ state, t, showToast, onRefresh }) {
       { className: 'ac-card' },
       h(
         'div',
-        { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' } },
+        { className: 'ac-media-card-head' },
         h('div', { className: 'ac-group-title', style: { marginTop: 0 } }, t('mediaSection')),
         h(
           'label',
@@ -346,75 +377,95 @@ function SettingsTab({ state, t, showToast, onRefresh }) {
         : models.phase === 'loading'
           ? h('p', { className: 'ac-hint' }, t('mediaModelsLoading'))
           : null,
-      engineRow('Image', t('mediaImageKind')),
-      engineRow('Audio', t('mediaAudioKind')),
-      engineRow('Video', t('mediaVideoKind')),
       h(
         'div',
-        { className: 'ac-settings-grid' },
+        { className: 'ac-media-block' },
+        mediaStep('1', t('mediaAgentBlockTitle'), t('mediaAgentBlockHint')),
         h(
-          Field,
-          { id: 'ac-set-media-base', label: t('mediaBaseURL'), hint: t('mediaBaseURLHint') },
-          h('input', {
-            id: 'ac-set-media-base',
-            className: 'ac-input ac-mono',
-            value: form.mediaBaseURL,
-            onChange: update('mediaBaseURL'),
-            style: { width: '100%' },
-          }),
-        ),
-        h(
-          Field,
-          { id: 'ac-set-media-output', label: t('mediaOutputDir'), hint: t('mediaOutputDirHint') },
-          h('input', {
-            id: 'ac-set-media-output',
-            className: 'ac-input ac-mono',
-            value: form.mediaOutputDir,
-            placeholder: defaults.mediaOutputDir || '',
-            onChange: update('mediaOutputDir'),
-            style: { width: '100%' },
-          }),
-        ),
-        h(
-          Field,
-          { id: 'ac-set-media-aspect', label: t('mediaImageAspect') },
-          h(
-            'select',
-            { id: 'ac-set-media-aspect', className: 'ac-select', value: form.mediaImageAspect, onChange: update('mediaImageAspect'), style: { width: '100%' } },
-            ['auto', '1:1', '16:9', '9:16', '4:3', '3:4', '21:9', '3:2', '2:3'].map((ratio) => h('option', { key: ratio, value: ratio }, ratio)),
-          ),
-        ),
-        h(
-          Field,
-          { id: 'ac-set-media-voice', label: t('mediaAudioVoice') },
-          h('input', {
-            id: 'ac-set-media-voice',
-            className: 'ac-input ac-mono',
-            value: form.mediaAudioVoice,
-            onChange: update('mediaAudioVoice'),
-            style: { width: '100%' },
-          }),
-        ),
-        h(
-          Field,
-          { id: 'ac-set-media-duration', label: t('mediaVideoDuration') },
-          h(
-            'select',
-            { id: 'ac-set-media-duration', className: 'ac-select', value: form.mediaVideoDuration, onChange: update('mediaVideoDuration'), style: { width: '100%' } },
-            ['6', '10'].map((seconds) => h('option', { key: seconds, value: seconds }, seconds + ' s')),
-          ),
-        ),
-        h(
-          Field,
-          { id: 'ac-set-media-resolution', label: t('mediaVideoResolution') },
-          h(
-            'select',
-            { id: 'ac-set-media-resolution', className: 'ac-select', value: form.mediaVideoResolution, onChange: update('mediaVideoResolution'), style: { width: '100%' } },
-            ['768P', '1080P', '720P'].map((value) => h('option', { key: value, value }, value)),
+          'div',
+          { className: 'ac-media-table is-agent' },
+          h('div', { className: 'ac-media-thead' }, h('span', null, t('mediaColKind')), h('span', null, t('mediaColAgent'))),
+          kindMeta.map(({ kind, label }) =>
+            h(
+              'div',
+              { className: 'ac-media-trow', key: kind },
+              h('span', { className: 'ac-media-kind-label' }, label),
+              h(ModelSelect, {
+                id: `ac-set-${kind.toLowerCase()}-agent`,
+                value: modelValue(kind),
+                providers: models.providers,
+                loading: models.phase === 'loading',
+                t,
+                onChange: updateAgent(kind),
+              }),
+            ),
           ),
         ),
       ),
-      h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 6 } }, credentialHint, h('span', { className: 'ac-hint' }, t('mediaCredentialHint'))),
+      h(
+        'div',
+        { className: 'ac-media-block' },
+        mediaStep('2', t('mediaEngineBlockTitle'), t('mediaEngineBlockHint')),
+        h(
+          'div',
+          { className: 'ac-media-table is-engine' },
+          h('div', { className: 'ac-media-thead' }, h('span', null, t('mediaColKind')), h('span', null, t('mediaColEngine')), h('span', null, t('mediaColDefaults'))),
+          kindMeta.map(({ kind, label }) =>
+            h(
+              'div',
+              { className: 'ac-media-trow', key: kind },
+              h('span', { className: 'ac-media-kind-label' }, label),
+              h('input', {
+                id: `ac-set-${kind.toLowerCase()}-engine`,
+                className: 'ac-input ac-mono',
+                value: form[`media${kind}Engine`],
+                list: `ac-engine-${kind}`,
+                'aria-label': `${label} ${t('mediaColEngine')}`,
+                onChange: update(`media${kind}Engine`),
+              }),
+              defaultParams(kind),
+              h(
+                'datalist',
+                { id: `ac-engine-${kind}` },
+                (MEDIA_ENGINE_HINTS[kind] || []).map((name) => h('option', { key: name, value: name })),
+              ),
+            ),
+          ),
+        ),
+      ),
+      h(
+        'div',
+        { className: 'ac-media-block' },
+        mediaStep('3', t('mediaConnBlockTitle')),
+        h(
+          'div',
+          { className: 'ac-settings-grid ac-media-conn' },
+          h(
+            Field,
+            { id: 'ac-set-media-base', label: t('mediaBaseURL'), hint: t('mediaBaseURLHint') },
+            h('input', {
+              id: 'ac-set-media-base',
+              className: 'ac-input ac-mono',
+              value: form.mediaBaseURL,
+              onChange: update('mediaBaseURL'),
+              style: { width: '100%' },
+            }),
+          ),
+          h(
+            Field,
+            { id: 'ac-set-media-output', label: t('mediaOutputDir'), hint: t('mediaOutputDirHint') },
+            h('input', {
+              id: 'ac-set-media-output',
+              className: 'ac-input ac-mono',
+              value: form.mediaOutputDir,
+              placeholder: defaults.mediaOutputDir || '',
+              onChange: update('mediaOutputDir'),
+              style: { width: '100%' },
+            }),
+          ),
+        ),
+        h('div', { className: 'ac-media-cred' }, credentialHint, h('span', { className: 'ac-hint' }, t('mediaCredentialHint'))),
+      ),
     ),
     h(
       'div',

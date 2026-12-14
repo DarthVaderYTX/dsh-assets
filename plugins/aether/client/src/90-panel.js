@@ -118,17 +118,26 @@
           const response = await fetch(`${API}${path}`, init);
           const payload = await response.json().catch(() => ({}));
           if (!response.ok || payload.ok === false) {
-            throw new Error(payload.error || `HTTP ${response.status}`);
+            const error = new Error(payload.error || `HTTP ${response.status}`);
+            error.status = response.status;
+            throw error;
           }
           return payload;
         },
         [],
       );
 
+      const stateSeqRef = useRef(0);
+      const runSeqRef = useRef(0);
+      // 自动选择时碰到已经不存在的实例，先记住，等列表刷新后再换下一个，避免反复请求同一个 id。
+      const missingRunIdsRef = useRef(new Set());
+
       const loadRun = useCallback(
         async (id) => {
+          const seq = (runSeqRef.current += 1);
           const payload = await request(`/experiments?id=${encodeURIComponent(id)}`);
-          setRunDetail(payload.experiment);
+          // 点得很快时只显示最后一次打开的运行。
+          if (runSeqRef.current === seq) setRunDetail(payload.experiment);
           return payload.experiment;
         },
         [request],
@@ -136,16 +145,23 @@
 
       const loadState = useCallback(
         async (silent = false) => {
+          const seq = (stateSeqRef.current += 1);
           if (!silent) setPhase('loading');
           try {
             const next = await request('/state');
+            // 慢请求晚回来时，不要覆盖更新的状态。
+            if (stateSeqRef.current !== seq) return null;
             setData(next);
             setDataRevision((value) => value + 1);
+            const present = new Set((next.experiments || []).map((run) => run.id));
+            for (const id of missingRunIdsRef.current) {
+              if (!present.has(id)) missingRunIdsRef.current.delete(id);
+            }
             setPhase('ready');
             setLoadError('');
             return next;
           } catch (error) {
-            if (!silent) {
+            if (stateSeqRef.current === seq && !silent) {
               setLoadError(error && error.message ? error.message : String(error));
               setPhase('error');
             }
@@ -158,11 +174,15 @@
       const refresh = useCallback(
         async (silent = true) => {
           const next = await loadState(silent);
+          if (!next) return null;
           if (runId) {
             try {
-              const experiment = await loadRun(runId);
-              if (!experiment) setRunDetail(null);
-            } catch {
+              await loadRun(runId);
+            } catch (error) {
+              if (error && error.status === 404) {
+                // 选中的实例已经不在了：清掉选中，让自动选择重新挑一个。
+                setRunId((current) => (current === runId ? '' : current));
+              }
               setRunDetail(null);
             }
           }
@@ -182,6 +202,13 @@
           try {
             await loadRun(id);
           } catch (error) {
+            if (error && error.status === 404) {
+              // 实例已不存在：放开选中，让自动选择去挑剩下的实例。
+              missingRunIdsRef.current.add(id);
+              setRunId((current) => (current === id ? '' : current));
+              setRunDetail((current) => (current && current.id === id ? null : current));
+              return;
+            }
             fail(error);
           }
         },
@@ -191,6 +218,7 @@
       const firstRunId = data && data.experiments && data.experiments.length ? data.experiments[0].id : '';
       useEffect(() => {
         if (tab !== 'runs' || runId || !firstRunId) return;
+        if (missingRunIdsRef.current.has(firstRunId)) return;
         void openRun(firstRunId);
       }, [tab, runId, firstRunId, openRun]);
 
@@ -247,15 +275,19 @@
         });
       };
 
-      const updateActiveDraft = (next) => {
-        setEditorTabs((tabs) =>
-          tabs.map((entry) =>
-            entry.key === activeEditorKey
-              ? { ...entry, draft: typeof next === 'function' ? next(entry.draft) : next }
-              : entry,
-          ),
-        );
-      };
+      // 稳定引用：编辑器把它挂在跟随指针的 effect 依赖里，每次渲染都换函数会让监听反复重建。
+      const updateActiveDraft = useCallback(
+        (next) => {
+          setEditorTabs((tabs) =>
+            tabs.map((entry) =>
+              entry.key === activeEditorKey
+                ? { ...entry, draft: typeof next === 'function' ? next(entry.draft) : next }
+                : entry,
+            ),
+          );
+        },
+        [activeEditorKey],
+      );
 
       const persistEditorState = (key, patch) => {
         setEditorTabs((tabs) =>
@@ -276,7 +308,7 @@
           }
         }
         const key = `editor-${++editorKeySeq.current}`;
-        const draft = { graph: clone(graph), selectedNodeId: '', isCopy: Boolean(options.isCopy) };
+        const draft = { graph: clone(graph), isCopy: Boolean(options.isCopy) };
         setEditorTabs((tabs) => [...tabs, { key, draft, baseline: JSON.stringify(draft.graph) }]);
         setActiveEditorKey(key);
         setGraphErrors([]);
@@ -393,11 +425,12 @@
             try {
               await request(`/experiments?id=${encodeURIComponent(run.id)}`, { method: 'DELETE' });
               pushToast(t('toast.deleted'));
+              // 先刷新列表再清选中，避免自动选择用旧列表把已删除的实例又打开一次。
+              await loadState(true);
               if (runId === run.id) {
                 setRunId('');
                 setRunDetail(null);
               }
-              await loadState(true);
             } catch (error) {
               fail(error);
             }
@@ -432,10 +465,11 @@
             method: 'POST',
             body: { path: pathValue },
           });
+          // 先换上目标工作区的数据再重置视图，否则自动选择会拿旧工作区的实例 id 去请求。
+          const next = await loadState(true);
+          if (next) resetWorkspaceView();
           setWorkspaceOpen(false);
-          resetWorkspaceView();
           pushToast(payload.copied ? t('workspace.copied') : t('workspace.switched'));
-          await loadState(true);
         } catch (error) {
           fail(error);
         } finally {
@@ -463,15 +497,15 @@
                 method: 'POST',
                 body: { bundle },
               });
+              const next = await loadState(true);
+              if (next) resetWorkspaceView();
               setWorkspaceOpen(false);
-              resetWorkspaceView();
               pushToast(
                 tr(t, 'workspace.imported', {
                   modules: payload.modules,
                   graphs: payload.graphs,
                 }),
               );
-              await loadState(true);
             } catch (error) {
               fail(error);
             }
@@ -515,6 +549,21 @@
       const seedDemoExperiment = async () => {
         if (demoSaving) return;
         setDemoSaving(true);
+        // localStorage 可能被禁用（隐私模式、存储配额等），标记写失败不应让已创建好的示例报错。
+        const markDemoDone = () => {
+          try {
+            localStorage.setItem(DEMO_FLAG, 'done');
+          } catch {
+            // 标记失败只影响下次是否自动创建，当前示例已经可用。
+          }
+        };
+        const clearDemoFlag = () => {
+          try {
+            localStorage.removeItem(DEMO_FLAG);
+          } catch {
+            // 同上。
+          }
+        };
         const usedModuleNames = new Set((data && data.modules ? data.modules : []).map((module) => module.name.toLowerCase()));
         const usedGraphNames = new Set((data && data.graphs ? data.graphs : []).map((graph) => graph.name.toLowerCase()));
         const unique = (base, used) => {
@@ -650,12 +699,12 @@
               },
             })
           ).graph;
-          localStorage.setItem(DEMO_FLAG, 'done');
+          markDemoDone();
           await loadState(true);
           openEditorTab(graph);
           pushToast(t('toast.demoCreated'));
         } catch (error) {
-          localStorage.removeItem(DEMO_FLAG);
+          clearDemoFlag();
           fail(error);
         } finally {
           setDemoSaving(false);
@@ -716,16 +765,20 @@
             body: { graph: target, asSubgraph },
           });
           const saved = payload.graph || target;
+          const sourceSnapshot = JSON.stringify(source);
           setEditorTabs((tabs) =>
-            tabs.map((entry) =>
-              entry.key === key
-                ? {
-                    ...entry,
-                    draft: { ...entry.draft, graph: clone(saved), isCopy: false },
-                    baseline: JSON.stringify(saved),
-                  }
-                : entry,
-            ),
+            tabs.map((entry) => {
+              if (entry.key !== key) return entry;
+              if (!asNew && JSON.stringify(entry.draft.graph) !== sourceSnapshot) {
+                // 保存期间又编辑了画布：保留新改动，只把基线更新成已保存的版本。
+                return { ...entry, baseline: JSON.stringify(saved) };
+              }
+              return {
+                ...entry,
+                draft: { ...entry.draft, graph: clone(saved), isCopy: false },
+                baseline: JSON.stringify(saved),
+              };
+            }),
           );
           setGraphErrors([]);
           pushToast(asNew ? tr(t, 'toast.savedAs', { name: saved.name }) : t('toast.saved'));
@@ -837,6 +890,35 @@
             }
             spec.exposure = exposure;
           }
+          // 父图已经把这些选中节点的端口暴露成了自己的端口；合并后要让新子图也暴露同名端口，
+          // 否则父图的 exposedInputs/exposedOutputs 会指向已经不存在的节点。
+          const keepParentExposure = (list, side, byNodePort, exposures) => {
+            for (const item of list || []) {
+              if (!selected.has(item.nodeId) || !item.port) continue;
+              const node = selectedNodes.find((candidate) => candidate.id === item.nodeId);
+              const module = node ? moduleById.get(node.moduleId) : null;
+              const ports = side === 'input' ? module && module.inputs : module && module.outputs;
+              if (!Array.isArray(ports) || !ports.includes(item.port)) continue;
+              const key = `${item.nodeId}|${item.port}`;
+              if (byNodePort.has(key)) continue;
+              const exposure = {
+                name: exposureName(item.port),
+                nodeId: item.nodeId,
+                port: item.port,
+                type:
+                  side === 'input'
+                    ? (module.inputTypes && module.inputTypes[item.port]) || item.type || 'string'
+                    : (module.outputTypes && module.outputTypes[item.port]) || item.type || 'string',
+                required:
+                  side === 'input' &&
+                  Boolean(item.required || (module.requiredInputs || []).includes(item.port)),
+              };
+              byNodePort.set(key, exposure);
+              exposures.push(exposure);
+            }
+          };
+          keepParentExposure(source.exposedInputs, 'input', inputExposureByNodePort, inputExposures);
+          keepParentExposure(source.exposedOutputs, 'output', outputExposureByNodePort, outputExposures);
           const moduleInputs = inputExposures.map((exposure) => exposure.name);
           const moduleInputTypes = Object.fromEntries(
             inputExposures.map((exposure) => [exposure.name, exposure.type]),
@@ -849,8 +931,8 @@
             outputExposures.map((exposure) => [exposure.name, exposure.type]),
           );
 
-          const xs = selectedNodes.map((node) => Number(node.x)).filter(Number.isFinite);
-          const ys = selectedNodes.map((node) => Number(node.y)).filter(Number.isFinite);
+          const xs = selectedNodes.map((node) => coordinateOf(node.x)).filter((value) => value !== null);
+          const ys = selectedNodes.map((node) => coordinateOf(node.y)).filter((value) => value !== null);
           const minX = xs.length ? Math.min(...xs) : 40;
           const minY = ys.length ? Math.min(...ys) : 40;
           const graphName = uniqueName(
@@ -866,11 +948,15 @@
                   name: graphName,
                   description: t('graphs.mergedSubgraphDesc'),
                   layout: source.layout === 'horizontal' ? 'horizontal' : 'vertical',
-                  nodes: selectedNodes.map((node, index) => ({
-                    ...clone(node),
-                    x: Number.isFinite(Number(node.x)) ? Number(node.x) - minX + 40 : 40 + index * 220,
-                    y: Number.isFinite(Number(node.y)) ? Number(node.y) - minY + 40 : 40,
-                  })),
+                  nodes: selectedNodes.map((node, index) => {
+                    const x = coordinateOf(node.x);
+                    const y = coordinateOf(node.y);
+                    return {
+                      ...clone(node),
+                      x: x === null ? 40 + index * 220 : x - minX + 40,
+                      y: y === null ? 40 : y - minY + 40,
+                    };
+                  }),
                   edges: internalEdges,
                   exposedInputs: inputExposures,
                   exposedOutputs: outputExposures,
@@ -937,10 +1023,18 @@
               fromPort: spec.exposure ? spec.exposure.name : spec.port,
             })),
           ];
+          const remapExposure = (list, exposuresByNodePort) =>
+            (list || []).flatMap((item) => {
+              if (!selected.has(item.nodeId)) return [item];
+              const exposure = exposuresByNodePort.get(`${item.nodeId}|${item.port}`);
+              return exposure ? [{ ...item, nodeId: newNodeId, port: exposure.name }] : [];
+            });
           const nextGraph = {
             ...clone(source),
             nodes: [...source.nodes.filter((node) => !selected.has(node.id)), newNode],
             edges: [...remainingEdges, ...rewired],
+            exposedInputs: remapExposure(source.exposedInputs, inputExposureByNodePort),
+            exposedOutputs: remapExposure(source.exposedOutputs, outputExposureByNodePort),
           };
           await loadState(true);
           replaceGraphForKey(key, nextGraph);
@@ -998,18 +1092,22 @@
             return nextId;
           };
 
-          const childXs = child.nodes.map((node) => Number(node.x)).filter(Number.isFinite);
-          const childYs = child.nodes.map((node) => Number(node.y)).filter(Number.isFinite);
+          const childXs = child.nodes.map((node) => coordinateOf(node.x)).filter((value) => value !== null);
+          const childYs = child.nodes.map((node) => coordinateOf(node.y)).filter((value) => value !== null);
           const childMinX = childXs.length ? Math.min(...childXs) : 0;
           const childMinY = childYs.length ? Math.min(...childYs) : 0;
-          const baseX = Number.isFinite(Number(subNode.x)) ? Number(subNode.x) : 0;
-          const baseY = Number.isFinite(Number(subNode.y)) ? Number(subNode.y) : 0;
-          const newNodes = child.nodes.map((node, index) => ({
-            ...clone(node),
-            id: idMap.get(node.id),
-            x: baseX + (Number.isFinite(Number(node.x)) ? Number(node.x) - childMinX : 40 + index * 220),
-            y: baseY + (Number.isFinite(Number(node.y)) ? Number(node.y) - childMinY : 40),
-          }));
+          const baseX = coordinateOf(subNode.x) ?? 0;
+          const baseY = coordinateOf(subNode.y) ?? 0;
+          const newNodes = child.nodes.map((node, index) => {
+            const x = coordinateOf(node.x);
+            const y = coordinateOf(node.y);
+            return {
+              ...clone(node),
+              id: idMap.get(node.id),
+              x: baseX + (x === null ? 40 + index * 220 : x - childMinX),
+              y: baseY + (y === null ? 40 : y - childMinY),
+            };
+          });
           const internalEdges = child.edges.map((edge) => ({
             ...clone(edge),
             id: nextEdgeId(),
@@ -1086,10 +1184,32 @@
           const remainingEdges = source.edges
             .filter((edge) => edge.from !== subNode.id && edge.to !== subNode.id)
             .map((edge) => clone(edge));
+          // 父图暴露在子图节点上的端口，要跟边一样改接到展开后的内部节点上。
+          const remapExposure = (item, side) => {
+            if (item.nodeId !== subNode.id) return item;
+            if (child.interfaceExplicit) {
+              const exposure = side === 'input' ? exposedInputs.get(item.port) : exposedOutputs.get(item.port);
+              if (!exposure || !idMap.has(exposure.nodeId)) return null;
+              return { ...item, nodeId: idMap.get(exposure.nodeId), port: exposure.port };
+            }
+            const candidates = side === 'input' ? entries : exits;
+            const pool = item.port
+              ? candidates.filter((node) => portOf(node, item.port, side === 'input' ? 'input' : 'output') === item.port)
+              : [];
+            const target = (pool.length ? pool : candidates)[0];
+            if (!target) return null;
+            return {
+              ...item,
+              nodeId: idMap.get(target.id),
+              port: portOf(target, item.port, side === 'input' ? 'input' : 'output'),
+            };
+          };
           const nextGraph = {
             ...clone(source),
             nodes: [...source.nodes.filter((node) => node.id !== subNode.id), ...newNodes],
             edges: [...remainingEdges, ...internalEdges, ...rewired],
+            exposedInputs: (source.exposedInputs || []).map((item) => remapExposure(item, 'input')).filter(Boolean),
+            exposedOutputs: (source.exposedOutputs || []).map((item) => remapExposure(item, 'output')).filter(Boolean),
           };
           replaceGraphForKey(key, nextGraph);
           setGraphErrors([]);
@@ -1128,40 +1248,14 @@
         return result.asset;
       };
 
-      const startModule = (module, kind = 'command') => {
+      const startModule = (module) => {
         setModuleErrors([]);
-        if (module) {
-          setModuleDraft({ module: clone(module), isNew: false });
-        } else {
-          const nextKind = kind === 'graph' ? 'graph' : kind === 'dataset' ? 'dataset' : 'command';
-          setModuleDraft({
-            module: {
-              id: '',
-              name: '',
-              description: '',
-              kind: nextKind,
-              command: '',
-              cwd: '',
-              timeoutSec: 300,
-              params: {},
-              paramTypes: {},
-              inputs: nextKind === 'dataset' ? [] : ['input'],
-              inputTypes: nextKind === 'dataset' ? {} : { input: 'string' },
-              requiredInputs: [],
-              outputs: ['output'],
-              outputTypes: { output: 'string' },
-              graphId: '',
-              datasetUri: '',
-              datasetFormat: '',
-              version: 1,
-              versions: [],
-            },
-            isNew: true,
-          });
-        }
+        setModuleDraft({ module: clone(module), isNew: false });
         setTab('modules');
       };
 
+      // 新建流程：先把文件上传到暂存区，再进入可编辑的资源表单补齐必填输入、参数默认值、
+      // 超时与环境，点「保存」才真正创建（保存后资源不可再修改）。
       const createResource = async (fields) => {
         setNewResourceBusy(true);
         setNewResourceError('');
@@ -1174,38 +1268,36 @@
             });
             assetFields = uploaded.asset || {};
           }
-          const created = await request('/modules', {
-            method: 'POST',
-            body: {
-              create: true,
-              requireAsset: fields.kind === 'command',
-              module: {
-                id: '',
-                name: fields.name,
-                description: fields.description || '',
-                kind: fields.kind,
-                command: fields.kind === 'command' ? fields.command || '' : '',
-                cwd: '',
-                timeoutSec: 300,
-                params: fields.kind === 'dataset' ? {} : fields.params || {},
-                paramTypes: fields.kind === 'dataset' ? {} : fields.paramTypes || {},
-                inputs: fields.kind === 'dataset' ? [] : fields.inputs || [],
-                inputTypes: fields.kind === 'dataset' ? {} : fields.inputTypes || {},
-                requiredInputs: [],
-                outputs: fields.outputs || [],
-                outputTypes: fields.outputTypes || {},
-                graphId: '',
-                datasetUri: fields.kind === 'dataset' ? fields.datasetUri : '',
-                datasetFormat: fields.kind === 'dataset' ? fields.datasetFormat || '' : '',
-                environmentId: 'local',
-                ...assetFields,
-              },
+          setNewModuleOpen(false);
+          setNewResourceError('');
+          setModuleErrors([]);
+          setModuleDraft({
+            isNew: true,
+            module: {
+              id: '',
+              name: fields.name,
+              description: fields.description || '',
+              kind: fields.kind,
+              command: fields.kind === 'command' ? fields.command || '' : '',
+              cwd: '',
+              timeoutSec: 300,
+              params: fields.kind === 'dataset' ? {} : fields.params || {},
+              paramTypes: fields.kind === 'dataset' ? {} : fields.paramTypes || {},
+              inputs: fields.kind === 'dataset' ? [] : fields.inputs || [],
+              inputTypes: fields.kind === 'dataset' ? {} : fields.inputTypes || {},
+              requiredInputs: [],
+              outputs: fields.outputs || [],
+              outputTypes: fields.outputTypes || {},
+              graphId: '',
+              datasetUri: fields.kind === 'dataset' ? fields.datasetUri : '',
+              datasetFormat: fields.kind === 'dataset' ? fields.datasetFormat || '' : '',
+              environmentId: 'local',
+              version: 1,
+              versions: [],
+              ...assetFields,
             },
           });
-          setNewModuleOpen(false);
-          pushToast(t('toast.saved'));
-          await loadState(true);
-          startModule(created.module, false);
+          setTab('modules');
         } catch (error) {
           const message = error && error.message ? error.message : String(error);
           setNewResourceError(message.split('；').filter(Boolean).join('；'));
@@ -1219,7 +1311,7 @@
         setModuleSaving(true);
         setModuleErrors([]);
         try {
-          await request('/modules', {
+          const payload = await request('/modules', {
             method: 'POST',
             body: {
               module: moduleDraft.module,
@@ -1230,8 +1322,9 @@
             },
           });
           pushToast(t('toast.saved'));
-          setModuleDraft(null);
           await loadState(true);
+          if (payload.module) startModule(payload.module);
+          else setModuleDraft(null);
         } catch (error) {
           const message = error && error.message ? error.message : String(error);
           setModuleErrors(message.split('；').filter(Boolean));
@@ -1268,12 +1361,14 @@
 
       const confirmNow = async () => {
         if (!confirm) return;
+        const current = confirm;
         setConfirmBusy(true);
         try {
-          await confirm.onConfirm();
+          await current.onConfirm();
         } finally {
           setConfirmBusy(false);
-          setConfirm(null);
+          // 期间若又弹出了新的确认框，不要把它一并关掉。
+          setConfirm((existing) => (existing === current ? null : existing));
         }
       };
 
@@ -1562,7 +1657,6 @@
         submitOpen
           ? h(SubmitDialog, {
               t,
-              graphs: data ? data.graphs.filter((graph) => !graph.isSubgraph) : [],
               draftGraph: submitDraft,
               executors: data ? data.executors : [],
               busy: submitting,

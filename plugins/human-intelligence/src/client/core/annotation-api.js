@@ -18,6 +18,7 @@ const AnnotationApi = (() => {
       cache: 'no-store',
       signal: settings.signal,
     };
+    if (settings.keepalive) init.keepalive = true;
     if (settings.body !== undefined) {
       init.headers = { 'content-type': 'application/json' };
       init.body = JSON.stringify(settings.body);
@@ -118,10 +119,10 @@ const AnnotationApi = (() => {
   };
 
   const annotations = {
-    save(taskId, itemId, input) {
+    save(taskId, itemId, input, options) {
       return request(
         `/tasks/${encodeURIComponent(taskId)}/dataset/items/${encodeURIComponent(itemId)}/annotation`,
-        { method: 'PUT', body: input },
+        { method: 'PUT', body: input, keepalive: Boolean(options && options.keepalive) },
       );
     },
     setStatus(taskId, itemId, status) {
@@ -160,7 +161,8 @@ const AnnotationApi = (() => {
       taskId,
       get: () => tasks.get(taskId),
       getDataset: () => tasks.get(taskId).then((detail) => detail.dataset),
-      saveAnnotation: (itemId, value, status) => annotations.save(taskId, itemId, { value, status }),
+      saveAnnotation: (itemId, value, status, options) =>
+        annotations.save(taskId, itemId, { value, status }, options),
       setStatus: (itemId, status) => annotations.setStatus(taskId, itemId, status),
       exportUrl: () => tasks.exportUrl(taskId),
     };

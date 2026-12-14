@@ -161,7 +161,7 @@ node scripts/handoff.mjs --project . --artifact 03-production/keyframes
 media_agent({ kind: "image" | "audio" | "video", request: "<完整创作要求>", project?, artifact?, mode?, outputDir?, n? })
 ```
 
-- 子代理模型取自 DSH 面板「配置中心 → 媒体生成」里为每类媒体选定的模型（必须是 DSH 可选模型）；引擎模型、API 地址、默认比例/音色/时长也在那里配置。
+- 子代理 LLM 模型取自 DSH 面板「配置中心 → 多模态生成」里为每类媒体选定的模型（必须是 DSH 可选模型）；生成引擎模型、API 地址、原始输出目录、默认比例/音色/时长也在那里配置。
 - 子代理会读本 skill 的提示词参考与阶段指南，打磨提示词后调用 `generate_image` / `generate_audio` / `generate_video`。
 - 传了 `project` + `artifact` 时，生成结果会复制到项目对应位置并按版本规则登记（单文件版本化文件 / 目录型素材目录 + 清单）；未传时只落原始输出目录。
 - 传 artifact 前先与用户确认版本策略（首次 new；已有版本 update 还是 new）；工具在缺 mode 时会报错提示。

@@ -1390,6 +1390,8 @@ window.__ModuleLoader__.load({
 .ath-vport-name {
   max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: 9px; color: var(--dsw-alias-label-secondary);
+  /* 上层 .ath-node-vports 不接收鼠标，端口名要保持可悬停 / 可右键。 */
+  pointer-events: auto;
 }
 .ath-vport-empty { font-size: 9px; color: var(--dsw-alias-label-secondary); opacity: .55; }
 .ath-port-dot.ath-port-top, .ath-port-dot.ath-port-bottom { right: auto; }
@@ -1907,8 +1909,10 @@ window.__ModuleLoader__.load({
       const ms = Math.max(0, (end || Date.now()) - start);
       if (ms < 1000) return `${Math.round(ms)}ms`;
       if (ms < 60000) return `${(ms / 1000).toFixed(1)}s`;
-      const minutes = Math.floor(ms / 60000);
-      const seconds = Math.round((ms % 60000) / 1000);
+      // 先四舍五入到整秒再拆分钟，避免出现「1m 60s」。
+      const totalSeconds = Math.round(ms / 1000);
+      const minutes = Math.floor(totalSeconds / 60);
+      const seconds = totalSeconds % 60;
       return `${minutes}m ${seconds}s`;
     }
 
@@ -1916,15 +1920,43 @@ window.__ModuleLoader__.load({
       return t(`status.${status}`);
     }
 
-    // 实例的状态由它的执行单元决定：任一单元失败即算失败，其余沿用实例自身的状态。
+    /**
+     * 画布坐标：只有明确写下的数字才算「已定位」。
+     * null / 空串表示交给自动布局，不能用 Number(null) === 0 当成原点。
+     */
+    function coordinateOf(value) {
+      if (value === null || value === undefined || value === '') return null;
+      const number = Number(value);
+      return Number.isFinite(number) ? number : null;
+    }
+
+    /** 删除节点后，把指向这些节点的子图端口暴露一并去掉。 */
+    function pruneExposuresForNodes(graph, nodeIds) {
+      const removed = new Set(nodeIds);
+      const keep = (item) => !removed.has(item.nodeId);
+      return {
+        ...graph,
+        exposedInputs: (graph.exposedInputs || []).filter(keep),
+        exposedOutputs: (graph.exposedOutputs || []).filter(keep),
+      };
+    }
+
+    /** 节点更换模块后，去掉这个节点上已经不存在端口的暴露。 */
+    function pruneExposuresForPorts(graph, nodeId, inputs, outputs) {
+      const keeps = (list, ports) =>
+        (list || []).filter((item) => item.nodeId !== nodeId || (ports || []).includes(item.port));
+      return {
+        ...graph,
+        exposedInputs: keeps(graph.exposedInputs, inputs),
+        exposedOutputs: keeps(graph.exposedOutputs, outputs),
+      };
+    }
+
+    /** 实例的状态由它的执行单元决定：任一单元失败即算失败，其余沿用实例自身的状态。 */
     function instanceStatus(run) {
       if (!run) return 'pending';
       if ((run.nodes || []).some((node) => node.status === 'failed')) return 'failed';
       return run.status;
-    }
-
-    function statusClass(status) {
-      return status;
     }
 
     function environmentLabel(t, environment) {
@@ -2233,7 +2265,7 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function TypeSelect({ t, value, onChange, paramOnly = false }) {
+    function TypeSelect({ t, value, onChange, paramOnly = false, disabled = false }) {
       const options = paramOnly ? ATH_PARAM_TYPES : ATH_VALUE_TYPES;
       return h(
         'select',
@@ -2241,6 +2273,7 @@ window.__ModuleLoader__.load({
           className: 'ath-select ath-type-select',
           value: options.includes(value) ? value : 'string',
           title: t('modules.typeLabel'),
+          disabled,
           onChange: (event) => onChange(event.target.value),
         },
         options.map((type) =>
@@ -2249,7 +2282,7 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function ParamsEditor({ t, value, types, onChange }) {
+    function ParamsEditor({ t, value, types, onChange, lockTypes = false }) {
       const [rows, setRows] = useState(() => paramsToRows(value, types));
       const update = (next) => {
         setRows(next);
@@ -2262,7 +2295,8 @@ window.__ModuleLoader__.load({
           ? rows.map((row, index) =>
               h(
                 'div',
-                { className: 'ath-param-row', key: `${index}-${row.key}` },
+                // 只用行序号当 key：把参数名放进 key 会让每次输入都重建整行、丢掉输入焦点。
+                { className: 'ath-param-row', key: index },
                 h('input', {
                   className: 'ath-input ath-mono',
                   type: 'text',
@@ -2279,6 +2313,7 @@ window.__ModuleLoader__.load({
                   t,
                   value: row.type,
                   paramOnly: true,
+                  disabled: lockTypes,
                   onChange: (type) => {
                     const next = rows.slice();
                     next[index] = { ...row, type };
@@ -2436,15 +2471,32 @@ window.__ModuleLoader__.load({
       );
     }
 
+    // 叠开的弹窗只有最上层响应 Esc，避免一次关掉两层。
+    const MODAL_STACK = [];
+    let modalSeq = 0;
+
     function Modal({ t, title, children, footer, onClose, wide = false, className = '' }) {
       const closeRef = useRef(onClose);
       closeRef.current = onClose;
+      const stackIdRef = useRef(null);
+      if (stackIdRef.current === null) {
+        modalSeq += 1;
+        stackIdRef.current = `modal-${modalSeq}`;
+      }
       useEffect(() => {
+        const id = stackIdRef.current;
+        MODAL_STACK.push(id);
         const onKey = (event) => {
-          if (event.key === 'Escape') closeRef.current();
+          if (event.key !== 'Escape') return;
+          if (MODAL_STACK[MODAL_STACK.length - 1] !== id) return;
+          closeRef.current();
         };
         document.addEventListener('keydown', onKey);
-        return () => document.removeEventListener('keydown', onKey);
+        return () => {
+          document.removeEventListener('keydown', onKey);
+          const index = MODAL_STACK.lastIndexOf(id);
+          if (index >= 0) MODAL_STACK.splice(index, 1);
+        };
       }, []);
       return h(
         'div',
@@ -2482,9 +2534,13 @@ window.__ModuleLoader__.load({
         {
           t,
           title: dialog.title,
-          onClose: onCancel,
+          onClose: busy ? () => {} : onCancel,
           footer: [
-            h('button', { key: 'cancel', type: 'button', className: 'ath-btn', onClick: onCancel }, t('action.cancel')),
+            h(
+              'button',
+              { key: 'cancel', type: 'button', className: 'ath-btn', disabled: busy, onClick: onCancel },
+              t('action.cancel'),
+            ),
             h(
               'button',
               {
@@ -2692,22 +2748,30 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
       const [text, setText] = useState('');
       const [loading, setLoading] = useState(true);
       const [failed, setFailed] = useState('');
+      // 切换 stdout/stderr 或连续刷新时只认最后一次请求，避免旧响应覆盖新内容。
+      const requestRef = useRef(0);
 
       const load = useCallback(
         async (nextStream = stream) => {
+          const requestId = (requestRef.current += 1);
           setLoading(true);
           setFailed('');
+          // 切换日志流时先清空旧内容，避免复制按钮拿到上一条流的内容。
+          setText('');
           try {
             const response = await fetch(
               `${API}/experiments/logs?run=${encodeURIComponent(runId)}&node=${encodeURIComponent(node.path)}&stream=${nextStream}`,
               { cache: 'no-store', credentials: 'same-origin' },
             );
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
-            setText(await response.text());
+            const nextText = await response.text();
+            if (requestRef.current !== requestId) return;
+            setText(nextText);
           } catch (error) {
+            if (requestRef.current !== requestId) return;
             setFailed(String(error && error.message ? error.message : error));
           } finally {
-            setLoading(false);
+            if (requestRef.current === requestId) setLoading(false);
           }
         },
         [runId, node.path, stream],
@@ -2733,7 +2797,17 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
           title: `${t('log.title')} · ${node.label || node.path}`,
           onClose,
           footer: [
-            h('button', { key: 'copy', type: 'button', className: 'ath-btn ath-btn-ghost', onClick: () => void copy() }, t('log.copy')),
+            h(
+              'button',
+              {
+                key: 'copy',
+                type: 'button',
+                className: 'ath-btn ath-btn-ghost',
+                disabled: loading || Boolean(failed) || !text,
+                onClick: () => void copy(),
+              },
+              t('log.copy'),
+            ),
             h('button', { key: 'refresh', type: 'button', className: 'ath-btn', onClick: () => void load(stream), disabled: loading }, t('log.refresh')),
             h('button', { key: 'close', type: 'button', className: 'ath-btn ath-btn-primary', onClick: onClose }, t('log.close')),
           ],
@@ -2770,9 +2844,12 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
       const [currentPath, setCurrentPath] = useState('');
       const [loading, setLoading] = useState(true);
       const [failed, setFailed] = useState('');
+      // 连续点击目录 / 文件时只认最后一次请求，避免旧响应覆盖新内容。
+      const requestRef = useRef(0);
 
       const load = useCallback(
         async (filePath = '') => {
+          const requestId = (requestRef.current += 1);
           setLoading(true);
           setFailed('');
           try {
@@ -2786,16 +2863,18 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
               cache: 'no-store',
               credentials: 'same-origin',
             });
-            const payload = await response.json();
+            const payload = await response.json().catch(() => ({}));
             if (!response.ok || payload.ok === false) {
               throw new Error(payload.error || `HTTP ${response.status}`);
             }
+            if (requestRef.current !== requestId) return;
             setView(payload);
             setCurrentPath(filePath);
           } catch (error) {
+            if (requestRef.current !== requestId) return;
             setFailed(String(error && error.message ? error.message : error));
           } finally {
-            setLoading(false);
+            if (requestRef.current === requestId) setLoading(false);
           }
         },
         [runId, node.path, port],
@@ -2837,7 +2916,7 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
           title: `${t('runs.outputTitle')} · ${node.label || node.path} · ${port}`,
           onClose,
           footer: [
-            view && typeof view.content === 'string'
+            view && typeof view.content === 'string' && !view.binary
               ? h('button', { key: 'copy', type: 'button', className: 'ath-btn ath-btn-ghost', onClick: () => void copy() }, t('log.copy'))
               : null,
             h('button', { key: 'download', type: 'button', className: 'ath-btn ath-btn-ghost', onClick: download }, t('runs.downloadOutput')),
@@ -2904,35 +2983,28 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
       );
     }
 
-    function SubmitDialog({ t, graphs, draftGraph, executors, onClose, onSubmit, busy }) {
-      const [graphId, setGraphId] = useState(() => (graphs[0] ? graphs[0].id : ''));
+    function SubmitDialog({ t, draftGraph, executors, onClose, onSubmit, busy }) {
       const [name, setName] = useState('');
       const [concurrency, setConcurrency] = useState(3);
-      const draftSummary = draftGraph
-        ? {
-            id: draftGraph.id || '',
-            name: String(draftGraph.name || '').trim() || t('graphEditor.new'),
-            nodeCount: (draftGraph.nodes || []).length,
-            layerCount: (
-              localLayers({
-                nodes: draftGraph.nodes || [],
-                edges: draftGraph.edges || [],
-              }) || []
-            ).length,
-          }
-        : null;
-      const graph = draftSummary || graphs.find((item) => item.id === graphId) || null;
-      const canSubmit = draftGraph
-        ? Boolean(String(draftGraph.name || '').trim() && draftSummary.nodeCount)
-        : Boolean(graphId);
+      const nodes = (draftGraph && draftGraph.nodes) || [];
+      const edges = (draftGraph && draftGraph.edges) || [];
+      const draftName = String((draftGraph && draftGraph.name) || '').trim() || t('graphEditor.new');
+      const layerCount = (localLayers({ nodes, edges }) || []).length;
+      const canSubmit = Boolean(String((draftGraph && draftGraph.name) || '').trim() && nodes.length);
+      // 与宿主的上限保持一致，避免静默被服务器改成别的并发数。
+      const safeConcurrency = Math.min(8, Math.max(1, Math.round(Number(concurrency) || 3)));
       return h(
         Modal,
         {
           t,
-          title: draftGraph ? t('experiments.submitDraftTitle') : t('experiments.new'),
+          title: t('experiments.submitDraftTitle'),
           onClose: busy ? () => {} : onClose,
           footer: [
-            h('button', { key: 'cancel', type: 'button', className: 'ath-btn', onClick: onClose, disabled: busy }, t('action.cancel')),
+            h(
+              'button',
+              { key: 'cancel', type: 'button', className: 'ath-btn', onClick: onClose, disabled: busy },
+              t('action.cancel'),
+            ),
             h(
               'button',
               {
@@ -2940,91 +3012,71 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
                 type: 'button',
                 className: 'ath-btn ath-btn-primary',
                 disabled: busy || !canSubmit,
-                onClick: () =>
-                  onSubmit(
-                    draftGraph
-                      ? { graph: draftGraph, name, concurrency }
-                      : { graphId, name, concurrency },
-                  ),
+                onClick: () => onSubmit({ graph: draftGraph, name, concurrency: safeConcurrency }),
               },
               busy ? t('experiments.submitting') : t('experiments.submit'),
             ),
           ],
         },
-        graphs.length === 0 && !draftGraph
-          ? h('div', { className: 'ath-hint' }, t('experiments.noGraphs'))
-          : h(
+        h(
+          'div',
+          null,
+          h(
+            'div',
+            { className: 'ath-field' },
+            h('label', { className: 'ath-label' }, t('experiments.graph')),
+            h('div', { className: 'ath-input ath-mono' }, draftName),
+            h('div', { className: 'ath-hint' }, t('experiments.draftSubmitHint')),
+          ),
+          h(
+            'div',
+            { className: 'ath-field' },
+            h('label', { className: 'ath-label' }, t('experiments.name')),
+            h('input', {
+              className: 'ath-input',
+              type: 'text',
+              value: name,
+              placeholder: t('experiments.namePlaceholder'),
+              maxLength: 120,
+              onChange: (event) => setName(event.target.value),
+            }),
+          ),
+          h(
+            'div',
+            { className: 'ath-field' },
+            h('label', { className: 'ath-label' }, t('experiments.concurrency')),
+            h('input', {
+              className: 'ath-input',
+              type: 'number',
+              min: 1,
+              max: 8,
+              value: concurrency,
+              onChange: (event) => setConcurrency(Number(event.target.value) || 1),
+            }),
+          ),
+          h(
+            'div',
+            { className: 'ath-card', style: { marginTop: 14 } },
+            h('div', { className: 'ath-section-title' }, t('experiments.plan')),
+            h(
               'div',
-              null,
-              draftGraph
-                ? h(
-                    'div',
-                    { className: 'ath-field' },
-                    h('label', { className: 'ath-label' }, t('experiments.graph')),
-                    h('div', { className: 'ath-input ath-mono' }, draftSummary.name),
-                    h('div', { className: 'ath-hint' }, t('experiments.draftSubmitHint')),
-                  )
-                : h(
-                    'div',
-                    { className: 'ath-field' },
-                    h('label', { className: 'ath-label' }, t('experiments.graph')),
-                    h(
-                      'select',
-                      {
-                        className: 'ath-select',
-                        value: graphId,
-                        onChange: (event) => setGraphId(event.target.value),
-                      },
-                      graphs.map((item) => h('option', { key: item.id, value: item.id }, item.name)),
-                    ),
-                  ),
+              { className: 'ath-stat-row' },
               h(
-                'div',
-                { className: 'ath-field' },
-                h('label', { className: 'ath-label' }, t('experiments.name')),
-                h('input', {
-                  className: 'ath-input',
-                  type: 'text',
-                  value: name,
-                  placeholder: t('experiments.namePlaceholder'),
-                  maxLength: 120,
-                  onChange: (event) => setName(event.target.value),
-                }),
+                'span',
+                null,
+                tr(t, 'experiments.planSummary', { nodes: nodes.length, layers: layerCount }),
               ),
               h(
-                'div',
-                { className: 'ath-field' },
-                h('label', { className: 'ath-label' }, t('experiments.concurrency')),
-                h('input', {
-                  className: 'ath-input',
-                  type: 'number',
-                  min: 1,
-                  max: 8,
-                  value: concurrency,
-                  onChange: (event) => setConcurrency(Number(event.target.value) || 1),
-                }),
+                'span',
+                null,
+                `${t('experiments.executor')} ${(executors || [])
+                  .filter((executor) => executor.available)
+                  .map((executor) => executorLabel(t, executor.id))
+                  .join(', ')}`,
               ),
-              graph
-                ? h(
-                    'div',
-                    { className: 'ath-card', style: { marginTop: 14 } },
-                    h('div', { className: 'ath-section-title' }, t('experiments.plan')),
-                    h(
-                      'div',
-                      { className: 'ath-stat-row' },
-                      h('span', null, tr(t, 'experiments.planSummary', { nodes: graph.nodeCount, layers: graph.layerCount })),
-                      h(
-                        'span',
-                        null,
-                        `${t('experiments.executor')} ${(executors || [])
-                          .filter((executor) => executor.available)
-                          .map((executor) => executorLabel(t, executor.id))
-                          .join(', ')}`,
-                      ),
-                    ),
-                  )
-                : null,
             ),
+          ),
+        ),
       );
     }
 
@@ -3078,6 +3130,10 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
           setAsset({ kind: assetKind, name: rootName, files: payloadFiles, count: files.length });
         } catch (uploadError) {
           setFormError(uploadError && uploadError.message ? uploadError.message : String(uploadError));
+        } finally {
+          // 清空选择，失败或取消后重新选同一个文件也能再次触发 change。
+          if (fileInputRef.current) fileInputRef.current.value = '';
+          if (dirInputRef.current) dirInputRef.current.value = '';
         }
       };
 
@@ -3698,7 +3754,7 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
                             'div',
                             { className: 'ath-run-title' },
                             h('span', null, run.name),
-                            h('span', { className: 'ath-status', 'data-status': statusClass(state), style: { marginLeft: 'auto' } }, statusText(t, state)),
+                            h('span', { className: 'ath-status', 'data-status': state, style: { marginLeft: 'auto' } }, statusText(t, state)),
                           ),
                           h(
                             'div',
@@ -3711,7 +3767,7 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
                           ),
                           h(
                             'div',
-                            { className: 'ath-progress', 'data-status': statusClass(state) },
+                            { className: 'ath-progress', 'data-status': state },
                             h('i', {
                               style: { width: `${run.counts.total ? Math.round((run.counts.done / run.counts.total) * 100) : 0}%` },
                             }),
@@ -3737,7 +3793,7 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
                       h(
                         'div',
                         { className: 'ath-detail-meta' },
-                        h('span', { className: 'ath-status', 'data-status': statusClass(currentStatus) }, statusText(t, currentStatus)),
+                        h('span', { className: 'ath-status', 'data-status': currentStatus }, statusText(t, currentStatus)),
                         h('span', null, current.graphName),
                         h('code', { className: 'ath-mono', title: current.id }, `id=${current.id}`),
                         h('span', null, `${t('experiments.startedAt')} ${formatDateTime(current.startedAt)}`),
@@ -3772,7 +3828,7 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
                   ),
                   h(
                     'div',
-                    { className: 'ath-progress', 'data-status': statusClass(currentStatus), style: { marginTop: 8 } },
+                    { className: 'ath-progress', 'data-status': currentStatus, style: { marginTop: 8 } },
                     h('i', {
                       style: { width: `${current.counts.total ? Math.round((current.counts.done / current.counts.total) * 100) : 0}%` },
                     }),
@@ -4090,6 +4146,128 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
       };
     }
 
+    /** 节点端口在画布坐标里的位置：上下布局在上下边缘，左右布局在左右边缘。 */
+    function portPointIn(nodeById, modules, positions, sizes, direction, path, kind, portName) {
+      const node = nodeById.get(path);
+      const module = modules.get(path);
+      const position = positions.get(path);
+      const size = sizes.get(path);
+      if (!node || !position || !size) return null;
+      const ports = kind === 'input' ? modulePorts(module).inputs : modulePorts(module).outputs;
+      let index = ports.indexOf(portName);
+      if (index < 0) index = 0;
+      if (direction === 'vertical') {
+        return {
+          x: position.x + portX(index, ports.length, size.width),
+          y: position.y + (kind === 'input' ? 0 : size.height),
+        };
+      }
+      return {
+        x: position.x + (kind === 'input' ? 0 : size.width),
+        y: position.y + portTop(index),
+      };
+    }
+
+    /**
+     * 画布连线几何：端口坐标与每条连线的贝塞尔路径。
+     * nodeById / modules 用同一套键（实例画布用节点路径，实验画布用节点 id）。
+     */
+    function useCanvasEdges({ edges, nodeById, modules, positions, sizes, direction }) {
+      const portPoint = useCallback(
+        (path, kind, portName) => portPointIn(nodeById, modules, positions, sizes, direction, path, kind, portName),
+        [nodeById, modules, positions, sizes, direction],
+      );
+      const geometry = useMemo(() => {
+        const list = [];
+        for (const edge of edges) {
+          const fromNode = nodeById.get(edge.from);
+          const toNode = nodeById.get(edge.to);
+          if (!fromNode || !toNode) continue;
+          const fromModule = modules.get(edge.from);
+          const toModule = modules.get(edge.to);
+          const fromPort = edge.fromPort || modulePorts(fromModule).outputs[0] || '';
+          const toPort = edge.toPort || modulePorts(toModule).inputs[0] || '';
+          const start = portPoint(edge.from, 'output', fromPort);
+          const end = portPoint(edge.to, 'input', toPort);
+          if (!start || !end) continue;
+          const curve = edgeCurve(start, end, direction);
+          list.push({ ...edge, start, end, d: curve.d, mid: curve.mid });
+        }
+        return list;
+      }, [edges, nodeById, modules, positions, sizes, direction, portPoint]);
+      return { portPoint, geometry };
+    }
+
+    /** 把整组节点放进视口的平移/缩放；视口还没有尺寸时返回 null。 */
+    function fitViewToBounds(element, bounds, padding, maxZoom) {
+      if (!element) return null;
+      const rect = element.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+      const zoom = clampZoom(
+        Math.min((rect.width - padding * 2) / bounds.width, (rect.height - padding * 2) / bounds.height, maxZoom),
+      );
+      return {
+        zoom,
+        x: (rect.width - bounds.width * zoom) / 2 - bounds.minX * zoom,
+        y: (rect.height - bounds.height * zoom) / 2 - bounds.minY * zoom,
+      };
+    }
+
+    /** 画布缩放：围绕视口中心的按钮缩放和滚轮缩放；实验画布与实例画布共用。 */
+    function useCanvasZoom(canvasRef, setView) {
+      const zoomBy = useCallback(
+        (factor) => {
+          setView((previous) => {
+            const element = canvasRef.current;
+            if (!element) return previous;
+            const rect = element.getBoundingClientRect();
+            const px = rect.width / 2;
+            const py = rect.height / 2;
+            const zoom = clampZoom(previous.zoom * factor);
+            const worldX = (px - previous.x) / previous.zoom;
+            const worldY = (py - previous.y) / previous.zoom;
+            return { zoom, x: px - worldX * zoom, y: py - worldY * zoom };
+          });
+        },
+        [canvasRef, setView],
+      );
+      const zoomTo = useCallback(
+        (targetZoom) => {
+          setView((previous) => {
+            const element = canvasRef.current;
+            if (!element) return previous;
+            const rect = element.getBoundingClientRect();
+            const px = rect.width / 2;
+            const py = rect.height / 2;
+            const zoom = clampZoom(targetZoom);
+            const worldX = (px - previous.x) / previous.zoom;
+            const worldY = (py - previous.y) / previous.zoom;
+            return { zoom, x: px - worldX * zoom, y: py - worldY * zoom };
+          });
+        },
+        [canvasRef, setView],
+      );
+      useEffect(() => {
+        const element = canvasRef.current;
+        if (!element) return undefined;
+        const onWheel = (event) => {
+          event.preventDefault();
+          const rect = element.getBoundingClientRect();
+          const px = event.clientX - rect.left;
+          const py = event.clientY - rect.top;
+          setView((previous) => {
+            const zoom = clampZoom(previous.zoom * (event.deltaY < 0 ? 1.12 : 1 / 1.12));
+            const worldX = (px - previous.x) / previous.zoom;
+            const worldY = (py - previous.y) / previous.zoom;
+            return { zoom, x: px - worldX * zoom, y: py - worldY * zoom };
+          });
+        };
+        element.addEventListener('wheel', onWheel, { passive: false });
+        return () => element.removeEventListener('wheel', onWheel);
+      }, [canvasRef, setView]);
+      return { zoomBy, zoomTo };
+    }
+
     const RUN_STATUS_GROUP = {
       succeeded: 'succeeded',
       running: 'running',
@@ -4204,11 +4382,6 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
       const movedRef = useRef(false);
 
       useEffect(() => {
-        setOutputMenu(null);
-        setSizeOverrides({});
-      }, [experiment.id]);
-
-      useEffect(() => {
         if (!outputMenu) return undefined;
         const close = () => setOutputMenu(null);
         const onPointerDown = (event) => {
@@ -4292,7 +4465,7 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
         x = Math.max(margin, Math.min(x, window.innerWidth - menuWidth - margin));
         y = Math.max(margin, Math.min(y, window.innerHeight - menuHeight - margin));
         if (x !== outputMenu.x || y !== outputMenu.y) setOutputMenu({ ...outputMenu, x, y });
-      }, [outputMenu, view, positions, direction]);
+      }, [outputMenu, view, positions, sizes, direction]);
 
       const viewRef = useRef(view);
       viewRef.current = view;
@@ -4306,10 +4479,6 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
       directionRef.current = direction;
       const nodesRef = useRef(nodes);
       nodesRef.current = nodes;
-      const nodeByPathRef = useRef(nodeByPath);
-      nodeByPathRef.current = nodeByPath;
-      const selectedRef = useRef(selectedPath);
-      selectedRef.current = selectedPath;
 
       const startNodeResize = (event, node) => {
         if (event.button !== 0) return;
@@ -4331,8 +4500,6 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
       const fitTo = useCallback((positionMap) => {
         const element = canvasRef.current;
         if (!element) return;
-        const rect = element.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
         const bounds = canvasBounds(
           { nodes: nodesRef.current },
           positionMap,
@@ -4340,72 +4507,21 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
           directionRef.current,
           sizesRef.current,
         );
-        const padding = 50;
-        const zoom = clampZoom(
-          Math.min((rect.width - padding * 2) / bounds.width, (rect.height - padding * 2) / bounds.height, 1.1),
-        );
-        setView({
-          zoom,
-          x: (rect.width - bounds.width * zoom) / 2 - bounds.minX * zoom,
-          y: (rect.height - bounds.height * zoom) / 2 - bounds.minY * zoom,
-        });
+        const view = fitViewToBounds(element, bounds, 50, 1.1);
+        if (view) setView(view);
       }, []);
 
       useEffect(() => {
         setOverrides({});
         setSizeOverrides({});
+        setOutputMenu(null);
         setSelectedPath('');
         setInteraction(null);
         const frame = requestAnimationFrame(() => fitTo(positionsRef.current));
         return () => cancelAnimationFrame(frame);
       }, [experiment.id, fitTo]);
 
-      const zoomBy = useCallback((factor) => {
-        setView((previous) => {
-          const element = canvasRef.current;
-          if (!element) return previous;
-          const rect = element.getBoundingClientRect();
-          const px = rect.width / 2;
-          const py = rect.height / 2;
-          const zoom = clampZoom(previous.zoom * factor);
-          const worldX = (px - previous.x) / previous.zoom;
-          const worldY = (py - previous.y) / previous.zoom;
-          return { zoom, x: px - worldX * zoom, y: py - worldY * zoom };
-        });
-      }, []);
-
-      const zoomTo = useCallback((targetZoom) => {
-        const element = canvasRef.current;
-        if (!element) return;
-        const rect = element.getBoundingClientRect();
-        const px = rect.width / 2;
-        const py = rect.height / 2;
-        setView((previous) => {
-          const zoom = clampZoom(targetZoom);
-          const worldX = (px - previous.x) / previous.zoom;
-          const worldY = (py - previous.y) / previous.zoom;
-          return { zoom, x: px - worldX * zoom, y: py - worldY * zoom };
-        });
-      }, []);
-
-      useEffect(() => {
-        const element = canvasRef.current;
-        if (!element) return undefined;
-        const onWheel = (event) => {
-          event.preventDefault();
-          const rect = element.getBoundingClientRect();
-          const px = event.clientX - rect.left;
-          const py = event.clientY - rect.top;
-          setView((previous) => {
-            const zoom = clampZoom(previous.zoom * (event.deltaY < 0 ? 1.12 : 1 / 1.12));
-            const worldX = (px - previous.x) / previous.zoom;
-            const worldY = (py - previous.y) / previous.zoom;
-            return { zoom, x: px - worldX * zoom, y: py - worldY * zoom };
-          });
-        };
-        element.addEventListener('wheel', onWheel, { passive: false });
-        return () => element.removeEventListener('wheel', onWheel);
-      }, []);
+      const { zoomBy, zoomTo } = useCanvasZoom(canvasRef, setView);
 
       useEffect(() => {
         if (!interaction) return undefined;
@@ -4447,51 +4563,24 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
         window.addEventListener('pointermove', onMove);
         window.addEventListener('pointerup', onUp);
         window.addEventListener('pointercancel', onUp);
+        // 指针在窗口外松开时收不到 pointerup；失焦时结束拖动，避免节点一直跟着鼠标。
+        window.addEventListener('blur', onUp);
         return () => {
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
           window.removeEventListener('pointercancel', onUp);
+          window.removeEventListener('blur', onUp);
         };
       }, [interaction]);
 
-      const portPoint = (path, kind, portName) => {
-        const node = nodeByPath.get(path);
-        const module = modules.get(path);
-        const position = positions.get(path);
-        const size = sizes.get(path);
-        if (!node || !position || !size) return null;
-        const ports = kind === 'input' ? modulePorts(module).inputs : modulePorts(module).outputs;
-        let index = ports.indexOf(portName);
-        if (index < 0) index = 0;
-        if (direction === 'vertical') {
-          return {
-            x: position.x + portX(index, ports.length, size.width),
-            y: position.y + (kind === 'input' ? 0 : size.height),
-          };
-        }
-        return {
-          x: position.x + (kind === 'input' ? 0 : size.width),
-          y: position.y + portTop(index),
-        };
-      };
-
-      const edgeGeometry = useMemo(() => {
-        const list = [];
-        for (const edge of edgesData) {
-          const fromNode = nodeByPath.get(edge.from);
-          const toNode = nodeByPath.get(edge.to);
-          if (!fromNode || !toNode) continue;
-          const fromModule = modules.get(edge.from);
-          const toModule = modules.get(edge.to);
-          const fromPort = edge.fromPort || modulePorts(fromModule).outputs[0] || '';
-          const toPort = edge.toPort || modulePorts(toModule).inputs[0] || '';
-          const start = portPoint(edge.from, 'output', fromPort);
-          const end = portPoint(edge.to, 'input', toPort);
-          if (!start || !end) continue;
-          list.push({ ...edge, d: edgeCurve(start, end, direction).d });
-        }
-        return list;
-      }, [edgesData, nodeByPath, modules, positions, sizes, direction]);
+      const { geometry: edgeGeometry } = useCanvasEdges({
+        edges: edgesData,
+        nodeById: nodeByPath,
+        modules,
+        positions,
+        sizes,
+        direction,
+      });
 
       const bounds = canvasBounds({ nodes }, positions, modules, direction, sizes);
       const padding = 500;
@@ -4805,11 +4894,16 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
                   const width = sizes.length ? Math.max(...sizes.map((size) => size.width)) : 200;
                   const height = sizes.length ? Math.max(...sizes.map((size) => size.height)) : 94;
                   const uniform = new Map(nodes.map((node) => [node.path, { width, height }]));
-                  setOverrides({});
+                  const uniformPositions = layoutNodes(graphForLayout, modules, direction, uniform);
+                  // 统一的尺寸要连同按新尺寸排好的坐标一起生效，否则节点会叠在旧布局里。
+                  setOverrides(
+                    Object.fromEntries(
+                      [...uniformPositions].map(([path, position]) => [path, { x: position.x, y: position.y }]),
+                    ),
+                  );
                   setSizeOverrides(Object.fromEntries([...uniform]));
                   setSelectedPath('');
-                  const positions = layoutNodes(graphForLayout, modules, direction, uniform);
-                  requestAnimationFrame(() => fitTo(positions));
+                  requestAnimationFrame(() => fitTo(uniformPositions));
                 },
                 title: t('canvas.resetHint'),
               },
@@ -5057,64 +5151,39 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
           });
       }, [modules, paletteQuery, paletteFilter, t, revision]);
 
-      const portPoint = (nodeId, kind, portName) => {
-        const node = nodeById.get(nodeId);
-        const module = node ? moduleById.get(node.moduleId) : null;
-        const position = positions.get(nodeId);
-        const size = sizes.get(nodeId);
-        if (!node || !position || !size) return null;
-        const ports = kind === 'input' ? modulePorts(module).inputs : modulePorts(module).outputs;
-        let index = ports.indexOf(portName);
-        if (index < 0) index = 0;
-        if (direction === 'vertical') {
-          return {
-            x: position.x + portX(index, ports.length, size.width),
-            y: position.y + (kind === 'input' ? 0 : size.height),
-          };
-        }
-        return {
-          x: position.x + (kind === 'input' ? 0 : size.width),
-          y: position.y + portTop(index),
-        };
-      };
+      const modulesByNode = useMemo(
+        () => new Map(graph.nodes.map((node) => [node.id, moduleById.get(node.moduleId)])),
+        [graph.nodes, moduleById],
+      );
 
-      const edgeGeometry = useMemo(() => {
-        const list = [];
-        for (const edge of graph.edges) {
-          const fromNode = nodeById.get(edge.from);
-          const toNode = nodeById.get(edge.to);
-          if (!fromNode || !toNode) continue;
-          const fromModule = moduleById.get(fromNode.moduleId);
-          const toModule = moduleById.get(toNode.moduleId);
-          const fromPort = edge.fromPort || modulePorts(fromModule).outputs[0] || '';
-          const toPort = edge.toPort || modulePorts(toModule).inputs[0] || '';
-          const start = portPoint(edge.from, 'output', fromPort);
-          const end = portPoint(edge.to, 'input', toPort);
-          if (!start || !end) continue;
-          const curve = edgeCurve(start, end, direction);
-          list.push({ ...edge, start, end, d: curve.d, mid: curve.mid });
-        }
-        return list;
-      }, [graph.edges, nodeById, moduleById, positions, sizes, direction]);
+      const { portPoint, geometry: edgeGeometry } = useCanvasEdges({
+        edges: graph.edges,
+        nodeById,
+        modules: modulesByNode,
+        positions,
+        sizes,
+        direction,
+      });
 
       const fitTo = useCallback((positionMap, sizeMap, dir, maxZoom = 1.15) => {
         const element = canvasRef.current;
         if (!element) return;
-        const rect = element.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
         const bounds = canvasBounds(graphRef.current, positionMap, moduleByIdRef.current, dir, sizeMap);
-        const padding = 54;
-        const zoom = clampZoom(
-          Math.min((rect.width - padding * 2) / bounds.width, (rect.height - padding * 2) / bounds.height, maxZoom),
-        );
-        setView({
-          zoom,
-          x: (rect.width - bounds.width * zoom) / 2 - bounds.minX * zoom,
-          y: (rect.height - bounds.height * zoom) / 2 - bounds.minY * zoom,
-        });
+        const view = fitViewToBounds(element, bounds, 54, maxZoom);
+        if (view) setView(view);
       }, []);
 
+      const mountedGraphRef = useRef(draft.graph.id);
+      const restoredViewRef = useRef(Boolean(draft.view));
       useEffect(() => {
+        const graphChanged = mountedGraphRef.current !== draft.graph.id;
+        mountedGraphRef.current = draft.graph.id;
+        if (!graphChanged && restoredViewRef.current) {
+          // 切回这个编辑标签时沿用离开前的视口与选中项，不重新适配。
+          restoredViewRef.current = false;
+          return undefined;
+        }
+        restoredViewRef.current = false;
         setSelection({ nodes: [], edges: [] });
         setInteraction(null);
         setMarquee(null);
@@ -5148,33 +5217,7 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
         [],
       );
 
-      const zoomTo = useCallback((targetZoom) => {
-        const element = canvasRef.current;
-        if (!element) return;
-        const rect = element.getBoundingClientRect();
-        const px = rect.width / 2;
-        const py = rect.height / 2;
-        setView((previous) => {
-          const zoom = clampZoom(targetZoom);
-          const worldX = (px - previous.x) / previous.zoom;
-          const worldY = (py - previous.y) / previous.zoom;
-          return { zoom, x: px - worldX * zoom, y: py - worldY * zoom };
-        });
-      }, []);
-
-      const zoomBy = useCallback((factor) => {
-        setView((previous) => {
-          const element = canvasRef.current;
-          if (!element) return previous;
-          const rect = element.getBoundingClientRect();
-          const px = rect.width / 2;
-          const py = rect.height / 2;
-          const zoom = clampZoom(previous.zoom * factor);
-          const worldX = (px - previous.x) / previous.zoom;
-          const worldY = (py - previous.y) / previous.zoom;
-          return { zoom, x: px - worldX * zoom, y: py - worldY * zoom };
-        });
-      }, []);
+      const { zoomBy, zoomTo } = useCanvasZoom(canvasRef, setView);
 
       const applyLayout = useCallback(
         (fit, clearSelection, resetSizes = false) => {
@@ -5221,7 +5264,8 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
         const nextSizes = new Map(
           current.graph.nodes.map((node) => [
             node.id,
-            nodeSizeFor(moduleByIdRef.current.get(node.moduleId), nextDirection),
+            // 带上节点自己的宽高覆盖，布局与渲染看到的尺寸才一致。
+            nodeSizeFor(moduleByIdRef.current.get(node.moduleId), nextDirection, node),
           ]),
         );
         const nextGraph = { ...current.graph, layout: nextDirection };
@@ -5246,18 +5290,26 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
         if (!selected.nodes.length && !selected.edges.length) return;
         const nodeIds = new Set(selected.nodes);
         const edgeIds = new Set(selected.edges);
+        const nextGraph = {
+          ...current.graph,
+          nodes: current.graph.nodes.filter((node) => !nodeIds.has(node.id)),
+          edges: current.graph.edges.filter(
+            (edge) => !edgeIds.has(edge.id) && !nodeIds.has(edge.from) && !nodeIds.has(edge.to),
+          ),
+        };
         onDraftChange({
           ...current,
-          graph: {
-            ...current.graph,
-            nodes: current.graph.nodes.filter((node) => !nodeIds.has(node.id)),
-            edges: current.graph.edges.filter(
-              (edge) => !edgeIds.has(edge.id) && !nodeIds.has(edge.from) && !nodeIds.has(edge.to),
-            ),
-          },
+          // 被删节点上的子图端口暴露也要一起清掉，否则保存会被校验拦住。
+          graph: pruneExposuresForNodes(nextGraph, nodeIds),
         });
         setSelection({ nodes: [], edges: [] });
       }, [onDraftChange]);
+
+      // 菜单里的操作闭包的是打开菜单时的草稿；草稿一变就关掉，免得拿旧数据保存 / 合并。
+      useEffect(() => {
+        setSelectionMenu(null);
+        setSaveMenu(null);
+      }, [graph]);
 
       useEffect(() => {
         const onKey = (event) => {
@@ -5279,25 +5331,6 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
       }, [deleteSelection]);
-
-      useEffect(() => {
-        const element = canvasRef.current;
-        if (!element) return undefined;
-        const onWheel = (event) => {
-          event.preventDefault();
-          const rect = element.getBoundingClientRect();
-          const px = event.clientX - rect.left;
-          const py = event.clientY - rect.top;
-          setView((previous) => {
-            const zoom = clampZoom(previous.zoom * (event.deltaY < 0 ? 1.12 : 1 / 1.12));
-            const worldX = (px - previous.x) / previous.zoom;
-            const worldY = (py - previous.y) / previous.zoom;
-            return { zoom, x: px - worldX * zoom, y: py - worldY * zoom };
-          });
-        };
-        element.addEventListener('wheel', onWheel, { passive: false });
-        return () => element.removeEventListener('wheel', onWheel);
-      }, []);
 
       const notifyNotice = (message) => {
         setCycleNotice(message);
@@ -5528,13 +5561,21 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
           setInteraction(null);
         };
 
+        // 指针在窗口外松开时收不到 pointerup；失焦时结束拖动 / 连线，避免卡在交互状态。
+        const onBlur = () => {
+          setInteraction(null);
+          setMarquee(null);
+          setConnecting(null);
+        };
         window.addEventListener('pointermove', onMove);
         window.addEventListener('pointerup', onUp);
         window.addEventListener('pointercancel', onUp);
+        window.addEventListener('blur', onBlur);
         return () => {
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
           window.removeEventListener('pointercancel', onUp);
+          window.removeEventListener('blur', onBlur);
         };
       }, [interaction, onDraftChange]);
 
@@ -5630,6 +5671,8 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
           return;
         }
         if (event.button !== 0 && event.button !== 1) return;
+        // 中键拖动时阻止浏览器自带的自动滚动。
+        if (event.button === 1) event.preventDefault();
         if (event.button === 0) setSelection({ nodes: [], edges: [] });
         setInteraction({
           type: 'pan',
@@ -5642,6 +5685,8 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
       const onNodePointerDown = (event, node) => {
         if (event.button !== 0) return;
         event.stopPropagation();
+        setSelectionMenu(null);
+        setSaveMenu(null);
         const additive = event.shiftKey;
         let dragIds = [];
         if (additive) {
@@ -5808,6 +5853,8 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
         if (event.button !== 0) return;
         event.stopPropagation();
         event.preventDefault();
+        setSelectionMenu(null);
+        setSaveMenu(null);
         if (!selectionRef.current.nodes.includes(node.id) || selectionRef.current.nodes.length !== 1) {
           setSelection({ nodes: [node.id], edges: [] });
         }
@@ -5828,6 +5875,8 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
         if (event.button !== 0) return;
         event.stopPropagation();
         event.preventDefault();
+        setSelectionMenu(null);
+        setSaveMenu(null);
         const start = portPoint(nodeId, kind, portName);
         if (!start) return;
         setConnecting({ from: { nodeId, port: portName, kind }, start, current: start });
@@ -5837,6 +5886,8 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
       const onEdgePointerDown = (event, edgeId) => {
         if (event.button !== 0) return;
         event.stopPropagation();
+        setSelectionMenu(null);
+        setSaveMenu(null);
         const additive = event.shiftKey;
         setSelection((previous) =>
           additive
@@ -5864,7 +5915,12 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
           if (edge.to === nodeId && edge.toPort && !inputs.includes(edge.toPort)) return false;
           return true;
         });
-        onDraftChange({ ...current, graph: { ...current.graph, nodes, edges } });
+        const nextGraph = { ...current.graph, nodes, edges };
+        onDraftChange({
+          ...current,
+          // 新模块可能没有原来的端口，指向这些端口的子图界面映射要清理掉。
+          graph: pruneExposuresForPorts(nextGraph, nodeId, inputs, outputs),
+        });
       };
 
       const patchNode = (nodeId, patch) => {
@@ -6660,6 +6716,9 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
                         key: `${singleNode.id}:${singleNode.moduleId}`,
                         t,
                         value: singleNode.params,
+                        // 节点参数的类型来自模块定义；节点这层没有独立的类型，改不动所以锁住。
+                        types: (moduleById.get(singleNode.moduleId) || {}).paramTypes || {},
+                        lockTypes: true,
                         onChange: (params) => patchNode(singleNode.id, { params }),
                       }),
                     ),
@@ -6715,15 +6774,16 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
                           className: 'ath-btn ath-btn-ghost ath-btn-danger',
                           onClick: () => {
                             const current = draftRef.current;
+                            const nextGraph = {
+                              ...current.graph,
+                              nodes: current.graph.nodes.filter((item) => item.id !== singleNode.id),
+                              edges: current.graph.edges.filter(
+                                (edge) => edge.from !== singleNode.id && edge.to !== singleNode.id,
+                              ),
+                            };
                             onDraftChange({
                               ...current,
-                              graph: {
-                                ...current.graph,
-                                nodes: current.graph.nodes.filter((item) => item.id !== singleNode.id),
-                                edges: current.graph.edges.filter(
-                                  (edge) => edge.from !== singleNode.id && edge.to !== singleNode.id,
-                                ),
-                              },
+                              graph: pruneExposuresForNodes(nextGraph, [singleNode.id]),
                             });
                             setSelection({ nodes: [], edges: [] });
                           },
@@ -7532,17 +7592,26 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
           const response = await fetch(`${API}${path}`, init);
           const payload = await response.json().catch(() => ({}));
           if (!response.ok || payload.ok === false) {
-            throw new Error(payload.error || `HTTP ${response.status}`);
+            const error = new Error(payload.error || `HTTP ${response.status}`);
+            error.status = response.status;
+            throw error;
           }
           return payload;
         },
         [],
       );
 
+      const stateSeqRef = useRef(0);
+      const runSeqRef = useRef(0);
+      // 自动选择时碰到已经不存在的实例，先记住，等列表刷新后再换下一个，避免反复请求同一个 id。
+      const missingRunIdsRef = useRef(new Set());
+
       const loadRun = useCallback(
         async (id) => {
+          const seq = (runSeqRef.current += 1);
           const payload = await request(`/experiments?id=${encodeURIComponent(id)}`);
-          setRunDetail(payload.experiment);
+          // 点得很快时只显示最后一次打开的运行。
+          if (runSeqRef.current === seq) setRunDetail(payload.experiment);
           return payload.experiment;
         },
         [request],
@@ -7550,16 +7619,23 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
 
       const loadState = useCallback(
         async (silent = false) => {
+          const seq = (stateSeqRef.current += 1);
           if (!silent) setPhase('loading');
           try {
             const next = await request('/state');
+            // 慢请求晚回来时，不要覆盖更新的状态。
+            if (stateSeqRef.current !== seq) return null;
             setData(next);
             setDataRevision((value) => value + 1);
+            const present = new Set((next.experiments || []).map((run) => run.id));
+            for (const id of missingRunIdsRef.current) {
+              if (!present.has(id)) missingRunIdsRef.current.delete(id);
+            }
             setPhase('ready');
             setLoadError('');
             return next;
           } catch (error) {
-            if (!silent) {
+            if (stateSeqRef.current === seq && !silent) {
               setLoadError(error && error.message ? error.message : String(error));
               setPhase('error');
             }
@@ -7572,11 +7648,15 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
       const refresh = useCallback(
         async (silent = true) => {
           const next = await loadState(silent);
+          if (!next) return null;
           if (runId) {
             try {
-              const experiment = await loadRun(runId);
-              if (!experiment) setRunDetail(null);
-            } catch {
+              await loadRun(runId);
+            } catch (error) {
+              if (error && error.status === 404) {
+                // 选中的实例已经不在了：清掉选中，让自动选择重新挑一个。
+                setRunId((current) => (current === runId ? '' : current));
+              }
               setRunDetail(null);
             }
           }
@@ -7596,6 +7676,13 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
           try {
             await loadRun(id);
           } catch (error) {
+            if (error && error.status === 404) {
+              // 实例已不存在：放开选中，让自动选择去挑剩下的实例。
+              missingRunIdsRef.current.add(id);
+              setRunId((current) => (current === id ? '' : current));
+              setRunDetail((current) => (current && current.id === id ? null : current));
+              return;
+            }
             fail(error);
           }
         },
@@ -7605,6 +7692,7 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
       const firstRunId = data && data.experiments && data.experiments.length ? data.experiments[0].id : '';
       useEffect(() => {
         if (tab !== 'runs' || runId || !firstRunId) return;
+        if (missingRunIdsRef.current.has(firstRunId)) return;
         void openRun(firstRunId);
       }, [tab, runId, firstRunId, openRun]);
 
@@ -7661,15 +7749,19 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
         });
       };
 
-      const updateActiveDraft = (next) => {
-        setEditorTabs((tabs) =>
-          tabs.map((entry) =>
-            entry.key === activeEditorKey
-              ? { ...entry, draft: typeof next === 'function' ? next(entry.draft) : next }
-              : entry,
-          ),
-        );
-      };
+      // 稳定引用：编辑器把它挂在跟随指针的 effect 依赖里，每次渲染都换函数会让监听反复重建。
+      const updateActiveDraft = useCallback(
+        (next) => {
+          setEditorTabs((tabs) =>
+            tabs.map((entry) =>
+              entry.key === activeEditorKey
+                ? { ...entry, draft: typeof next === 'function' ? next(entry.draft) : next }
+                : entry,
+            ),
+          );
+        },
+        [activeEditorKey],
+      );
 
       const persistEditorState = (key, patch) => {
         setEditorTabs((tabs) =>
@@ -7690,7 +7782,7 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
           }
         }
         const key = `editor-${++editorKeySeq.current}`;
-        const draft = { graph: clone(graph), selectedNodeId: '', isCopy: Boolean(options.isCopy) };
+        const draft = { graph: clone(graph), isCopy: Boolean(options.isCopy) };
         setEditorTabs((tabs) => [...tabs, { key, draft, baseline: JSON.stringify(draft.graph) }]);
         setActiveEditorKey(key);
         setGraphErrors([]);
@@ -7807,11 +7899,12 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
             try {
               await request(`/experiments?id=${encodeURIComponent(run.id)}`, { method: 'DELETE' });
               pushToast(t('toast.deleted'));
+              // 先刷新列表再清选中，避免自动选择用旧列表把已删除的实例又打开一次。
+              await loadState(true);
               if (runId === run.id) {
                 setRunId('');
                 setRunDetail(null);
               }
-              await loadState(true);
             } catch (error) {
               fail(error);
             }
@@ -7846,10 +7939,11 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
             method: 'POST',
             body: { path: pathValue },
           });
+          // 先换上目标工作区的数据再重置视图，否则自动选择会拿旧工作区的实例 id 去请求。
+          const next = await loadState(true);
+          if (next) resetWorkspaceView();
           setWorkspaceOpen(false);
-          resetWorkspaceView();
           pushToast(payload.copied ? t('workspace.copied') : t('workspace.switched'));
-          await loadState(true);
         } catch (error) {
           fail(error);
         } finally {
@@ -7877,15 +7971,15 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
                 method: 'POST',
                 body: { bundle },
               });
+              const next = await loadState(true);
+              if (next) resetWorkspaceView();
               setWorkspaceOpen(false);
-              resetWorkspaceView();
               pushToast(
                 tr(t, 'workspace.imported', {
                   modules: payload.modules,
                   graphs: payload.graphs,
                 }),
               );
-              await loadState(true);
             } catch (error) {
               fail(error);
             }
@@ -7929,6 +8023,21 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
       const seedDemoExperiment = async () => {
         if (demoSaving) return;
         setDemoSaving(true);
+        // localStorage 可能被禁用（隐私模式、存储配额等），标记写失败不应让已创建好的示例报错。
+        const markDemoDone = () => {
+          try {
+            localStorage.setItem(DEMO_FLAG, 'done');
+          } catch {
+            // 标记失败只影响下次是否自动创建，当前示例已经可用。
+          }
+        };
+        const clearDemoFlag = () => {
+          try {
+            localStorage.removeItem(DEMO_FLAG);
+          } catch {
+            // 同上。
+          }
+        };
         const usedModuleNames = new Set((data && data.modules ? data.modules : []).map((module) => module.name.toLowerCase()));
         const usedGraphNames = new Set((data && data.graphs ? data.graphs : []).map((graph) => graph.name.toLowerCase()));
         const unique = (base, used) => {
@@ -8064,12 +8173,12 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
               },
             })
           ).graph;
-          localStorage.setItem(DEMO_FLAG, 'done');
+          markDemoDone();
           await loadState(true);
           openEditorTab(graph);
           pushToast(t('toast.demoCreated'));
         } catch (error) {
-          localStorage.removeItem(DEMO_FLAG);
+          clearDemoFlag();
           fail(error);
         } finally {
           setDemoSaving(false);
@@ -8130,16 +8239,20 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
             body: { graph: target, asSubgraph },
           });
           const saved = payload.graph || target;
+          const sourceSnapshot = JSON.stringify(source);
           setEditorTabs((tabs) =>
-            tabs.map((entry) =>
-              entry.key === key
-                ? {
-                    ...entry,
-                    draft: { ...entry.draft, graph: clone(saved), isCopy: false },
-                    baseline: JSON.stringify(saved),
-                  }
-                : entry,
-            ),
+            tabs.map((entry) => {
+              if (entry.key !== key) return entry;
+              if (!asNew && JSON.stringify(entry.draft.graph) !== sourceSnapshot) {
+                // 保存期间又编辑了画布：保留新改动，只把基线更新成已保存的版本。
+                return { ...entry, baseline: JSON.stringify(saved) };
+              }
+              return {
+                ...entry,
+                draft: { ...entry.draft, graph: clone(saved), isCopy: false },
+                baseline: JSON.stringify(saved),
+              };
+            }),
           );
           setGraphErrors([]);
           pushToast(asNew ? tr(t, 'toast.savedAs', { name: saved.name }) : t('toast.saved'));
@@ -8251,6 +8364,35 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
             }
             spec.exposure = exposure;
           }
+          // 父图已经把这些选中节点的端口暴露成了自己的端口；合并后要让新子图也暴露同名端口，
+          // 否则父图的 exposedInputs/exposedOutputs 会指向已经不存在的节点。
+          const keepParentExposure = (list, side, byNodePort, exposures) => {
+            for (const item of list || []) {
+              if (!selected.has(item.nodeId) || !item.port) continue;
+              const node = selectedNodes.find((candidate) => candidate.id === item.nodeId);
+              const module = node ? moduleById.get(node.moduleId) : null;
+              const ports = side === 'input' ? module && module.inputs : module && module.outputs;
+              if (!Array.isArray(ports) || !ports.includes(item.port)) continue;
+              const key = `${item.nodeId}|${item.port}`;
+              if (byNodePort.has(key)) continue;
+              const exposure = {
+                name: exposureName(item.port),
+                nodeId: item.nodeId,
+                port: item.port,
+                type:
+                  side === 'input'
+                    ? (module.inputTypes && module.inputTypes[item.port]) || item.type || 'string'
+                    : (module.outputTypes && module.outputTypes[item.port]) || item.type || 'string',
+                required:
+                  side === 'input' &&
+                  Boolean(item.required || (module.requiredInputs || []).includes(item.port)),
+              };
+              byNodePort.set(key, exposure);
+              exposures.push(exposure);
+            }
+          };
+          keepParentExposure(source.exposedInputs, 'input', inputExposureByNodePort, inputExposures);
+          keepParentExposure(source.exposedOutputs, 'output', outputExposureByNodePort, outputExposures);
           const moduleInputs = inputExposures.map((exposure) => exposure.name);
           const moduleInputTypes = Object.fromEntries(
             inputExposures.map((exposure) => [exposure.name, exposure.type]),
@@ -8263,8 +8405,8 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
             outputExposures.map((exposure) => [exposure.name, exposure.type]),
           );
 
-          const xs = selectedNodes.map((node) => Number(node.x)).filter(Number.isFinite);
-          const ys = selectedNodes.map((node) => Number(node.y)).filter(Number.isFinite);
+          const xs = selectedNodes.map((node) => coordinateOf(node.x)).filter((value) => value !== null);
+          const ys = selectedNodes.map((node) => coordinateOf(node.y)).filter((value) => value !== null);
           const minX = xs.length ? Math.min(...xs) : 40;
           const minY = ys.length ? Math.min(...ys) : 40;
           const graphName = uniqueName(
@@ -8280,11 +8422,15 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
                   name: graphName,
                   description: t('graphs.mergedSubgraphDesc'),
                   layout: source.layout === 'horizontal' ? 'horizontal' : 'vertical',
-                  nodes: selectedNodes.map((node, index) => ({
-                    ...clone(node),
-                    x: Number.isFinite(Number(node.x)) ? Number(node.x) - minX + 40 : 40 + index * 220,
-                    y: Number.isFinite(Number(node.y)) ? Number(node.y) - minY + 40 : 40,
-                  })),
+                  nodes: selectedNodes.map((node, index) => {
+                    const x = coordinateOf(node.x);
+                    const y = coordinateOf(node.y);
+                    return {
+                      ...clone(node),
+                      x: x === null ? 40 + index * 220 : x - minX + 40,
+                      y: y === null ? 40 : y - minY + 40,
+                    };
+                  }),
                   edges: internalEdges,
                   exposedInputs: inputExposures,
                   exposedOutputs: outputExposures,
@@ -8351,10 +8497,18 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
               fromPort: spec.exposure ? spec.exposure.name : spec.port,
             })),
           ];
+          const remapExposure = (list, exposuresByNodePort) =>
+            (list || []).flatMap((item) => {
+              if (!selected.has(item.nodeId)) return [item];
+              const exposure = exposuresByNodePort.get(`${item.nodeId}|${item.port}`);
+              return exposure ? [{ ...item, nodeId: newNodeId, port: exposure.name }] : [];
+            });
           const nextGraph = {
             ...clone(source),
             nodes: [...source.nodes.filter((node) => !selected.has(node.id)), newNode],
             edges: [...remainingEdges, ...rewired],
+            exposedInputs: remapExposure(source.exposedInputs, inputExposureByNodePort),
+            exposedOutputs: remapExposure(source.exposedOutputs, outputExposureByNodePort),
           };
           await loadState(true);
           replaceGraphForKey(key, nextGraph);
@@ -8412,18 +8566,22 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
             return nextId;
           };
 
-          const childXs = child.nodes.map((node) => Number(node.x)).filter(Number.isFinite);
-          const childYs = child.nodes.map((node) => Number(node.y)).filter(Number.isFinite);
+          const childXs = child.nodes.map((node) => coordinateOf(node.x)).filter((value) => value !== null);
+          const childYs = child.nodes.map((node) => coordinateOf(node.y)).filter((value) => value !== null);
           const childMinX = childXs.length ? Math.min(...childXs) : 0;
           const childMinY = childYs.length ? Math.min(...childYs) : 0;
-          const baseX = Number.isFinite(Number(subNode.x)) ? Number(subNode.x) : 0;
-          const baseY = Number.isFinite(Number(subNode.y)) ? Number(subNode.y) : 0;
-          const newNodes = child.nodes.map((node, index) => ({
-            ...clone(node),
-            id: idMap.get(node.id),
-            x: baseX + (Number.isFinite(Number(node.x)) ? Number(node.x) - childMinX : 40 + index * 220),
-            y: baseY + (Number.isFinite(Number(node.y)) ? Number(node.y) - childMinY : 40),
-          }));
+          const baseX = coordinateOf(subNode.x) ?? 0;
+          const baseY = coordinateOf(subNode.y) ?? 0;
+          const newNodes = child.nodes.map((node, index) => {
+            const x = coordinateOf(node.x);
+            const y = coordinateOf(node.y);
+            return {
+              ...clone(node),
+              id: idMap.get(node.id),
+              x: baseX + (x === null ? 40 + index * 220 : x - childMinX),
+              y: baseY + (y === null ? 40 : y - childMinY),
+            };
+          });
           const internalEdges = child.edges.map((edge) => ({
             ...clone(edge),
             id: nextEdgeId(),
@@ -8500,10 +8658,32 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
           const remainingEdges = source.edges
             .filter((edge) => edge.from !== subNode.id && edge.to !== subNode.id)
             .map((edge) => clone(edge));
+          // 父图暴露在子图节点上的端口，要跟边一样改接到展开后的内部节点上。
+          const remapExposure = (item, side) => {
+            if (item.nodeId !== subNode.id) return item;
+            if (child.interfaceExplicit) {
+              const exposure = side === 'input' ? exposedInputs.get(item.port) : exposedOutputs.get(item.port);
+              if (!exposure || !idMap.has(exposure.nodeId)) return null;
+              return { ...item, nodeId: idMap.get(exposure.nodeId), port: exposure.port };
+            }
+            const candidates = side === 'input' ? entries : exits;
+            const pool = item.port
+              ? candidates.filter((node) => portOf(node, item.port, side === 'input' ? 'input' : 'output') === item.port)
+              : [];
+            const target = (pool.length ? pool : candidates)[0];
+            if (!target) return null;
+            return {
+              ...item,
+              nodeId: idMap.get(target.id),
+              port: portOf(target, item.port, side === 'input' ? 'input' : 'output'),
+            };
+          };
           const nextGraph = {
             ...clone(source),
             nodes: [...source.nodes.filter((node) => node.id !== subNode.id), ...newNodes],
             edges: [...remainingEdges, ...internalEdges, ...rewired],
+            exposedInputs: (source.exposedInputs || []).map((item) => remapExposure(item, 'input')).filter(Boolean),
+            exposedOutputs: (source.exposedOutputs || []).map((item) => remapExposure(item, 'output')).filter(Boolean),
           };
           replaceGraphForKey(key, nextGraph);
           setGraphErrors([]);
@@ -8542,40 +8722,14 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
         return result.asset;
       };
 
-      const startModule = (module, kind = 'command') => {
+      const startModule = (module) => {
         setModuleErrors([]);
-        if (module) {
-          setModuleDraft({ module: clone(module), isNew: false });
-        } else {
-          const nextKind = kind === 'graph' ? 'graph' : kind === 'dataset' ? 'dataset' : 'command';
-          setModuleDraft({
-            module: {
-              id: '',
-              name: '',
-              description: '',
-              kind: nextKind,
-              command: '',
-              cwd: '',
-              timeoutSec: 300,
-              params: {},
-              paramTypes: {},
-              inputs: nextKind === 'dataset' ? [] : ['input'],
-              inputTypes: nextKind === 'dataset' ? {} : { input: 'string' },
-              requiredInputs: [],
-              outputs: ['output'],
-              outputTypes: { output: 'string' },
-              graphId: '',
-              datasetUri: '',
-              datasetFormat: '',
-              version: 1,
-              versions: [],
-            },
-            isNew: true,
-          });
-        }
+        setModuleDraft({ module: clone(module), isNew: false });
         setTab('modules');
       };
 
+      // 新建流程：先把文件上传到暂存区，再进入可编辑的资源表单补齐必填输入、参数默认值、
+      // 超时与环境，点「保存」才真正创建（保存后资源不可再修改）。
       const createResource = async (fields) => {
         setNewResourceBusy(true);
         setNewResourceError('');
@@ -8588,38 +8742,36 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
             });
             assetFields = uploaded.asset || {};
           }
-          const created = await request('/modules', {
-            method: 'POST',
-            body: {
-              create: true,
-              requireAsset: fields.kind === 'command',
-              module: {
-                id: '',
-                name: fields.name,
-                description: fields.description || '',
-                kind: fields.kind,
-                command: fields.kind === 'command' ? fields.command || '' : '',
-                cwd: '',
-                timeoutSec: 300,
-                params: fields.kind === 'dataset' ? {} : fields.params || {},
-                paramTypes: fields.kind === 'dataset' ? {} : fields.paramTypes || {},
-                inputs: fields.kind === 'dataset' ? [] : fields.inputs || [],
-                inputTypes: fields.kind === 'dataset' ? {} : fields.inputTypes || {},
-                requiredInputs: [],
-                outputs: fields.outputs || [],
-                outputTypes: fields.outputTypes || {},
-                graphId: '',
-                datasetUri: fields.kind === 'dataset' ? fields.datasetUri : '',
-                datasetFormat: fields.kind === 'dataset' ? fields.datasetFormat || '' : '',
-                environmentId: 'local',
-                ...assetFields,
-              },
+          setNewModuleOpen(false);
+          setNewResourceError('');
+          setModuleErrors([]);
+          setModuleDraft({
+            isNew: true,
+            module: {
+              id: '',
+              name: fields.name,
+              description: fields.description || '',
+              kind: fields.kind,
+              command: fields.kind === 'command' ? fields.command || '' : '',
+              cwd: '',
+              timeoutSec: 300,
+              params: fields.kind === 'dataset' ? {} : fields.params || {},
+              paramTypes: fields.kind === 'dataset' ? {} : fields.paramTypes || {},
+              inputs: fields.kind === 'dataset' ? [] : fields.inputs || [],
+              inputTypes: fields.kind === 'dataset' ? {} : fields.inputTypes || {},
+              requiredInputs: [],
+              outputs: fields.outputs || [],
+              outputTypes: fields.outputTypes || {},
+              graphId: '',
+              datasetUri: fields.kind === 'dataset' ? fields.datasetUri : '',
+              datasetFormat: fields.kind === 'dataset' ? fields.datasetFormat || '' : '',
+              environmentId: 'local',
+              version: 1,
+              versions: [],
+              ...assetFields,
             },
           });
-          setNewModuleOpen(false);
-          pushToast(t('toast.saved'));
-          await loadState(true);
-          startModule(created.module, false);
+          setTab('modules');
         } catch (error) {
           const message = error && error.message ? error.message : String(error);
           setNewResourceError(message.split('；').filter(Boolean).join('；'));
@@ -8633,7 +8785,7 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
         setModuleSaving(true);
         setModuleErrors([]);
         try {
-          await request('/modules', {
+          const payload = await request('/modules', {
             method: 'POST',
             body: {
               module: moduleDraft.module,
@@ -8644,8 +8796,9 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
             },
           });
           pushToast(t('toast.saved'));
-          setModuleDraft(null);
           await loadState(true);
+          if (payload.module) startModule(payload.module);
+          else setModuleDraft(null);
         } catch (error) {
           const message = error && error.message ? error.message : String(error);
           setModuleErrors(message.split('；').filter(Boolean));
@@ -8682,12 +8835,14 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
 
       const confirmNow = async () => {
         if (!confirm) return;
+        const current = confirm;
         setConfirmBusy(true);
         try {
-          await confirm.onConfirm();
+          await current.onConfirm();
         } finally {
           setConfirmBusy(false);
-          setConfirm(null);
+          // 期间若又弹出了新的确认框，不要把它一并关掉。
+          setConfirm((existing) => (existing === current ? null : existing));
         }
       };
 
@@ -8976,7 +9131,6 @@ function WorkspaceDialog({ t, current, onClose, onSubmit, onExport, onImport, bu
         submitOpen
           ? h(SubmitDialog, {
               t,
-              graphs: data ? data.graphs.filter((graph) => !graph.isSubgraph) : [],
               draftGraph: submitDraft,
               executors: data ? data.executors : [],
               busy: submitting,

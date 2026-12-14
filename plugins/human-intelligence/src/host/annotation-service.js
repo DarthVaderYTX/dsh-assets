@@ -4,298 +4,33 @@
  * Owns the durable annotation model: datasets (with their pending items),
  * annotation tasks, per-task annotation status/result records, and custom
  * annotation tools. Datasets and tasks are separate entities; a task points to
- * one dataset. Every mutation goes through this module.
+ * one dataset. Every mutation goes through this module; store normalization
+ * and the on-disk shape live in store-model.js.
  */
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import {
+  ANNOTATION_STATUSES,
+  MAX_ANNOTATION_BYTES,
+  MAX_ITEMS_PER_DATASET,
+  MAX_ITEMS_PER_REQUEST,
+  MAX_TOOLS,
+  MODALITY_TASKS,
+  STORE_VERSION,
+  STORED_ANNOTATION_STATUS,
+  emptyStore,
+  fail,
+  isRecord,
+  normalizeItem,
+  normalizeStore,
+  normalizeTaskOptions,
+  summarizeTask,
+  text,
+} from './store-model.js';
+import { mediaMatchesModality } from './media-types.js';
 
-export const STORE_VERSION = 3;
-export const ANNOTATION_STATUSES = ['pending', 'draft', 'done', 'skipped'];
-export const MODALITY_TASKS = {
-  text: new Set(['text-classification', 'text-entity', 'text-rating', 'text-ranking']),
-  image: new Set(['image-classification', 'image-bbox']),
-  video: new Set(['video-classification', 'video-segment']),
-};
-
-const STORED_ANNOTATION_STATUS = new Set(['draft', 'done', 'skipped']);
-const MAX_TEXT_CHARS = 400_000;
-const MAX_ANNOTATION_BYTES = 1 * 1024 * 1024;
-const MAX_ITEMS_PER_DATASET = 50_000;
-const MAX_ITEMS_PER_REQUEST = 1_000;
-const MAX_TASK_OPTIONS = 40;
-const MAX_TOOLS = 200;
-
-function fail(status, message) {
-  const error = new Error(message);
-  error.status = status;
-  return error;
-}
-
-function isRecord(value) {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function text(value, fallback = '') {
-  return typeof value === 'string' ? value : fallback;
-}
-
-function finiteNumber(value, fallback = 0) {
-  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
-}
-
-function emptyStore() {
-  return { version: STORE_VERSION, datasets: [], tasks: [], annotations: {}, tools: [] };
-}
-
-function normalizeTaskOptions(value) {
-  if (!isRecord(value)) return {};
-  const output = {};
-  for (const key of Object.keys(value).slice(0, MAX_TASK_OPTIONS)) {
-    if (!/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(key)) continue;
-    const candidate = value[key];
-    if (typeof candidate === 'string') {
-      output[key] = candidate.slice(0, 2_000);
-    } else if (typeof candidate === 'number' && Number.isFinite(candidate)) {
-      output[key] = candidate;
-    } else if (typeof candidate === 'boolean') {
-      output[key] = candidate;
-    } else if (Array.isArray(candidate)) {
-      output[key] = candidate
-        .filter((entry) => typeof entry === 'string')
-        .map((entry) => entry.trim())
-        .filter(Boolean)
-        .slice(0, 200)
-        .map((entry) => entry.slice(0, 200));
-    }
-  }
-  return output;
-}
-
-function normalizeTask(value) {
-  if (!isRecord(value)) return null;
-  const id = text(value.id).trim();
-  if (id === '') return null;
-  const modality = text(value.modality).trim();
-  const task = text(value.task).trim();
-  const tasks = MODALITY_TASKS[modality];
-  if (!tasks || !tasks.has(task)) return null;
-  const now = Date.now();
-  return {
-    id,
-    name: text(value.name, 'Untitled task').trim().slice(0, 200) || 'Untitled task',
-    description: text(value.description).slice(0, 4_000),
-    modality,
-    task,
-    toolId: text(value.toolId).trim().slice(0, 120),
-    datasetId: text(value.datasetId).trim(),
-    taskOptions: normalizeTaskOptions(value.taskOptions),
-    createdAt: finiteNumber(value.createdAt, now),
-    updatedAt: finiteNumber(value.updatedAt, now),
-  };
-}
-
-function normalizeTool(value) {
-  if (!isRecord(value)) return null;
-  const id = text(value.id).trim();
-  if (id === '' || id.startsWith('preset:')) return null;
-  const modality = text(value.modality).trim();
-  const task = text(value.task).trim();
-  const tasks = MODALITY_TASKS[modality];
-  if (!tasks || !tasks.has(task)) return null;
-  const now = Date.now();
-  return {
-    id,
-    name: text(value.name, 'Untitled tool').trim().slice(0, 120) || 'Untitled tool',
-    modality,
-    task,
-    taskOptions: normalizeTaskOptions(value.taskOptions),
-    createdAt: finiteNumber(value.createdAt, now),
-    updatedAt: finiteNumber(value.updatedAt, now),
-  };
-}
-
-function safeMediaName(value) {
-  const base = text(value)
-    .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 160);
-  return base || 'data';
-}
-
-function normalizeMedia(value) {
-  if (!isRecord(value)) return null;
-  const file = text(value.file).trim();
-  if (!/^[a-f0-9-]{36}\.[a-z0-9]{1,8}$/i.test(file)) return null;
-  return {
-    file,
-    name: safeMediaName(value.name),
-    mime: text(value.mime).trim().toLowerCase().slice(0, 120),
-    size: Math.max(0, Math.floor(finiteNumber(value.size))),
-  };
-}
-
-function normalizeItem(modality, value) {
-  if (!isRecord(value)) return null;
-  const id = text(value.id).trim();
-  if (id === '') return null;
-  const base = {
-    id,
-    name: safeMediaName(value.name),
-    createdAt: finiteNumber(value.createdAt, Date.now()),
-  };
-  if (modality === 'text') {
-    const content = text(value.text);
-    if (content.trim() === '') return null;
-    return { ...base, text: content.slice(0, MAX_TEXT_CHARS) };
-  }
-  const media = normalizeMedia(value.media);
-  if (!media) return null;
-  return { ...base, media };
-}
-
-function normalizeDataset(value) {
-  if (!isRecord(value)) return null;
-  const id = text(value.id).trim();
-  if (id === '') return null;
-  const modality = text(value.modality).trim();
-  if (!MODALITY_TASKS[modality]) return null;
-  const now = Date.now();
-  const items = [];
-  const seen = new Set();
-  for (const rawItem of Array.isArray(value.items) ? value.items : []) {
-    const item = normalizeItem(modality, rawItem);
-    if (!item || seen.has(item.id)) continue;
-    seen.add(item.id);
-    items.push(item);
-  }
-  return {
-    id,
-    name: text(value.name, 'Untitled dataset').trim().slice(0, 200) || 'Untitled dataset',
-    description: text(value.description).slice(0, 4_000),
-    modality,
-    items,
-    createdAt: finiteNumber(value.createdAt, now),
-    updatedAt: finiteNumber(value.updatedAt, now),
-  };
-}
-
-function normalizeAnnotation(value) {
-  if (!isRecord(value)) return null;
-  let status = text(value.status, 'draft');
-  if (status === 'in_progress') status = 'draft';
-  if (!STORED_ANNOTATION_STATUS.has(status)) status = 'draft';
-  let payload = value.value;
-  if (!isRecord(payload) && !Array.isArray(payload)) payload = {};
-  let serialized;
-  try {
-    serialized = JSON.stringify(payload);
-  } catch {
-    return null;
-  }
-  if (typeof serialized !== 'string' || serialized.length > MAX_ANNOTATION_BYTES) return null;
-  return {
-    value: payload,
-    status,
-    revision: Math.max(1, Math.floor(finiteNumber(value.revision, 1))),
-    updatedAt: finiteNumber(value.updatedAt, Date.now()),
-  };
-}
-
-function normalizeStore(raw) {
-  const store = emptyStore();
-  if (!isRecord(raw)) return store;
-
-  const datasetIds = new Set();
-  for (const candidate of Array.isArray(raw.datasets) ? raw.datasets : []) {
-    const dataset = normalizeDataset(candidate);
-    if (!dataset || datasetIds.has(dataset.id)) continue;
-    datasetIds.add(dataset.id);
-    store.datasets.push(dataset);
-  }
-
-  const legacyItems = isRecord(raw.items) ? raw.items : {};
-  const rawTasks = Array.isArray(raw.tasks) ? raw.tasks : Array.isArray(raw.projects) ? raw.projects : [];
-  const rawAnnotations = isRecord(raw.annotations) ? raw.annotations : {};
-  const taskIds = new Set();
-
-  for (const candidate of rawTasks) {
-    const task = normalizeTask(candidate);
-    if (!task || taskIds.has(task.id)) continue;
-    taskIds.add(task.id);
-
-    let dataset = task.datasetId ? store.datasets.find((entry) => entry.id === task.datasetId) : undefined;
-    if (!dataset || dataset.modality !== task.modality) {
-      const items = [];
-      const seenItems = new Set();
-      for (const rawItem of Array.isArray(legacyItems[task.id]) ? legacyItems[task.id] : []) {
-        const item = normalizeItem(task.modality, rawItem);
-        if (!item || seenItems.has(item.id)) continue;
-        seenItems.add(item.id);
-        items.push(item);
-      }
-      let datasetId = task.datasetId && !datasetIds.has(task.datasetId) ? task.datasetId : randomUUID();
-      while (datasetIds.has(datasetId)) datasetId = randomUUID();
-      dataset = {
-        id: datasetId,
-        name: `${task.name} dataset`,
-        description: '',
-        modality: task.modality,
-        items,
-        createdAt: task.createdAt,
-        updatedAt: task.updatedAt,
-      };
-      datasetIds.add(dataset.id);
-      store.datasets.push(dataset);
-      task.datasetId = dataset.id;
-    }
-
-    store.tasks.push(task);
-    const itemIds = new Set(dataset.items.map((item) => item.id));
-    store.annotations[task.id] = {};
-    const annotations = isRecord(rawAnnotations[task.id]) ? rawAnnotations[task.id] : {};
-    for (const [itemId, rawAnnotation] of Object.entries(annotations)) {
-      if (!itemIds.has(itemId)) continue;
-      const annotation = normalizeAnnotation(rawAnnotation);
-      if (annotation) store.annotations[task.id][itemId] = annotation;
-    }
-  }
-
-  const rawTools = Array.isArray(raw.tools) ? raw.tools : [];
-  const seenTools = new Set();
-  for (const candidate of rawTools) {
-    const tool = normalizeTool(candidate);
-    if (!tool || seenTools.has(tool.id)) continue;
-    seenTools.add(tool.id);
-    store.tools.push(tool);
-  }
-  return store;
-}
-
-function summarizeTask(task, items, annotations) {
-  let done = 0;
-  let skipped = 0;
-  let draft = 0;
-  for (const item of items) {
-    const annotation = annotations[item.id];
-    if (!annotation) continue;
-    if (annotation.status === 'done') done += 1;
-    else if (annotation.status === 'skipped') skipped += 1;
-    else draft += 1;
-  }
-  const total = items.length;
-  const reviewed = done + skipped;
-  return {
-    total,
-    done,
-    skipped,
-    draft,
-    pending: Math.max(0, total - reviewed - draft),
-    todo: Math.max(0, total - reviewed),
-    progress: total === 0 ? 0 : reviewed / total,
-  };
-}
+export { ANNOTATION_STATUSES, MODALITY_TASKS, STORE_VERSION };
 
 export function createAnnotationService(options) {
   const dataDirectory = options.dataDirectory;
@@ -306,21 +41,58 @@ export function createAnnotationService(options) {
   let saveChain = Promise.resolve();
   let lastSaveError = null;
 
+  async function backupCorruptStore() {
+    const backupFile = `${storeFile}.corrupt-${Date.now()}`;
+    try {
+      await fs.copyFile(storeFile, backupFile);
+      console.error(`[human-intelligence] backed up the unreadable annotation store to ${backupFile}`);
+    } catch (error) {
+      console.error('[human-intelligence] could not back up the unreadable annotation store:', error);
+    }
+  }
+
   async function ensureLoaded() {
     if (!loadPromise) {
       loadPromise = (async () => {
+        let raw;
         try {
-          const raw = await fs.readFile(storeFile, 'utf8');
-          const parsed = normalizeStore(JSON.parse(raw));
+          raw = await fs.readFile(storeFile, 'utf8');
+        } catch (error) {
+          if (!error || error.code !== 'ENOENT') {
+            console.error('[human-intelligence] could not read the annotation store:', error);
+          }
+          return;
+        }
+        let parsedJson;
+        try {
+          parsedJson = JSON.parse(raw);
+        } catch (error) {
+          console.error('[human-intelligence] could not parse the annotation store:', error);
+          await backupCorruptStore();
+          return;
+        }
+        if (!isRecord(parsedJson)) {
+          console.error('[human-intelligence] annotation store root is not an object.');
+          await backupCorruptStore();
+          return;
+        }
+        if (typeof parsedJson.version === 'number' && parsedJson.version > STORE_VERSION) {
+          console.error(
+            `[human-intelligence] annotation store version ${parsedJson.version} is newer than ${STORE_VERSION}.`,
+          );
+          await backupCorruptStore();
+          return;
+        }
+        try {
+          const parsed = normalizeStore(parsedJson);
           store.version = parsed.version;
           store.datasets = parsed.datasets;
           store.tasks = parsed.tasks;
           store.annotations = parsed.annotations;
           store.tools = parsed.tools;
         } catch (error) {
-          if (!error || error.code !== 'ENOENT') {
-            console.error('[human-intelligence] could not read the annotation store:', error);
-          }
+          console.error('[human-intelligence] could not normalize the annotation store:', error);
+          await backupCorruptStore();
         }
       })();
     }
@@ -478,9 +250,18 @@ export function createAnnotationService(options) {
     return datasetSummary(dataset);
   }
 
+  function mediaFileInUse(file) {
+    for (const dataset of store.datasets) {
+      for (const item of dataset.items) {
+        if (item.media && item.media.file === file) return true;
+      }
+    }
+    return false;
+  }
+
   async function deleteMediaFiles(files) {
     for (const file of files) {
-      if (!file) continue;
+      if (!file || mediaFileInUse(file)) continue;
       await fs.rm(path.join(mediaDirectory, file), { force: true }).catch(() => {});
     }
   }
@@ -508,14 +289,19 @@ export function createAnnotationService(options) {
       const item = normalizeItem(modality, { ...(isRecord(candidate) ? candidate : {}), id: randomUUID() });
       if (!item) throw fail(400, 'Every item needs valid text or an uploaded media reference.');
       if (modality !== 'text') {
+        if (!mediaMatchesModality(modality, item.media)) {
+          throw fail(400, 'Uploaded media does not match the dataset modality.');
+        }
         const mediaPath = path.join(mediaDirectory, item.media.file);
+        let stat;
         try {
-          const stat = await fs.stat(mediaPath);
-          if (!stat.isFile()) throw new Error('not a file');
-          item.media.size = stat.size;
+          stat = await fs.stat(mediaPath);
         } catch {
           throw fail(400, 'Uploaded media was not found. Re-upload the file.');
         }
+        if (!stat.isFile()) throw fail(400, 'Uploaded media was not found. Re-upload the file.');
+        if (stat.size === 0) throw fail(400, 'Uploaded media is empty.');
+        item.media.size = stat.size;
       }
       prepared.push(item);
     }
@@ -528,6 +314,9 @@ export function createAnnotationService(options) {
       throw fail(413, `A dataset can hold at most ${MAX_ITEMS_PER_DATASET} items.`);
     }
     const prepared = await prepareItems(dataset.modality, incoming);
+    if (dataset.items.length + prepared.length > MAX_ITEMS_PER_DATASET) {
+      throw fail(413, `A dataset can hold at most ${MAX_ITEMS_PER_DATASET} items.`);
+    }
     dataset.items.push(...prepared);
     dataset.updatedAt = Date.now();
     await persist();
@@ -561,8 +350,18 @@ export function createAnnotationService(options) {
     if (!MODALITY_TASKS[modality]) throw fail(400, 'Unknown data modality.');
     if (!MODALITY_TASKS[modality].has(taskId)) throw fail(400, 'Unknown task type for this modality.');
     const toolId = text(input.toolId).trim().slice(0, 120);
-    if (toolId !== '' && !toolId.startsWith('preset:') && !store.tools.some((tool) => tool.id === toolId)) {
-      throw fail(400, 'Annotation tool not found.');
+    if (toolId !== '') {
+      if (toolId.startsWith('preset:')) {
+        if (toolId !== `preset:${taskId}`) {
+          throw fail(400, 'Annotation tool does not match the task type.');
+        }
+      } else {
+        const tool = store.tools.find((candidate) => candidate.id === toolId);
+        if (!tool) throw fail(400, 'Annotation tool not found.');
+        if (tool.modality !== modality || tool.task !== taskId) {
+          throw fail(400, 'Annotation tool does not match the task.');
+        }
+      }
     }
     const name = text(input.name).trim().slice(0, 200) || 'Untitled task';
     const requestedDatasetId = text(input.datasetId).trim();
@@ -575,7 +374,7 @@ export function createAnnotationService(options) {
       const now = Date.now();
       dataset = {
         id: randomUUID(),
-        name: `${name} dataset`,
+        name: `${name} dataset`.slice(0, 200),
         description: '',
         modality,
         items: [],
@@ -631,7 +430,10 @@ export function createAnnotationService(options) {
     if (!isRecord(input)) throw fail(400, 'An annotation payload is required.');
     const current = store.annotations[task.id] ? store.annotations[task.id][itemId] : undefined;
     if (input.expectedRevision !== undefined) {
-      const expected = Math.max(0, Math.floor(finiteNumber(input.expectedRevision)));
+      const expected = Number(input.expectedRevision);
+      if (!Number.isInteger(expected) || expected < 0) {
+        throw fail(400, 'expectedRevision must be a non-negative integer.');
+      }
       if ((current ? current.revision : 0) !== expected) {
         throw fail(409, 'The annotation was updated by another writer.');
       }
@@ -644,7 +446,7 @@ export function createAnnotationService(options) {
     } catch {
       throw fail(400, 'The annotation payload must be JSON serializable.');
     }
-    if (typeof serialized !== 'string' || serialized.length > MAX_ANNOTATION_BYTES) {
+    if (typeof serialized !== 'string' || Buffer.byteLength(serialized, 'utf8') > MAX_ANNOTATION_BYTES) {
       throw fail(400, 'The annotation payload is too large.');
     }
     let status = current ? current.status : 'draft';

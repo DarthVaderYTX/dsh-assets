@@ -10,7 +10,9 @@ import { createReadStream, createWriteStream, promises as fs } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { randomUUID } from 'node:crypto';
+import { pipeline } from 'node:stream';
 import { createAnnotationService } from './src/host/annotation-service.js';
+import { IMAGE_TYPES, MIME_EXTENSIONS, VIDEO_TYPES } from './src/host/media-types.js';
 import { HUMAN_INTELLIGENCE_SKILL } from './src/host/skill.js';
 
 export const name = 'human-intelligence';
@@ -19,40 +21,6 @@ export const inject = ['webServer', 'skills'];
 const API_PREFIX = '/human-intelligence/api';
 const MAX_JSON_BYTES = 32 * 1024 * 1024;
 const MAX_UPLOAD_BYTES = 512 * 1024 * 1024;
-
-const IMAGE_TYPES = new Map([
-  ['png', 'image/png'],
-  ['jpg', 'image/jpeg'],
-  ['jpeg', 'image/jpeg'],
-  ['webp', 'image/webp'],
-  ['gif', 'image/gif'],
-  ['bmp', 'image/bmp'],
-  ['avif', 'image/avif'],
-]);
-
-const VIDEO_TYPES = new Map([
-  ['mp4', 'video/mp4'],
-  ['m4v', 'video/mp4'],
-  ['webm', 'video/webm'],
-  ['ogg', 'video/ogg'],
-  ['ogv', 'video/ogg'],
-  ['mov', 'video/quicktime'],
-  ['mkv', 'video/x-matroska'],
-]);
-
-const MIME_EXTENSIONS = {
-  'image/png': 'png',
-  'image/jpeg': 'jpg',
-  'image/webp': 'webp',
-  'image/gif': 'gif',
-  'image/bmp': 'bmp',
-  'image/avif': 'avif',
-  'video/mp4': 'mp4',
-  'video/webm': 'webm',
-  'video/ogg': 'ogv',
-  'video/quicktime': 'mov',
-  'video/x-matroska': 'mkv',
-};
 
 function isRecord(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -71,6 +39,7 @@ function sendJson(res, status, value) {
 }
 
 function sendError(res, status, message) {
+  if (status === 413) res.setHeader('connection', 'close');
   sendJson(res, status, { error: { status, message } });
 }
 
@@ -84,11 +53,18 @@ function readJsonBody(req) {
       settled = true;
       reject(error);
     };
+    const declared = Number(req.headers['content-length']);
+    if (Number.isFinite(declared) && declared > MAX_JSON_BYTES) {
+      fail(Object.assign(new Error('Request body is too large.'), { status: 413 }));
+      req.resume();
+      return;
+    }
     req.on('data', (chunk) => {
+      if (settled) return;
       size += chunk.length;
       if (size > MAX_JSON_BYTES) {
         fail(Object.assign(new Error('Request body is too large.'), { status: 413 }));
-        req.destroy();
+        req.resume();
         return;
       }
       chunks.push(chunk);
@@ -107,6 +83,10 @@ function readJsonBody(req) {
       }
     });
     req.on('error', (error) => fail(error));
+    req.on('aborted', () => fail(Object.assign(new Error('Request body was aborted.'), { status: 400 })));
+    req.on('close', () => {
+      if (!req.complete) fail(Object.assign(new Error('Request body was aborted.'), { status: 400 }));
+    });
   });
 }
 
@@ -117,12 +97,15 @@ function parseSegments(url) {
 }
 
 function safeFileStem(value) {
-  return (
-    String(value || '')
-      .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-')
-      .replace(/\s+/g, '_')
-      .slice(0, 80) || 'annotation'
-  );
+  const cleaned = Array.from(String(value || ''))
+    .filter((character) => {
+      const code = character.codePointAt(0);
+      return code < 0xd800 || code > 0xdfff;
+    })
+    .join('')
+    .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-')
+    .replace(/\s+/g, '_');
+  return Array.from(cleaned).slice(0, 80).join('') || 'annotation';
 }
 
 function mediaTypeForFile(file) {
@@ -155,6 +138,12 @@ export function apply(ctx) {
       sendError(res, 415, 'Only image and video files can be uploaded.');
       return;
     }
+    const declaredLength = Number(req.headers['content-length']);
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_UPLOAD_BYTES) {
+      sendError(res, 413, 'The file is too large.');
+      req.resume();
+      return;
+    }
     await fs.mkdir(mediaDirectory, { recursive: true });
     const file = `${randomUUID()}.${extension}`;
     const target = path.join(mediaDirectory, file);
@@ -171,12 +160,13 @@ export function apply(ctx) {
           else resolve();
         };
         req.on('data', (chunk) => {
+          if (failed) return;
           size += chunk.length;
           if (size > MAX_UPLOAD_BYTES) {
             failed = Object.assign(new Error('The file is too large.'), { status: 413 });
             req.unpipe(stream);
             stream.destroy();
-            req.destroy();
+            req.resume();
             finish(failed);
           }
         });
@@ -239,7 +229,7 @@ export function apply(ctx) {
             res.end();
             return;
           }
-          createReadStream(target, { start, end: last }).pipe(res);
+          pipeline(createReadStream(target, { start, end: last }), res, () => {});
           return;
         }
         res.statusCode = 416;
@@ -254,7 +244,7 @@ export function apply(ctx) {
       res.end();
       return;
     }
-    createReadStream(target).pipe(res);
+    pipeline(createReadStream(target), res, () => {});
   }
 
   async function handle(req, res) {
@@ -381,14 +371,12 @@ export function apply(ctx) {
           const body = JSON.stringify(payload, null, 2);
           const fileName = `human-intelligence-${safeFileStem(payload.task.name)}-${taskId.slice(0, 8)}.json`;
           const asciiName = fileName.replace(/[^\x20-\x7e]/g, '_');
+          const disposition = `attachment; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
           res.statusCode = 200;
           res.setHeader('content-type', 'application/json; charset=utf-8');
+          res.setHeader('content-disposition', disposition);
           res.setHeader('content-length', Buffer.byteLength(body));
           res.setHeader('cache-control', 'no-store');
-          res.setHeader(
-            'content-disposition',
-            `attachment; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
-          );
           res.end(body);
           return;
         }

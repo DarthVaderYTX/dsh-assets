@@ -9,6 +9,10 @@ function createFileItemImporter(options) {
   const sizeLabel = options.sizeLabel;
   const icon = options.icon || (kind === 'video' ? 'video' : 'image');
   const maxBytes = options.maxBytes || 512 * 1024 * 1024;
+  const allowedTypes = String(accept || '')
+    .split(',')
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
 
   return function FileItemImporter(props) {
     const t = props.t;
@@ -46,28 +50,35 @@ function createFileItemImporter(options) {
       }
       setBusy(true);
       setError('');
+      let uploading = '';
       try {
         const items = [];
         for (const file of files) {
-          if (!file.type || !file.type.startsWith(`${kind}/`)) {
+          uploading = '';
+          const type = String(file.type || '').toLowerCase();
+          const allowed =
+            allowedTypes.length > 0 ? allowedTypes.includes(type) : type.startsWith(`${kind}/`);
+          if (!type || !allowed) {
             throw new Error(t('importer.file.unsupported', { name: file.name }));
           }
           if (file.size > maxBytes) {
             throw new Error(t('importer.file.tooLarge', { name: file.name, size: sizeLabel }));
           }
+          uploading = file.name;
           setProgress(t('importer.file.uploading', { name: file.name }));
           const media = await AnnotationApi.media.upload(file);
           items.push({ name: file.name, media });
         }
+        uploading = '';
         await props.onAdd(items);
       } catch (failure) {
-        setError(
+        const message =
           failure && failure.message === 'NETWORK'
             ? t('common.networkError')
             : failure && failure.message
               ? failure.message
-              : t('common.networkError'),
-        );
+              : t('common.networkError');
+        setError(uploading ? t('importer.file.failed', { name: uploading, message }) : message);
       } finally {
         setBusy(false);
         setProgress('');

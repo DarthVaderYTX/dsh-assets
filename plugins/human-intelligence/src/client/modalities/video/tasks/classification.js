@@ -88,8 +88,11 @@ const createVideoClassificationTask = ({ h, React, ui }) => {
     ],
     initial: () => ({ label: '' }),
     validate: (value) =>
-      value && typeof value.label === 'string' && value.label !== '' ? null : 'task.videoClassification.required',
-    summary: (value) => (value && typeof value.label === 'string' && value.label !== '' ? value.label : '—'),
+      value && typeof value.label === 'string' && value.label.trim() !== ''
+        ? null
+        : 'task.videoClassification.required',
+    summary: (value) =>
+      value && typeof value.label === 'string' && value.label.trim() !== '' ? value.label : '—',
     Editor,
   };
 };

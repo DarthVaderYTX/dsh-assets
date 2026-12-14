@@ -33,6 +33,20 @@ const createTextRankingTask = ({ h, React, ui }) => {
     return typeof value === 'string' ? value.trim() : '';
   }
 
+  function queryInfoFrom(data) {
+    const source = data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+    return {
+      query: textOf(source.query) || textOf(source.name),
+      requestTime: textOf(source.requestTime) || textOf(source.request_time),
+      market: textOf(source.market) || textOf(source.category),
+      location: textOf(source.location) || textOf(source.region),
+      language: textOf(source.language) || textOf(source.lang) || textOf(source.locale),
+      device: textOf(source.device) || textOf(source.deviceType) || textOf(source.device_type),
+      searchEngine: textOf(source.searchEngine) || textOf(source.search_engine) || textOf(source.engine),
+      queryIntent: textOf(source.queryIntent) || textOf(source.query_intent) || textOf(source.intent),
+    };
+  }
+
   function normalizeCandidates(list) {
     const output = [];
     const used = new Set();
@@ -60,38 +74,31 @@ const createTextRankingTask = ({ h, React, ui }) => {
     return output;
   }
 
-  function parseItem(item) {    const raw = typeof item?.text === 'string' ? item.text : '';
+  function parseItem(item) {
+    const raw = typeof item?.text === 'string' ? item.text : '';
     let data;
+    let hasJson = false;
     try {
       data = JSON.parse(raw);
+      hasJson = true;
     } catch {
       data = undefined;
     }
-    if (data && typeof data === 'object') {
+    if (hasJson) {
+      const isObject = data !== null && typeof data === 'object';
       const list = Array.isArray(data)
         ? data
-        : Array.isArray(data.candidates)
+        : isObject && Array.isArray(data.candidates)
           ? data.candidates
-          : textOf(data.title) || textOf(data.url)
+          : isObject && (textOf(data.title) || textOf(data.url))
             ? [data]
             : null;
-      if (list) {
-        const candidates = normalizeCandidates(list);
-        if (candidates.length > 0) {
-          return {
-            query: textOf(data.query) || textOf(data.name) || textOf(item?.name),
-            requestTime: textOf(data.requestTime) || textOf(data.request_time),
-            market: textOf(data.market) || textOf(data.category),
-            location: textOf(data.location) || textOf(data.region),
-            language: textOf(data.language) || textOf(data.lang) || textOf(data.locale),
-            device: textOf(data.device) || textOf(data.deviceType) || textOf(data.device_type),
-            searchEngine:
-              textOf(data.searchEngine) || textOf(data.search_engine) || textOf(data.engine),
-            queryIntent: textOf(data.queryIntent) || textOf(data.query_intent) || textOf(data.intent),
-            candidates,
-          };
-        }
-      }
+      const info = queryInfoFrom(isObject ? data : null);
+      return {
+        ...info,
+        query: info.query || textOf(item?.name),
+        candidates: normalizeCandidates(list),
+      };
     }
     const lines = raw
       .split(/\r?\n/)
@@ -205,15 +212,13 @@ const createTextRankingTask = ({ h, React, ui }) => {
           : [];
     const candidates = normalizeCandidates(list);
     if (candidates.length === 0) return null;
-    const query = data && !Array.isArray(data) ? textOf(data.query) || textOf(data.name) : '';
+    const info = queryInfoFrom(data);
+    const query = info.query;
     const name = query || t('task.webRanking.itemName', { index: index + 1 });
     return {
       name: name.slice(0, 60),
       text: JSON.stringify({
-        query,
-        requestTime: data && !Array.isArray(data) ? textOf(data.requestTime) || textOf(data.request_time) : '',
-        market: data && !Array.isArray(data) ? textOf(data.market) || textOf(data.category) : '',
-        location: data && !Array.isArray(data) ? textOf(data.location) || textOf(data.region) : '',
+        ...info,
         candidates,
       }),
     };
@@ -661,7 +666,14 @@ const createTextRankingTask = ({ h, React, ui }) => {
       const candidates = parseItem(item).candidates;
       return { buckets: normalizeBuckets(null, candidates) };
     },
-    validate(value) {
+    validate(value, options, item) {
+      if (item) {
+        const candidates = parseItem(item).candidates;
+        const buckets = normalizeBuckets(value, candidates);
+        if (buckets.candidates.length > 0) return 'task.webRanking.remaining';
+        const assigned = RANKED.reduce((count, key) => count + buckets[key].length, 0);
+        return assigned > 0 ? null : 'task.webRanking.required';
+      }
       if (value && Array.isArray(value.order) && value.order.length > 0) return null;
       const buckets = value && value.buckets;
       if (!buckets || typeof buckets !== 'object') return 'task.webRanking.required';

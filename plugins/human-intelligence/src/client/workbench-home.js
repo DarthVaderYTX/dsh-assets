@@ -1,4 +1,4 @@
-/* Per-modality home: tab-owned task catalogue and project list. */
+/* Task catalogue: searchable project list with modality filters and stats. */
 
 function ProjectRow(props) {
   const ui = props.ui;
@@ -16,6 +16,7 @@ function ProjectRow(props) {
       tabIndex: 0,
       onClick: () => props.onOpen(),
       onKeyDown: (event) => {
+        if (event.target !== event.currentTarget) return;
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           props.onOpen();

@@ -25,7 +25,7 @@ function buildDatasetItems(raw) {
   } catch {
     hasJson = false;
   }
-  if (hasJson) {
+  if (hasJson && (Array.isArray(parsed) || (parsed && typeof parsed === 'object'))) {
     const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.items) ? parsed.items : [parsed];
     return list
       .map((entry, index) => {
@@ -38,18 +38,42 @@ function buildDatasetItems(raw) {
           return { name: datasetItemName(entry, datasetSnippet(entry.text, 60)), text: entry.text };
         }
         if (entry && typeof entry === 'object') {
-          const label = datasetItemName(entry, `数据 ${index + 1}`);
+          const label = datasetItemName(entry, `#${index + 1}`);
           return { name: datasetSnippet(label, 60), text: JSON.stringify(entry) };
         }
         return null;
       })
       .filter(Boolean);
   }
-  return trimmed
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line, index) => ({ name: datasetSnippet(line, 60) || `#${index + 1}`, text: line }));
+  const groups = trimmed
+    .split(/\r?\n\s*\r?\n/)
+    .map((group) => group.trim())
+    .filter(Boolean);
+  const lines = groups.flatMap((group) => group.split(/\r?\n/).map((line) => line.trim()).filter(Boolean));
+  if (lines.length > 1 && lines.some((line) => line.includes('|'))) {
+    return groups
+      .map((group, index) => {
+        const candidates = group
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .filter(Boolean)
+          .map((line) => {
+            const parts = line.split('|').map((part) => part.trim());
+            return parts.length >= 2
+              ? { title: parts[0], url: parts[1], body: parts.slice(2).join(' | ') }
+              : { title: line };
+          })
+          .filter((candidate) => candidate.title || candidate.url || candidate.body);
+        if (candidates.length === 0) return null;
+        const first = candidates[0];
+        return {
+          name: datasetSnippet(first.title || first.url || `#${index + 1}`, 60),
+          text: JSON.stringify({ candidates }),
+        };
+      })
+      .filter(Boolean);
+  }
+  return lines.map((line, index) => ({ name: datasetSnippet(line, 60) || `#${index + 1}`, text: line }));
 }
 
 function DatasetCard(props) {
@@ -65,6 +89,7 @@ function DatasetCard(props) {
       tabIndex: 0,
       onClick: () => props.onOpen(dataset),
       onKeyDown: (event) => {
+        if (event.target !== event.currentTarget) return;
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           props.onOpen(dataset);

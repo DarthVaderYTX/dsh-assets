@@ -506,10 +506,10 @@ function hashTone(value, count) {
 
 function formatClock(seconds) {
   const value = Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
-  const minutes = Math.floor(value / 60);
-  const remainder = value - minutes * 60;
-  const whole = Math.floor(remainder);
-  const tenths = Math.floor((remainder - whole) * 10);
+  const totalTenths = Math.floor(value * 10 + 1e-6);
+  const minutes = Math.floor(totalTenths / 600);
+  const whole = Math.floor((totalTenths % 600) / 10);
+  const tenths = totalTenths % 10;
   return `${String(minutes).padStart(2, '0')}:${String(whole).padStart(2, '0')}.${tenths}`;
 }
 
@@ -569,30 +569,6 @@ function interpolate(message, params) {
   );
 }
 
-function makeTranslator(props) {
-  const base =
-    props && typeof props.t === 'function'
-      ? props.t
-      : props && typeof props.fallbackTranslate === 'function'
-        ? props.fallbackTranslate
-        : null;
-  if (!base) {
-    return (key, params) => (params ? interpolate(key, params) : key);
-  }
-  return (key, params) => {
-    let value;
-    try {
-      value = base(key, params);
-    } catch {
-      value = key;
-    }
-    if (typeof value !== 'string' || value === '' || value === key) {
-      if (params) return interpolate(typeof value === 'string' && value !== key ? value : key, params);
-    }
-    return params ? interpolate(value, params) : value;
-  };
-}
-
 /**
  * Plugin-local translator. It reads only the plugin's own dictionaries, so the
  * plugin language selector never depends on (or changes) the DSH locale.
@@ -619,10 +595,6 @@ function mergeDictionaries(base, extra) {
   return output;
 }
 
-function normalizeTaskOptions(taskOptions) {
-  return taskOptions && typeof taskOptions === 'object' && !Array.isArray(taskOptions) ? taskOptions : {};
-}
-
 function itemDisplayName(item, index) {
   const name = typeof item?.name === 'string' ? item.name.trim() : '';
   if (name) return name;
@@ -631,31 +603,24 @@ function itemDisplayName(item, index) {
 
 function itemSummary(item) {
   if (!item) return '';
+  const name = typeof item.name === 'string' ? item.name.trim() : '';
+  if (name) return name.slice(0, 90);
   if (typeof item.text === 'string') {
     return item.text.replace(/\s+/g, ' ').trim().slice(0, 90);
   }
-  return item.name || '';
-}
-
-function collectItemStrings(value, output, depth = 0) {
-  if (value === null || value === undefined || depth > 6) return;
-  if (typeof value === 'string') {
-    output.push(value);
-    return;
-  }
-  if (Array.isArray(value)) {
-    for (const entry of value) collectItemStrings(entry, output, depth + 1);
-    return;
-  }
-  if (typeof value === 'object') {
-    for (const entry of Object.values(value)) collectItemStrings(entry, output, depth + 1);
-  }
+  return '';
 }
 
 function itemSearchText(item) {
-  const strings = [];
-  collectItemStrings(item, strings);
-  return strings.join('\n').toLowerCase();
+  if (!item || typeof item !== 'object') return '';
+  const parts = [];
+  if (typeof item.name === 'string') parts.push(item.name);
+  if (typeof item.text === 'string') parts.push(item.text);
+  if (item.media && typeof item.media === 'object') {
+    if (typeof item.media.name === 'string') parts.push(item.media.name);
+    if (typeof item.media.mime === 'string') parts.push(item.media.mime);
+  }
+  return parts.join('\n').toLowerCase();
 }
 
 // ── client/core/ui.js ──
@@ -876,18 +841,26 @@ function createUI(dependencies) {
 
   function Modal(props) {
     const boxRef = useRef(null);
+    const onCloseRef = useRef(props.onClose);
+    onCloseRef.current = props.onClose;
     useEffect(() => {
       const onKeyDown = (event) => {
-        if (event.key === 'Escape' && props.onClose && props.dismissible !== false) props.onClose();
+        if (event.key === 'Escape' && onCloseRef.current && props.dismissible !== false) {
+          onCloseRef.current();
+        }
       };
       window.addEventListener('keydown', onKeyDown);
+      return () => window.removeEventListener('keydown', onKeyDown);
+    }, [props.dismissible]);
+    useEffect(() => {
       const target = boxRef.current;
       if (target) {
-        const focusable = target.querySelector('input, textarea, select, button');
+        const focusable =
+          target.querySelector('.hi-modal-body input, .hi-modal-body textarea, .hi-modal-body select, .hi-modal-body button') ||
+          target.querySelector('button');
         if (focusable && typeof focusable.focus === 'function') focusable.focus();
       }
-      return () => window.removeEventListener('keydown', onKeyDown);
-    }, [props.onClose, props.dismissible]);
+    }, []);
     return h(
       'div',
       {
@@ -952,6 +925,7 @@ const AnnotationApi = (() => {
       cache: 'no-store',
       signal: settings.signal,
     };
+    if (settings.keepalive) init.keepalive = true;
     if (settings.body !== undefined) {
       init.headers = { 'content-type': 'application/json' };
       init.body = JSON.stringify(settings.body);
@@ -1052,10 +1026,10 @@ const AnnotationApi = (() => {
   };
 
   const annotations = {
-    save(taskId, itemId, input) {
+    save(taskId, itemId, input, options) {
       return request(
         `/tasks/${encodeURIComponent(taskId)}/dataset/items/${encodeURIComponent(itemId)}/annotation`,
-        { method: 'PUT', body: input },
+        { method: 'PUT', body: input, keepalive: Boolean(options && options.keepalive) },
       );
     },
     setStatus(taskId, itemId, status) {
@@ -1094,7 +1068,8 @@ const AnnotationApi = (() => {
       taskId,
       get: () => tasks.get(taskId),
       getDataset: () => tasks.get(taskId).then((detail) => detail.dataset),
-      saveAnnotation: (itemId, value, status) => annotations.save(taskId, itemId, { value, status }),
+      saveAnnotation: (itemId, value, status, options) =>
+        annotations.save(taskId, itemId, { value, status }, options),
       setStatus: (itemId, status) => annotations.setStatus(taskId, itemId, status),
       exportUrl: () => tasks.exportUrl(taskId),
     };
@@ -1115,6 +1090,10 @@ function createFileItemImporter(options) {
   const sizeLabel = options.sizeLabel;
   const icon = options.icon || (kind === 'video' ? 'video' : 'image');
   const maxBytes = options.maxBytes || 512 * 1024 * 1024;
+  const allowedTypes = String(accept || '')
+    .split(',')
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
 
   return function FileItemImporter(props) {
     const t = props.t;
@@ -1152,28 +1131,35 @@ function createFileItemImporter(options) {
       }
       setBusy(true);
       setError('');
+      let uploading = '';
       try {
         const items = [];
         for (const file of files) {
-          if (!file.type || !file.type.startsWith(`${kind}/`)) {
+          uploading = '';
+          const type = String(file.type || '').toLowerCase();
+          const allowed =
+            allowedTypes.length > 0 ? allowedTypes.includes(type) : type.startsWith(`${kind}/`);
+          if (!type || !allowed) {
             throw new Error(t('importer.file.unsupported', { name: file.name }));
           }
           if (file.size > maxBytes) {
             throw new Error(t('importer.file.tooLarge', { name: file.name, size: sizeLabel }));
           }
+          uploading = file.name;
           setProgress(t('importer.file.uploading', { name: file.name }));
           const media = await AnnotationApi.media.upload(file);
           items.push({ name: file.name, media });
         }
+        uploading = '';
         await props.onAdd(items);
       } catch (failure) {
-        setError(
+        const message =
           failure && failure.message === 'NETWORK'
             ? t('common.networkError')
             : failure && failure.message
               ? failure.message
-              : t('common.networkError'),
-        );
+              : t('common.networkError');
+        setError(uploading ? t('importer.file.failed', { name: uploading, message }) : message);
       } finally {
         setBusy(false);
         setProgress('');
@@ -1289,7 +1275,7 @@ function createRegistry(options) {
       if (!task || typeof task.id !== 'string' || task.id === '') {
         throw new Error(`Modality ${descriptor.id} declared a task without an id.`);
       }
-      if (taskIds.has(task.id)) throw new Error(`Duplicate task id: ${task.id}`);
+    if (taskIds.has(task.id)) throw new Error(`Duplicate task id: ${task.id}`);
       if (task.modality !== descriptor.id) {
         throw new Error(`Task ${task.id} declares modality ${task.modality} inside ${descriptor.id}.`);
       }
@@ -1298,6 +1284,7 @@ function createRegistry(options) {
       taskIds.add(task.id);
       taskLookup.set(`${descriptor.id}:${task.id}`, task);
     }
+    descriptor.tasks = tasks;
     modalityList.push(descriptor);
   }
 
@@ -1320,14 +1307,17 @@ function createRegistry(options) {
       if (!field || typeof field.key !== 'string') continue;
       if (Array.isArray(field.default)) output[field.key] = [...field.default];
       else if (field.default !== undefined) output[field.key] = field.default;
-      else if (field.kind === 'tags') output[field.key] = [];
+      else if (field.kind === 'tags' || field.kind === 'multiselect') output[field.key] = [];
+      else if (field.kind === 'number') output[field.key] = 0;
       else output[field.key] = '';
     }
     return output;
   }
 
   function resolveOptions(task, taskOptions) {
-    const merged = { ...defaultTaskOptions(task), ...(taskOptions && typeof taskOptions === 'object' ? taskOptions : {}) };
+    const saved =
+      taskOptions && typeof taskOptions === 'object' && !Array.isArray(taskOptions) ? taskOptions : {};
+    const merged = { ...defaultTaskOptions(task), ...saved };
     return merged;
   }
 
@@ -1887,9 +1877,6 @@ body[data-ds-dark-theme] .hi-root {
 // ── client/modalities/text/tasks/classification.js ──
 /* Text modality · classification task module. */
 const createTextClassificationTask = ({ h, React, ui }) => {
-  const { useMemo } = React;
-  const { Icon } = ui;
-
   function Editor(props) {
     const value = props.value && typeof props.value === 'object' ? props.value : {};
     const labels = readStringList(props.options, 'labels', ['正面', '负面', '中性']);
@@ -1964,8 +1951,12 @@ const createTextClassificationTask = ({ h, React, ui }) => {
       },
     ],
     initial: () => ({ label: '' }),
-    validate: (value) => (value && typeof value.label === 'string' && value.label !== '' ? null : 'task.textClassification.required'),
-    summary: (value) => (value && typeof value.label === 'string' && value.label !== '' ? value.label : '—'),
+    validate: (value) =>
+      value && typeof value.label === 'string' && value.label.trim() !== ''
+        ? null
+        : 'task.textClassification.required',
+    summary: (value) =>
+      value && typeof value.label === 'string' && value.label.trim() !== '' ? value.label : '—',
     Editor,
   };
 };
@@ -1981,14 +1972,24 @@ const createTextEntityTask = ({ h, React, ui }) => {
     return hashTone(label, 6);
   }
 
+  function validSpan(span) {
+    if (!span || typeof span !== 'object') return false;
+    const start = Number(span.start);
+    const end = Number(span.end);
+    return Number.isFinite(start) && Number.isFinite(end) && end > start;
+  }
+
   function normalizeSpans(value, text, fallbackTypes) {
     const length = typeof text === 'string' ? text.length : 0;
     const source = value && Array.isArray(value.spans) ? value.spans : [];
     const cleaned = [];
     for (const candidate of source) {
       if (!candidate || typeof candidate !== 'object') continue;
-      const start = Math.max(0, Math.min(length, Math.floor(Number(candidate.start))));
-      const end = Math.max(start, Math.min(length, Math.floor(Number(candidate.end))));
+      const rawStart = Math.floor(Number(candidate.start));
+      const rawEnd = Math.floor(Number(candidate.end));
+      if (!Number.isFinite(rawStart) || !Number.isFinite(rawEnd)) continue;
+      const start = Math.max(0, Math.min(length, rawStart));
+      const end = Math.max(start, Math.min(length, rawEnd));
       if (end <= start) continue;
       const label = typeof candidate.label === 'string' && candidate.label !== '' ? candidate.label : fallbackTypes[0] || '实体';
       cleaned.push({
@@ -2027,11 +2028,13 @@ const createTextEntityTask = ({ h, React, ui }) => {
       const selection = window.getSelection();
       if (!container || !selection || selection.rangeCount === 0 || selection.isCollapsed) {
         setPending(null);
+        setError('');
         return;
       }
       const range = selection.getRangeAt(0);
       if (!container.contains(range.commonAncestorContainer)) {
         setPending(null);
+        setError('');
         return;
       }
       const prefix = range.cloneRange();
@@ -2043,6 +2046,7 @@ const createTextEntityTask = ({ h, React, ui }) => {
       const trimmed = raw.trim();
       if (trimmed === '') {
         setPending(null);
+        setError('');
         return;
       }
       setPending({ start: start + leading, end: start + leading + trimmed.length, text: trimmed });
@@ -2257,9 +2261,11 @@ const createTextEntityTask = ({ h, React, ui }) => {
     ],
     initial: () => ({ spans: [] }),
     validate: (value) =>
-      value && Array.isArray(value.spans) && value.spans.length > 0 ? null : 'task.textEntity.required',
+      value && Array.isArray(value.spans) && value.spans.some(validSpan) ? null : 'task.textEntity.required',
     summary: (value, options, t) =>
-      t('task.textEntity.count', { n: value && Array.isArray(value.spans) ? value.spans.length : 0 }),
+      t('task.textEntity.count', {
+        n: value && Array.isArray(value.spans) ? value.spans.filter(validSpan).length : 0,
+      }),
     Editor,
   };
 };
@@ -2267,8 +2273,6 @@ const createTextEntityTask = ({ h, React, ui }) => {
 // ── client/modalities/text/tasks/rating.js ──
 /* Text modality · quality rating task module. */
 const createTextRatingTask = ({ h, React, ui }) => {
-  const { Icon } = ui;
-
   function Editor(props) {
     const t = props.t;
     const value = props.value && typeof props.value === 'object' ? props.value : {};
@@ -2373,7 +2377,11 @@ const createTextRatingTask = ({ h, React, ui }) => {
       },
     ],
     initial: () => ({ score: 0, note: '' }),
-    validate: (value) => (Number(value && value.score) >= 1 ? null : 'task.textRating.required'),
+    validate: (value, options) => {
+      const score = Number(value && value.score);
+      const scale = Number(options && options.scale) || 5;
+      return Number.isInteger(score) && score >= 1 && score <= scale ? null : 'task.textRating.required';
+    },
     summary: (value, options) => {
       const score = Number(value && value.score) || 0;
       const scale = Number(options && options.scale) || 5;
@@ -2419,6 +2427,20 @@ const createTextRankingTask = ({ h, React, ui }) => {
     return typeof value === 'string' ? value.trim() : '';
   }
 
+  function queryInfoFrom(data) {
+    const source = data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+    return {
+      query: textOf(source.query) || textOf(source.name),
+      requestTime: textOf(source.requestTime) || textOf(source.request_time),
+      market: textOf(source.market) || textOf(source.category),
+      location: textOf(source.location) || textOf(source.region),
+      language: textOf(source.language) || textOf(source.lang) || textOf(source.locale),
+      device: textOf(source.device) || textOf(source.deviceType) || textOf(source.device_type),
+      searchEngine: textOf(source.searchEngine) || textOf(source.search_engine) || textOf(source.engine),
+      queryIntent: textOf(source.queryIntent) || textOf(source.query_intent) || textOf(source.intent),
+    };
+  }
+
   function normalizeCandidates(list) {
     const output = [];
     const used = new Set();
@@ -2446,38 +2468,31 @@ const createTextRankingTask = ({ h, React, ui }) => {
     return output;
   }
 
-  function parseItem(item) {    const raw = typeof item?.text === 'string' ? item.text : '';
+  function parseItem(item) {
+    const raw = typeof item?.text === 'string' ? item.text : '';
     let data;
+    let hasJson = false;
     try {
       data = JSON.parse(raw);
+      hasJson = true;
     } catch {
       data = undefined;
     }
-    if (data && typeof data === 'object') {
+    if (hasJson) {
+      const isObject = data !== null && typeof data === 'object';
       const list = Array.isArray(data)
         ? data
-        : Array.isArray(data.candidates)
+        : isObject && Array.isArray(data.candidates)
           ? data.candidates
-          : textOf(data.title) || textOf(data.url)
+          : isObject && (textOf(data.title) || textOf(data.url))
             ? [data]
             : null;
-      if (list) {
-        const candidates = normalizeCandidates(list);
-        if (candidates.length > 0) {
-          return {
-            query: textOf(data.query) || textOf(data.name) || textOf(item?.name),
-            requestTime: textOf(data.requestTime) || textOf(data.request_time),
-            market: textOf(data.market) || textOf(data.category),
-            location: textOf(data.location) || textOf(data.region),
-            language: textOf(data.language) || textOf(data.lang) || textOf(data.locale),
-            device: textOf(data.device) || textOf(data.deviceType) || textOf(data.device_type),
-            searchEngine:
-              textOf(data.searchEngine) || textOf(data.search_engine) || textOf(data.engine),
-            queryIntent: textOf(data.queryIntent) || textOf(data.query_intent) || textOf(data.intent),
-            candidates,
-          };
-        }
-      }
+      const info = queryInfoFrom(isObject ? data : null);
+      return {
+        ...info,
+        query: info.query || textOf(item?.name),
+        candidates: normalizeCandidates(list),
+      };
     }
     const lines = raw
       .split(/\r?\n/)
@@ -2591,15 +2606,13 @@ const createTextRankingTask = ({ h, React, ui }) => {
           : [];
     const candidates = normalizeCandidates(list);
     if (candidates.length === 0) return null;
-    const query = data && !Array.isArray(data) ? textOf(data.query) || textOf(data.name) : '';
+    const info = queryInfoFrom(data);
+    const query = info.query;
     const name = query || t('task.webRanking.itemName', { index: index + 1 });
     return {
       name: name.slice(0, 60),
       text: JSON.stringify({
-        query,
-        requestTime: data && !Array.isArray(data) ? textOf(data.requestTime) || textOf(data.request_time) : '',
-        market: data && !Array.isArray(data) ? textOf(data.market) || textOf(data.category) : '',
-        location: data && !Array.isArray(data) ? textOf(data.location) || textOf(data.region) : '',
+        ...info,
         candidates,
       }),
     };
@@ -3047,7 +3060,14 @@ const createTextRankingTask = ({ h, React, ui }) => {
       const candidates = parseItem(item).candidates;
       return { buckets: normalizeBuckets(null, candidates) };
     },
-    validate(value) {
+    validate(value, options, item) {
+      if (item) {
+        const candidates = parseItem(item).candidates;
+        const buckets = normalizeBuckets(value, candidates);
+        if (buckets.candidates.length > 0) return 'task.webRanking.remaining';
+        const assigned = RANKED.reduce((count, key) => count + buckets[key].length, 0);
+        return assigned > 0 ? null : 'task.webRanking.required';
+      }
       if (value && Array.isArray(value.order) && value.order.length > 0) return null;
       const buckets = value && value.buckets;
       if (!buckets || typeof buckets !== 'object') return 'task.webRanking.required';
@@ -3291,8 +3311,11 @@ const createImageClassificationTask = ({ h, React, ui }) => {
     ],
     initial: () => ({ label: '' }),
     validate: (value) =>
-      value && typeof value.label === 'string' && value.label !== '' ? null : 'task.imageClassification.required',
-    summary: (value) => (value && typeof value.label === 'string' && value.label !== '' ? value.label : '—'),
+      value && typeof value.label === 'string' && value.label.trim() !== ''
+        ? null
+        : 'task.imageClassification.required',
+    summary: (value) =>
+      value && typeof value.label === 'string' && value.label.trim() !== '' ? value.label : '—',
     Editor,
   };
 };
@@ -3303,6 +3326,18 @@ const createImageBboxTask = ({ h, React, ui }) => {
   const { useMemo, useRef, useState } = React;
   const { Icon, Badge } = ui;
 
+  function validBox(box) {
+    if (!box || typeof box !== 'object') return false;
+    const x = Number(box.x);
+    const y = Number(box.y);
+    const w = Number(box.w);
+    const h = Number(box.h);
+    if (![x, y, w, h].every(Number.isFinite)) return false;
+    const left = clamp(x, 0, 1);
+    const top = clamp(y, 0, 1);
+    return clamp(w, 0, 1 - left) > 0.002 && clamp(h, 0, 1 - top) > 0.002;
+  }
+
   function Editor(props) {
     const t = props.t;
     const labels = readStringList(props.options, 'labels', ['目标']);
@@ -3310,7 +3345,6 @@ const createImageBboxTask = ({ h, React, ui }) => {
     const [activeLabel, setActiveLabel] = useState(labels[0] || '目标');
     const [selectedId, setSelectedId] = useState(null);
     const [draft, setDraft] = useState(null);
-    const [error, setError] = useState('');
     const stageRef = useRef(null);
     const dragRef = useRef(null);
 
@@ -3318,14 +3352,18 @@ const createImageBboxTask = ({ h, React, ui }) => {
       const source = Array.isArray(value.boxes) ? value.boxes : [];
       return source
         .filter((box) => box && typeof box === 'object')
-        .map((box) => ({
-          id: typeof box.id === 'string' && box.id !== '' ? box.id : uid('box'),
-          x: clamp(Number(box.x) || 0, 0, 1),
-          y: clamp(Number(box.y) || 0, 0, 1),
-          w: clamp(Number(box.w) || 0, 0, 1),
-          h: clamp(Number(box.h) || 0, 0, 1),
-          label: typeof box.label === 'string' && box.label !== '' ? box.label : labels[0] || '目标',
-        }))
+        .map((box) => {
+          const x = clamp(Number(box.x) || 0, 0, 1);
+          const y = clamp(Number(box.y) || 0, 0, 1);
+          return {
+            id: typeof box.id === 'string' && box.id !== '' ? box.id : uid('box'),
+            x,
+            y,
+            w: clamp(Number(box.w) || 0, 0, 1 - x),
+            h: clamp(Number(box.h) || 0, 0, 1 - y),
+            label: typeof box.label === 'string' && box.label !== '' ? box.label : labels[0] || '目标',
+          };
+        })
         .filter((box) => box.w > 0.002 && box.h > 0.002);
     }, [value, labels]);
 
@@ -3348,7 +3386,6 @@ const createImageBboxTask = ({ h, React, ui }) => {
       const point = pointFromEvent(event);
       dragRef.current = { x: point.x, y: point.y };
       setDraft({ x: point.x, y: point.y, w: 0, h: 0 });
-      setError('');
       if (event.currentTarget.setPointerCapture) {
         try {
           event.currentTarget.setPointerCapture(event.pointerId);
@@ -3521,7 +3558,6 @@ const createImageBboxTask = ({ h, React, ui }) => {
               )
             : null,
         ),
-        error ? h('div', { className: 'hi-form-error' }, h(Icon, { name: 'alert', size: 13 }), h('span', null, error)) : null,
       ),
       h(
         'div',
@@ -3621,9 +3657,12 @@ const createImageBboxTask = ({ h, React, ui }) => {
       },
     ],
     initial: () => ({ boxes: [] }),
-    validate: (value) => (value && Array.isArray(value.boxes) && value.boxes.length > 0 ? null : 'task.imageBbox.required'),
+    validate: (value) =>
+      value && Array.isArray(value.boxes) && value.boxes.some(validBox) ? null : 'task.imageBbox.required',
     summary: (value, options, t) =>
-      t('task.imageBbox.count', { n: value && Array.isArray(value.boxes) ? value.boxes.length : 0 }),
+      t('task.imageBbox.count', {
+        n: value && Array.isArray(value.boxes) ? value.boxes.filter(validBox).length : 0,
+      }),
     Editor,
   };
 };
@@ -3756,8 +3795,11 @@ const createVideoClassificationTask = ({ h, React, ui }) => {
     ],
     initial: () => ({ label: '' }),
     validate: (value) =>
-      value && typeof value.label === 'string' && value.label !== '' ? null : 'task.videoClassification.required',
-    summary: (value) => (value && typeof value.label === 'string' && value.label !== '' ? value.label : '—'),
+      value && typeof value.label === 'string' && value.label.trim() !== ''
+        ? null
+        : 'task.videoClassification.required',
+    summary: (value) =>
+      value && typeof value.label === 'string' && value.label.trim() !== '' ? value.label : '—',
     Editor,
   };
 };
@@ -3767,6 +3809,13 @@ const createVideoClassificationTask = ({ h, React, ui }) => {
 const createVideoSegmentTask = ({ h, React, ui }) => {
   const { useMemo, useRef, useState } = React;
   const { Icon, Badge } = ui;
+
+  function validSegment(segment) {
+    if (!segment || typeof segment !== 'object') return false;
+    const start = Number(segment.start);
+    const end = Number(segment.end);
+    return Number.isFinite(start) && Number.isFinite(end) && start >= 0 && end > start;
+  }
 
   function Editor(props) {
     const t = props.t;
@@ -3801,7 +3850,8 @@ const createVideoSegmentTask = ({ h, React, ui }) => {
       const video = videoRef.current;
       if (!video) return;
       const limit = total || video.duration || 0;
-      const next = clamp(seconds, 0, Number.isFinite(limit) && limit > 0 ? limit : seconds);
+      const max = Number.isFinite(limit) && limit > 0 ? limit : Math.max(0, seconds);
+      const next = clamp(seconds, 0, max);
       video.currentTime = next;
       setTime(next);
     }
@@ -3905,8 +3955,13 @@ const createVideoSegmentTask = ({ h, React, ui }) => {
             'aria-valuenow': Math.round(time * 10),
             onClick: onTimelineClick,
             onKeyDown: (event) => {
-              if (event.key === 'ArrowRight') seek(time + 1);
-              else if (event.key === 'ArrowLeft') seek(time - 1);
+              if (event.key === 'ArrowRight') {
+                event.preventDefault();
+                seek(time + 1);
+              } else if (event.key === 'ArrowLeft') {
+                event.preventDefault();
+                seek(time - 1);
+              }
             },
           },
           total > 0
@@ -4068,9 +4123,13 @@ const createVideoSegmentTask = ({ h, React, ui }) => {
     ],
     initial: () => ({ segments: [] }),
     validate: (value) =>
-      value && Array.isArray(value.segments) && value.segments.length > 0 ? null : 'task.videoSegment.required',
+      value && Array.isArray(value.segments) && value.segments.some(validSegment)
+        ? null
+        : 'task.videoSegment.required',
     summary: (value, options, t) =>
-      t('task.videoSegment.count', { n: value && Array.isArray(value.segments) ? value.segments.length : 0 }),
+      t('task.videoSegment.count', {
+        n: value && Array.isArray(value.segments) ? value.segments.filter(validSegment).length : 0,
+      }),
     Editor,
   };
 };
@@ -4389,7 +4448,8 @@ function ToolsHome(props) {
                   ),
                 )
               : null,
-            h(
+            custom.length > 0 || !hasCustom
+              ? h(
               'section',
               { key: 'custom', className: 'hi-section' },
               h(
@@ -4401,7 +4461,7 @@ function ToolsHome(props) {
                   h('h2', null, t('tools.customTitle')),
                   h('p', null, t('tools.customHint')),
                 ),
-                h('span', { className: 'hi-toolbar-count' }, t('tools.toolCount', { n: tools.filter((tool) => !tool.preset).length })),
+                h('span', { className: 'hi-toolbar-count' }, t('tools.toolCount', { n: custom.length })),
               ),
               custom.length > 0
                 ? h(
@@ -4420,9 +4480,7 @@ function ToolsHome(props) {
                       }),
                     ),
                   )
-                : hasCustom
-                  ? null
-                  : h(ui.EmptyState, {
+                : h(ui.EmptyState, {
                       icon: 'grid',
                       title: t('tools.customEmptyTitle'),
                       body: t('tools.customEmptyBody'),
@@ -4432,7 +4490,8 @@ function ToolsHome(props) {
                         t('tools.new'),
                       ),
                     }),
-            ),
+            )
+              : null,
           ],
     ),
   );
@@ -4593,7 +4652,7 @@ function buildDatasetItems(raw) {
   } catch {
     hasJson = false;
   }
-  if (hasJson) {
+  if (hasJson && (Array.isArray(parsed) || (parsed && typeof parsed === 'object'))) {
     const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.items) ? parsed.items : [parsed];
     return list
       .map((entry, index) => {
@@ -4606,18 +4665,42 @@ function buildDatasetItems(raw) {
           return { name: datasetItemName(entry, datasetSnippet(entry.text, 60)), text: entry.text };
         }
         if (entry && typeof entry === 'object') {
-          const label = datasetItemName(entry, `数据 ${index + 1}`);
+          const label = datasetItemName(entry, `#${index + 1}`);
           return { name: datasetSnippet(label, 60), text: JSON.stringify(entry) };
         }
         return null;
       })
       .filter(Boolean);
   }
-  return trimmed
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line, index) => ({ name: datasetSnippet(line, 60) || `#${index + 1}`, text: line }));
+  const groups = trimmed
+    .split(/\r?\n\s*\r?\n/)
+    .map((group) => group.trim())
+    .filter(Boolean);
+  const lines = groups.flatMap((group) => group.split(/\r?\n/).map((line) => line.trim()).filter(Boolean));
+  if (lines.length > 1 && lines.some((line) => line.includes('|'))) {
+    return groups
+      .map((group, index) => {
+        const candidates = group
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .filter(Boolean)
+          .map((line) => {
+            const parts = line.split('|').map((part) => part.trim());
+            return parts.length >= 2
+              ? { title: parts[0], url: parts[1], body: parts.slice(2).join(' | ') }
+              : { title: line };
+          })
+          .filter((candidate) => candidate.title || candidate.url || candidate.body);
+        if (candidates.length === 0) return null;
+        const first = candidates[0];
+        return {
+          name: datasetSnippet(first.title || first.url || `#${index + 1}`, 60),
+          text: JSON.stringify({ candidates }),
+        };
+      })
+      .filter(Boolean);
+  }
+  return lines.map((line, index) => ({ name: datasetSnippet(line, 60) || `#${index + 1}`, text: line }));
 }
 
 function DatasetCard(props) {
@@ -4633,6 +4716,7 @@ function DatasetCard(props) {
       tabIndex: 0,
       onClick: () => props.onOpen(dataset),
       onKeyDown: (event) => {
+        if (event.target !== event.currentTarget) return;
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           props.onOpen(dataset);
@@ -5159,7 +5243,7 @@ function DatasetDetail(props) {
 }
 
 // ── client/workbench-home.js ──
-/* Per-modality home: tab-owned task catalogue and project list. */
+/* Task catalogue: searchable project list with modality filters and stats. */
 
 function ProjectRow(props) {
   const ui = props.ui;
@@ -5177,6 +5261,7 @@ function ProjectRow(props) {
       tabIndex: 0,
       onClick: () => props.onOpen(),
       onKeyDown: (event) => {
+        if (event.target !== event.currentTarget) return;
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           props.onOpen();
@@ -5394,8 +5479,8 @@ function TasksHome(props) {
   );
 }
 
-// ── client/workbench.js ──
-/* Workbench page: project catalogue, creation form, and the annotation shell. */
+// ── client/workbench-shared.js ──
+/* Shared workbench helpers: storage keys, brand mark, and task-option helpers. */
 
 const ACTIVE_TAB_KEY = 'human-intelligence:active-tab';
 const LANGUAGE_KEY = 'human-intelligence:language';
@@ -5405,8 +5490,11 @@ const RAIL_WIDTH_MAX = 620;
 
 function initialRailWidth() {
   try {
-    const stored = Number(window.localStorage.getItem(RAIL_WIDTH_KEY));
-    if (Number.isFinite(stored)) return clamp(stored, RAIL_WIDTH_MIN, RAIL_WIDTH_MAX);
+    const raw = window.localStorage.getItem(RAIL_WIDTH_KEY);
+    if (raw !== null && raw !== '') {
+      const stored = Number(raw);
+      if (Number.isFinite(stored)) return clamp(stored, RAIL_WIDTH_MIN, RAIL_WIDTH_MAX);
+    }
   } catch {
     // A blocked storage API falls back to the default width.
   }
@@ -5466,11 +5554,16 @@ function HumanIntelligenceIcon(props) {
 }
 
 function choiceValue(choice) {
-  return typeof choice === 'string' ? choice : choice && choice.value !== undefined ? String(choice.value) : '';
+  if (typeof choice === 'string' || typeof choice === 'number' || typeof choice === 'boolean') {
+    return String(choice);
+  }
+  return choice && choice.value !== undefined ? String(choice.value) : '';
 }
 
 function choiceLabel(choice, t) {
-  if (typeof choice === 'string') return choice;
+  if (typeof choice === 'string' || typeof choice === 'number' || typeof choice === 'boolean') {
+    return String(choice);
+  }
   if (choice && choice.labelKey) return t(choice.labelKey);
   return choiceValue(choice);
 }
@@ -5542,14 +5635,25 @@ function collectTaskOptions(task, values) {
   return { options };
 }
 
-function validationProblem(task, value, options) {
+function validationProblem(task, value, options, item) {
   if (!task || typeof task.validate !== 'function') return null;
   try {
-    return task.validate(value, options);
+    return task.validate(value, options, item);
   } catch {
     return 'annotate.annotationError';
   }
 }
+
+function payloadFitsKeepalive(value) {
+  try {
+    return new TextEncoder().encode(JSON.stringify(value)).length < 60_000;
+  } catch {
+    return false;
+  }
+}
+
+// ── client/workbench-dialogs.js ──
+/* Workbench dialogs: toasts, confirmation, option fields, and create tool/task forms. */
 
 function ToastStack(props) {
   const { h: create, Icon } = props;
@@ -5909,9 +6013,16 @@ function CreateTaskDialog(props) {
   );
   const [optionValues, setOptionValues] = useState(() => taskOptionValues(task, tool.taskOptions));
   const [datasetId, setDatasetId] = useState(() => (compatibleDatasets[0] ? compatibleDatasets[0].id : ''));
+  const [datasetTouched, setDatasetTouched] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const chips = toolChips(tool, registry, t).slice(0, 6);
+
+  useEffect(() => {
+    if (!datasetTouched && datasetId === '' && compatibleDatasets[0]) {
+      setDatasetId(compatibleDatasets[0].id);
+    }
+  }, [compatibleDatasets, datasetId, datasetTouched]);
 
   async function submit(event) {
     event.preventDefault();
@@ -6010,7 +6121,10 @@ function CreateTaskDialog(props) {
           {
             className: 'hi-select',
             value: datasetId,
-            onChange: (event) => setDatasetId(event.target.value),
+            onChange: (event) => {
+              setDatasetTouched(true);
+              setDatasetId(event.target.value);
+            },
           },
           h('option', { value: '' }, t('tasks.newDataset')),
           compatibleDatasets.map((dataset) =>
@@ -6053,6 +6167,9 @@ function CreateTaskDialog(props) {
   );
 }
 
+// ── client/annotator.js ──
+/* Annotation workspace: the data rail and the task-scoped annotation app. */
+
 function ItemRail(props) {
   const ui = props.ui;
   const t = props.t;
@@ -6065,7 +6182,7 @@ function ItemRail(props) {
   const entries = props.items.map((item, index) => ({
     item,
     index,
-    status: props.statusOf(item.id),
+    status: props.statusOf(item.id, item),
   }));
   const isReviewed = (status) => status === 'done' || status === 'skipped';
   const viewOf = (item, index) => {
@@ -6225,8 +6342,8 @@ function ItemRail(props) {
  * Annotation app.
  *
  * This component reads and writes a task only through its task-scoped API
- * (`AnnotationApi.forTask`): dataset reads, item add/remove, annotation result
- * saves, and status transitions. It never calls fetch or touches storage.
+ * (`AnnotationApi.forTask`): dataset reads, annotation result saves, and
+ * status transitions. It never calls fetch or touches storage.
  */
 function Annotator(props) {
   const ui = props.ui;
@@ -6334,9 +6451,14 @@ function Annotator(props) {
       const nextItems = Array.isArray(nextDataset.items) ? nextDataset.items : [];
       const nextAnnotations =
         nextDataset.annotations && typeof nextDataset.annotations === 'object' ? nextDataset.annotations : {};
+      const task = registry.taskOf(detail.task.modality, detail.task.task);
+      const options = task ? registry.resolveOptions(task, detail.task.taskOptions) : {};
       const firstUnhandled = nextItems.findIndex((item) => {
         const annotation = nextAnnotations[item.id];
-        return !annotation || (annotation.status !== 'done' && annotation.status !== 'skipped');
+        if (!annotation) return true;
+        if (annotation.status === 'skipped') return false;
+        if (annotation.status !== 'done') return true;
+        return validationProblem(task, annotation.value, options, item) !== null;
       });
       setProject(detail.task);
       setItems(nextItems);
@@ -6354,7 +6476,7 @@ function Annotator(props) {
       );
       setPhase('error');
     }
-  }, [taskApi]);
+  }, [registry, taskApi]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -6366,44 +6488,58 @@ function Annotator(props) {
         const entries = [...pendingRef.current.entries()];
         pendingRef.current.clear();
         for (const [itemId, payload] of entries) {
-          void taskApi.saveAnnotation(itemId, payload.value, payload.status).catch(() => {});
+          void taskApi
+            .saveAnnotation(
+              itemId,
+              payload.value,
+              payload.status,
+              payloadFitsKeepalive(payload.value) ? { keepalive: true } : undefined,
+            )
+            .catch(() => {});
         }
       }
     };
   }, [load, taskApi]);
 
-  const flushNow = useCallback(() => {
+  const flushNow = useCallback((keepalive) => {
     if (flushRef.current) return flushRef.current;
     const run = (async () => {
       while (pendingRef.current.size > 0) {
         const entries = [...pendingRef.current.entries()];
         pendingRef.current.clear();
         if (mountedRef.current) setSaveState('saving');
-        try {
-          for (const [itemId, payload] of entries) {
-            const result = await taskApi.saveAnnotation(itemId, payload.value, payload.status);
-            if (!mountedRef.current) continue;
-            setAnnotations((current) => ({ ...current, [itemId]: result.annotation }));
-          }
-          if (mountedRef.current) {
-            setSaveState('saved');
-            setSaveError('');
-          }
-        } catch (failure) {
-          for (const [itemId, payload] of entries) {
-            if (!pendingRef.current.has(itemId)) pendingRef.current.set(itemId, payload);
-          }
-          if (mountedRef.current) {
-            setSaveState('error');
-            setSaveError(
-              failure && failure.message === 'NETWORK'
-                ? translateRef.current('common.networkError')
-                : translateRef.current('annotate.saveFailed', {
-                    message: failure && failure.message ? failure.message : '',
-                  }),
+        for (let entryIndex = 0; entryIndex < entries.length; entryIndex += 1) {
+          const [itemId, payload] = entries[entryIndex];
+          try {
+            const result = await taskApi.saveAnnotation(
+              itemId,
+              payload.value,
+              payload.status,
+              keepalive && payloadFitsKeepalive(payload.value) ? { keepalive: true } : undefined,
             );
+            if (!mountedRef.current) continue;
+            if (pendingRef.current.has(itemId)) continue;
+            setAnnotations((current) => ({ ...current, [itemId]: result.annotation }));
+          } catch (failure) {
+            for (const [failedId, failedPayload] of entries.slice(entryIndex)) {
+              if (!pendingRef.current.has(failedId)) pendingRef.current.set(failedId, failedPayload);
+            }
+            if (mountedRef.current) {
+              setSaveState('error');
+              setSaveError(
+                failure && failure.message === 'NETWORK'
+                  ? translateRef.current('common.networkError')
+                  : translateRef.current('annotate.saveFailed', {
+                      message: failure && failure.message ? failure.message : '',
+                    }),
+              );
+            }
+            return false;
           }
-          return false;
+        }
+        if (mountedRef.current) {
+          setSaveState('saved');
+          setSaveError('');
         }
       }
       return true;
@@ -6414,14 +6550,14 @@ function Annotator(props) {
     return flushRef.current;
   }, [taskApi]);
 
-  const flushAll = useCallback(async () => {
+  const flushAll = useCallback(async (keepalive) => {
     if (flushRef.current) {
       const ok = await flushRef.current;
       if (!ok) return false;
     }
     if (pendingRef.current.size === 0) return true;
-    let ok = await flushNow();
-    if (ok && pendingRef.current.size > 0) ok = await flushNow();
+    let ok = await flushNow(keepalive);
+    if (ok && pendingRef.current.size > 0) ok = await flushNow(keepalive);
     return ok;
   }, [flushNow]);
 
@@ -6441,6 +6577,25 @@ function Annotator(props) {
     [flushAll],
   );
 
+  useEffect(() => {
+    const flushOnHide = () => {
+      if (timerRef.current) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      if (pendingRef.current.size > 0) void flushAll(true);
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') flushOnHide();
+    };
+    window.addEventListener('pagehide', flushOnHide);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('pagehide', flushOnHide);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [flushAll]);
+
   const modality = project ? registry.modalityOf(project.modality) : null;
   const task = project ? registry.taskOf(project.modality, project.task) : null;
   const options = project && task ? registry.resolveOptions(task, project.taskOptions) : {};
@@ -6448,20 +6603,20 @@ function Annotator(props) {
   const currentAnnotation = currentItem ? annotations[currentItem.id] : null;
   const currentValue = currentItem && task ? (currentAnnotation ? currentAnnotation.value : task.initial(options, currentItem)) : null;
   const currentProblem =
-    currentItem && task ? validationProblem(task, currentValue, options) : 'annotate.annotationError';
+    currentItem && task ? validationProblem(task, currentValue, options, currentItem) : 'annotate.annotationError';
   const canComplete = currentItem !== null && currentProblem === null;
   const reviewed = items.reduce((count, item) => {
-    const status = statusOf(item.id);
+    const status = statusOf(item.id, item);
     return count + (status === 'done' || status === 'skipped' ? 1 : 0);
   }, 0);
   const progressPercent = items.length === 0 ? 0 : Math.floor((reviewed / items.length) * 100);
 
-  function statusOf(itemId) {
+  function statusOf(itemId, item) {
     const annotation = annotations[itemId];
     if (!annotation) return 'todo';
     if (annotation.status === 'skipped') return 'skipped';
     if (annotation.status === 'done') {
-      const problem = task ? validationProblem(task, annotation.value, options) : null;
+      const problem = task ? validationProblem(task, annotation.value, options, item) : null;
       return problem === null ? 'done' : 'draft';
     }
     return 'draft';
@@ -6500,7 +6655,7 @@ function Annotator(props) {
     if (size === 0) return -1;
     for (let offset = includeCurrent ? 0 : 1; offset < size; offset += 1) {
       const candidate = (fromIndex + offset) % size;
-      const status = statusOf(items[candidate].id);
+      const status = statusOf(items[candidate].id, items[candidate]);
       if (status !== 'done' && status !== 'skipped') return candidate;
     }
     return -1;
@@ -6509,7 +6664,7 @@ function Annotator(props) {
   async function commit(status) {
     if (!currentItem || !task) return;
     if (status === 'done' && typeof task.validate === 'function') {
-      const problem = task.validate(currentValue, options);
+      const problem = validationProblem(task, currentValue, options, currentItem);
       if (problem) {
         props.pushToast(t(problem), 'error');
         return;
@@ -6803,6 +6958,9 @@ function Annotator(props) {
   );
 }
 
+// ── client/workbench.js ──
+/* Workbench page: top bar, tab routing, and catalog composition. */
+
 function WorkbenchPage(props) {
   const ui = props.ui;
   const registry = props.registry;
@@ -6898,16 +7056,17 @@ function WorkbenchPage(props) {
       setPhase('ready');
       setError('');
     } catch (failure) {
-      setError(
+      const message =
         failure && failure.message === 'NETWORK'
           ? translateRef.current('common.networkError')
           : failure && failure.message
             ? failure.message
-            : '',
-      );
+            : '';
+      setError(message);
       setPhase('error');
+      if (silent) pushToast(message || translateRef.current('common.networkError'), 'error');
     }
-  }, []);
+  }, [pushToast]);
 
   useEffect(() => {
     void loadState(false);

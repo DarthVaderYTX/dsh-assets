@@ -13,12 +13,29 @@
   "files": [
     "index.js",
     "client.js",
+    "client/src",
+    "constants.js",
+    "util.js",
+    "model.js",
+    "http.js",
+    "zip.js",
+    "workspace.js",
+    "runner.js",
+    "scripts",
+    "test",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
     "README.md",
     "skills/**/*.md"
   ],
+  "scripts": {
+    "build": "node scripts/build-client.mjs",
+    "check": "node scripts/build-client.mjs --check",
+    "test": "node scripts/build-client.mjs --check && node test/host-test.mjs && node test/client-smoke.mjs",
+    "test:host": "node test/host-test.mjs",
+    "test:client": "node test/client-smoke.mjs"
+  },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"

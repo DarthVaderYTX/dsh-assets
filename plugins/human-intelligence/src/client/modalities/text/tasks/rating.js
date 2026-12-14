@@ -1,7 +1,5 @@
 /* Text modality · quality rating task module. */
 const createTextRatingTask = ({ h, React, ui }) => {
-  const { Icon } = ui;
-
   function Editor(props) {
     const t = props.t;
     const value = props.value && typeof props.value === 'object' ? props.value : {};
@@ -106,7 +104,11 @@ const createTextRatingTask = ({ h, React, ui }) => {
       },
     ],
     initial: () => ({ score: 0, note: '' }),
-    validate: (value) => (Number(value && value.score) >= 1 ? null : 'task.textRating.required'),
+    validate: (value, options) => {
+      const score = Number(value && value.score);
+      const scale = Number(options && options.scale) || 5;
+      return Number.isInteger(score) && score >= 1 && score <= scale ? null : 'task.textRating.required';
+    },
     summary: (value, options) => {
       const score = Number(value && value.score) || 0;
       const scale = Number(options && options.scale) || 5;

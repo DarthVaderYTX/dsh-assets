@@ -26,7 +26,7 @@ aether/
     40-widgets.js             图标、弹窗、确认框、Toast、端口/参数编辑器
     50-run-views.js           运行列表、提交、日志与输出弹窗
     55-graphs.js              实验列表
-    60-canvas.js              画布几何、自动布局、RunDag
+    60-canvas.js              画布几何、连线/缩放共用 hooks、自动布局、RunDag
     70-experiment-editor.js   实验/子图编辑器（画布、检查器、工具栏）
     80-modules.js             模块库、新建资源表单与只读资源详情
     90-panel.js               主面板、页签、编辑器标签、全局状态
@@ -70,7 +70,7 @@ AetherPanel（90-panel）
 npm run build
 ```
 
-- `npm run check` 或 `node --test test` 会检查 `client.js` 是否与源码片段一致。
+- `npm run check` 或 `node --test` 会检查 `client.js` 是否与源码片段一致。
 - 之所以生成单文件：DSH 客户端每个插件只物化一个 bundle，片段拼接既保持运行时简单，又避免 6000 行单文件。
 
 ## 工作区

@@ -196,6 +196,128 @@
       };
     }
 
+    /** 节点端口在画布坐标里的位置：上下布局在上下边缘，左右布局在左右边缘。 */
+    function portPointIn(nodeById, modules, positions, sizes, direction, path, kind, portName) {
+      const node = nodeById.get(path);
+      const module = modules.get(path);
+      const position = positions.get(path);
+      const size = sizes.get(path);
+      if (!node || !position || !size) return null;
+      const ports = kind === 'input' ? modulePorts(module).inputs : modulePorts(module).outputs;
+      let index = ports.indexOf(portName);
+      if (index < 0) index = 0;
+      if (direction === 'vertical') {
+        return {
+          x: position.x + portX(index, ports.length, size.width),
+          y: position.y + (kind === 'input' ? 0 : size.height),
+        };
+      }
+      return {
+        x: position.x + (kind === 'input' ? 0 : size.width),
+        y: position.y + portTop(index),
+      };
+    }
+
+    /**
+     * 画布连线几何：端口坐标与每条连线的贝塞尔路径。
+     * nodeById / modules 用同一套键（实例画布用节点路径，实验画布用节点 id）。
+     */
+    function useCanvasEdges({ edges, nodeById, modules, positions, sizes, direction }) {
+      const portPoint = useCallback(
+        (path, kind, portName) => portPointIn(nodeById, modules, positions, sizes, direction, path, kind, portName),
+        [nodeById, modules, positions, sizes, direction],
+      );
+      const geometry = useMemo(() => {
+        const list = [];
+        for (const edge of edges) {
+          const fromNode = nodeById.get(edge.from);
+          const toNode = nodeById.get(edge.to);
+          if (!fromNode || !toNode) continue;
+          const fromModule = modules.get(edge.from);
+          const toModule = modules.get(edge.to);
+          const fromPort = edge.fromPort || modulePorts(fromModule).outputs[0] || '';
+          const toPort = edge.toPort || modulePorts(toModule).inputs[0] || '';
+          const start = portPoint(edge.from, 'output', fromPort);
+          const end = portPoint(edge.to, 'input', toPort);
+          if (!start || !end) continue;
+          const curve = edgeCurve(start, end, direction);
+          list.push({ ...edge, start, end, d: curve.d, mid: curve.mid });
+        }
+        return list;
+      }, [edges, nodeById, modules, positions, sizes, direction, portPoint]);
+      return { portPoint, geometry };
+    }
+
+    /** 把整组节点放进视口的平移/缩放；视口还没有尺寸时返回 null。 */
+    function fitViewToBounds(element, bounds, padding, maxZoom) {
+      if (!element) return null;
+      const rect = element.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+      const zoom = clampZoom(
+        Math.min((rect.width - padding * 2) / bounds.width, (rect.height - padding * 2) / bounds.height, maxZoom),
+      );
+      return {
+        zoom,
+        x: (rect.width - bounds.width * zoom) / 2 - bounds.minX * zoom,
+        y: (rect.height - bounds.height * zoom) / 2 - bounds.minY * zoom,
+      };
+    }
+
+    /** 画布缩放：围绕视口中心的按钮缩放和滚轮缩放；实验画布与实例画布共用。 */
+    function useCanvasZoom(canvasRef, setView) {
+      const zoomBy = useCallback(
+        (factor) => {
+          setView((previous) => {
+            const element = canvasRef.current;
+            if (!element) return previous;
+            const rect = element.getBoundingClientRect();
+            const px = rect.width / 2;
+            const py = rect.height / 2;
+            const zoom = clampZoom(previous.zoom * factor);
+            const worldX = (px - previous.x) / previous.zoom;
+            const worldY = (py - previous.y) / previous.zoom;
+            return { zoom, x: px - worldX * zoom, y: py - worldY * zoom };
+          });
+        },
+        [canvasRef, setView],
+      );
+      const zoomTo = useCallback(
+        (targetZoom) => {
+          setView((previous) => {
+            const element = canvasRef.current;
+            if (!element) return previous;
+            const rect = element.getBoundingClientRect();
+            const px = rect.width / 2;
+            const py = rect.height / 2;
+            const zoom = clampZoom(targetZoom);
+            const worldX = (px - previous.x) / previous.zoom;
+            const worldY = (py - previous.y) / previous.zoom;
+            return { zoom, x: px - worldX * zoom, y: py - worldY * zoom };
+          });
+        },
+        [canvasRef, setView],
+      );
+      useEffect(() => {
+        const element = canvasRef.current;
+        if (!element) return undefined;
+        const onWheel = (event) => {
+          event.preventDefault();
+          const rect = element.getBoundingClientRect();
+          const px = event.clientX - rect.left;
+          const py = event.clientY - rect.top;
+          setView((previous) => {
+            const zoom = clampZoom(previous.zoom * (event.deltaY < 0 ? 1.12 : 1 / 1.12));
+            const worldX = (px - previous.x) / previous.zoom;
+            const worldY = (py - previous.y) / previous.zoom;
+            return { zoom, x: px - worldX * zoom, y: py - worldY * zoom };
+          });
+        };
+        element.addEventListener('wheel', onWheel, { passive: false });
+        return () => element.removeEventListener('wheel', onWheel);
+      }, [canvasRef, setView]);
+      return { zoomBy, zoomTo };
+    }
+
     const RUN_STATUS_GROUP = {
       succeeded: 'succeeded',
       running: 'running',
@@ -310,11 +432,6 @@
       const movedRef = useRef(false);
 
       useEffect(() => {
-        setOutputMenu(null);
-        setSizeOverrides({});
-      }, [experiment.id]);
-
-      useEffect(() => {
         if (!outputMenu) return undefined;
         const close = () => setOutputMenu(null);
         const onPointerDown = (event) => {
@@ -398,7 +515,7 @@
         x = Math.max(margin, Math.min(x, window.innerWidth - menuWidth - margin));
         y = Math.max(margin, Math.min(y, window.innerHeight - menuHeight - margin));
         if (x !== outputMenu.x || y !== outputMenu.y) setOutputMenu({ ...outputMenu, x, y });
-      }, [outputMenu, view, positions, direction]);
+      }, [outputMenu, view, positions, sizes, direction]);
 
       const viewRef = useRef(view);
       viewRef.current = view;
@@ -412,10 +529,6 @@
       directionRef.current = direction;
       const nodesRef = useRef(nodes);
       nodesRef.current = nodes;
-      const nodeByPathRef = useRef(nodeByPath);
-      nodeByPathRef.current = nodeByPath;
-      const selectedRef = useRef(selectedPath);
-      selectedRef.current = selectedPath;
 
       const startNodeResize = (event, node) => {
         if (event.button !== 0) return;
@@ -437,8 +550,6 @@
       const fitTo = useCallback((positionMap) => {
         const element = canvasRef.current;
         if (!element) return;
-        const rect = element.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
         const bounds = canvasBounds(
           { nodes: nodesRef.current },
           positionMap,
@@ -446,72 +557,21 @@
           directionRef.current,
           sizesRef.current,
         );
-        const padding = 50;
-        const zoom = clampZoom(
-          Math.min((rect.width - padding * 2) / bounds.width, (rect.height - padding * 2) / bounds.height, 1.1),
-        );
-        setView({
-          zoom,
-          x: (rect.width - bounds.width * zoom) / 2 - bounds.minX * zoom,
-          y: (rect.height - bounds.height * zoom) / 2 - bounds.minY * zoom,
-        });
+        const view = fitViewToBounds(element, bounds, 50, 1.1);
+        if (view) setView(view);
       }, []);
 
       useEffect(() => {
         setOverrides({});
         setSizeOverrides({});
+        setOutputMenu(null);
         setSelectedPath('');
         setInteraction(null);
         const frame = requestAnimationFrame(() => fitTo(positionsRef.current));
         return () => cancelAnimationFrame(frame);
       }, [experiment.id, fitTo]);
 
-      const zoomBy = useCallback((factor) => {
-        setView((previous) => {
-          const element = canvasRef.current;
-          if (!element) return previous;
-          const rect = element.getBoundingClientRect();
-          const px = rect.width / 2;
-          const py = rect.height / 2;
-          const zoom = clampZoom(previous.zoom * factor);
-          const worldX = (px - previous.x) / previous.zoom;
-          const worldY = (py - previous.y) / previous.zoom;
-          return { zoom, x: px - worldX * zoom, y: py - worldY * zoom };
-        });
-      }, []);
-
-      const zoomTo = useCallback((targetZoom) => {
-        const element = canvasRef.current;
-        if (!element) return;
-        const rect = element.getBoundingClientRect();
-        const px = rect.width / 2;
-        const py = rect.height / 2;
-        setView((previous) => {
-          const zoom = clampZoom(targetZoom);
-          const worldX = (px - previous.x) / previous.zoom;
-          const worldY = (py - previous.y) / previous.zoom;
-          return { zoom, x: px - worldX * zoom, y: py - worldY * zoom };
-        });
-      }, []);
-
-      useEffect(() => {
-        const element = canvasRef.current;
-        if (!element) return undefined;
-        const onWheel = (event) => {
-          event.preventDefault();
-          const rect = element.getBoundingClientRect();
-          const px = event.clientX - rect.left;
-          const py = event.clientY - rect.top;
-          setView((previous) => {
-            const zoom = clampZoom(previous.zoom * (event.deltaY < 0 ? 1.12 : 1 / 1.12));
-            const worldX = (px - previous.x) / previous.zoom;
-            const worldY = (py - previous.y) / previous.zoom;
-            return { zoom, x: px - worldX * zoom, y: py - worldY * zoom };
-          });
-        };
-        element.addEventListener('wheel', onWheel, { passive: false });
-        return () => element.removeEventListener('wheel', onWheel);
-      }, []);
+      const { zoomBy, zoomTo } = useCanvasZoom(canvasRef, setView);
 
       useEffect(() => {
         if (!interaction) return undefined;
@@ -553,51 +613,24 @@
         window.addEventListener('pointermove', onMove);
         window.addEventListener('pointerup', onUp);
         window.addEventListener('pointercancel', onUp);
+        // 指针在窗口外松开时收不到 pointerup；失焦时结束拖动，避免节点一直跟着鼠标。
+        window.addEventListener('blur', onUp);
         return () => {
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
           window.removeEventListener('pointercancel', onUp);
+          window.removeEventListener('blur', onUp);
         };
       }, [interaction]);
 
-      const portPoint = (path, kind, portName) => {
-        const node = nodeByPath.get(path);
-        const module = modules.get(path);
-        const position = positions.get(path);
-        const size = sizes.get(path);
-        if (!node || !position || !size) return null;
-        const ports = kind === 'input' ? modulePorts(module).inputs : modulePorts(module).outputs;
-        let index = ports.indexOf(portName);
-        if (index < 0) index = 0;
-        if (direction === 'vertical') {
-          return {
-            x: position.x + portX(index, ports.length, size.width),
-            y: position.y + (kind === 'input' ? 0 : size.height),
-          };
-        }
-        return {
-          x: position.x + (kind === 'input' ? 0 : size.width),
-          y: position.y + portTop(index),
-        };
-      };
-
-      const edgeGeometry = useMemo(() => {
-        const list = [];
-        for (const edge of edgesData) {
-          const fromNode = nodeByPath.get(edge.from);
-          const toNode = nodeByPath.get(edge.to);
-          if (!fromNode || !toNode) continue;
-          const fromModule = modules.get(edge.from);
-          const toModule = modules.get(edge.to);
-          const fromPort = edge.fromPort || modulePorts(fromModule).outputs[0] || '';
-          const toPort = edge.toPort || modulePorts(toModule).inputs[0] || '';
-          const start = portPoint(edge.from, 'output', fromPort);
-          const end = portPoint(edge.to, 'input', toPort);
-          if (!start || !end) continue;
-          list.push({ ...edge, d: edgeCurve(start, end, direction).d });
-        }
-        return list;
-      }, [edgesData, nodeByPath, modules, positions, sizes, direction]);
+      const { geometry: edgeGeometry } = useCanvasEdges({
+        edges: edgesData,
+        nodeById: nodeByPath,
+        modules,
+        positions,
+        sizes,
+        direction,
+      });
 
       const bounds = canvasBounds({ nodes }, positions, modules, direction, sizes);
       const padding = 500;
@@ -911,11 +944,16 @@
                   const width = sizes.length ? Math.max(...sizes.map((size) => size.width)) : 200;
                   const height = sizes.length ? Math.max(...sizes.map((size) => size.height)) : 94;
                   const uniform = new Map(nodes.map((node) => [node.path, { width, height }]));
-                  setOverrides({});
+                  const uniformPositions = layoutNodes(graphForLayout, modules, direction, uniform);
+                  // 统一的尺寸要连同按新尺寸排好的坐标一起生效，否则节点会叠在旧布局里。
+                  setOverrides(
+                    Object.fromEntries(
+                      [...uniformPositions].map(([path, position]) => [path, { x: position.x, y: position.y }]),
+                    ),
+                  );
                   setSizeOverrides(Object.fromEntries([...uniform]));
                   setSelectedPath('');
-                  const positions = layoutNodes(graphForLayout, modules, direction, uniform);
-                  requestAnimationFrame(() => fitTo(positions));
+                  requestAnimationFrame(() => fitTo(uniformPositions));
                 },
                 title: t('canvas.resetHint'),
               },

@@ -37,6 +37,7 @@ export function seedState() {
         'node -e "const lr={{lr}}; const ms={{seconds}}*1000; console.log(\'training lr=\' + lr + \' for \' + ms + \'ms\'); setTimeout(() => console.log(JSON.stringify({lr, accuracy: Number((0.9 + Math.random()*0.08).toFixed(4))})), ms)"',
       timeoutSec: 120,
       params: { lr: 0.01, seconds: 2 },
+      paramTypes: { lr: 'number', seconds: 'number' },
       inputs: ['dataset'],
       outputs: ['model'],
     }),
@@ -71,6 +72,7 @@ export function seedState() {
       datasetFormat: 'jsonl',
       inputs: [],
       outputs: ['rows'],
+      outputTypes: { rows: 'file' },
     }),
     normalizeModule({
       id: ids.pipelineModule,
@@ -78,7 +80,7 @@ export function seedState() {
       description: '把“准备 → 训练 → 评估”打包成一个可复用的子图模块。',
       kind: 'graph',
       graphId: ids.pipeline,
-      inputs: ['dataset'],
+      inputs: [],
       outputs: ['metrics'],
     }),
   ];

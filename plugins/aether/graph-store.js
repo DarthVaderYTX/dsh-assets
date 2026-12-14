@@ -52,10 +52,24 @@ export async function findGraphFolder(root, graphId) {
   return '';
 }
 
-async function chooseFolder(root, graph, category) {
+/** 按实验 id 归组目录：同一张图可能同时留在 experiments/ 与 subgraphs/ 下。 */
+async function graphFolderIndex(root) {
+  const index = new Map();
+  for (const category of CATEGORIES) {
+    for (const item of await listGraphFolders(root, category)) {
+      if (!item.description.id) continue;
+      const folders = index.get(item.description.id);
+      if (folders) folders.push(item.folder);
+      else index.set(item.description.id, [item.folder]);
+    }
+  }
+  return index;
+}
+
+async function chooseFolder(root, graph, category, index) {
   const parent = categoryRoot(root, category);
   await fsp.mkdir(parent, { recursive: true });
-  const existing = await findGraphFolder(root, graph.id);
+  const existing = (index.get(graph.id) || [])[0] || '';
   if (existing && path.dirname(existing) === parent) return existing;
   if (existing) await fsp.rm(existing, { recursive: true, force: true });
   let target = path.join(parent, safeSegment(graph.id));
@@ -85,36 +99,33 @@ function descriptionFor(graph, category) {
   };
 }
 
-async function removeOtherFolder(root, graphId, keepFolder) {
-  for (const category of CATEGORIES) {
-    for (const item of await listGraphFolders(root, category)) {
-      if (item.folder !== keepFolder && item.description.id === graphId) {
-        await fsp.rm(item.folder, { recursive: true, force: true });
-      }
-    }
+async function removeOtherFolder(graphId, keepFolder, index) {
+  for (const folder of index.get(graphId) || []) {
+    if (folder !== keepFolder) await fsp.rm(folder, { recursive: true, force: true });
   }
 }
 
-export async function writeGraphFolder(root, graph, isSubgraph) {
+export async function writeGraphFolder(root, graph, isSubgraph, folderIndex) {
   const category = isSubgraph ? 'subgraphs' : 'experiments';
-  const folder = await chooseFolder(root, graph, category);
+  const index = folderIndex || (await graphFolderIndex(root));
+  const folder = await chooseFolder(root, graph, category, index);
   await fsp.mkdir(folder, { recursive: true });
   await fsp.writeFile(
     path.join(folder, fileNameFor(category)),
     JSON.stringify(descriptionFor(graph, category), null, 2),
     'utf8',
   );
-  await removeOtherFolder(root, graph.id, folder);
+  await removeOtherFolder(graph.id, folder, index);
+  index.set(graph.id, [folder]);
   return folder;
 }
 
-export async function materializeGraphs(root, graphs, isSubgraph) {
-  const updated = [];
+/** 一次性落盘所有实验目录；isSubgraphOf 返回 true 的实验放进 subgraphs/。 */
+export async function materializeGraphs(root, graphs, isSubgraphOf) {
+  const index = await graphFolderIndex(root);
   for (const graph of graphs || []) {
-    await writeGraphFolder(root, graph, isSubgraph(graph));
-    updated.push(graph);
+    await writeGraphFolder(root, graph, isSubgraphOf(graph), index);
   }
-  return updated;
 }
 
 export async function removeGraphFolder(root, graphId) {

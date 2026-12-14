@@ -3,6 +3,13 @@ const createVideoSegmentTask = ({ h, React, ui }) => {
   const { useMemo, useRef, useState } = React;
   const { Icon, Badge } = ui;
 
+  function validSegment(segment) {
+    if (!segment || typeof segment !== 'object') return false;
+    const start = Number(segment.start);
+    const end = Number(segment.end);
+    return Number.isFinite(start) && Number.isFinite(end) && start >= 0 && end > start;
+  }
+
   function Editor(props) {
     const t = props.t;
     const videoRef = useRef(null);
@@ -36,7 +43,8 @@ const createVideoSegmentTask = ({ h, React, ui }) => {
       const video = videoRef.current;
       if (!video) return;
       const limit = total || video.duration || 0;
-      const next = clamp(seconds, 0, Number.isFinite(limit) && limit > 0 ? limit : seconds);
+      const max = Number.isFinite(limit) && limit > 0 ? limit : Math.max(0, seconds);
+      const next = clamp(seconds, 0, max);
       video.currentTime = next;
       setTime(next);
     }
@@ -140,8 +148,13 @@ const createVideoSegmentTask = ({ h, React, ui }) => {
             'aria-valuenow': Math.round(time * 10),
             onClick: onTimelineClick,
             onKeyDown: (event) => {
-              if (event.key === 'ArrowRight') seek(time + 1);
-              else if (event.key === 'ArrowLeft') seek(time - 1);
+              if (event.key === 'ArrowRight') {
+                event.preventDefault();
+                seek(time + 1);
+              } else if (event.key === 'ArrowLeft') {
+                event.preventDefault();
+                seek(time - 1);
+              }
             },
           },
           total > 0
@@ -303,9 +316,13 @@ const createVideoSegmentTask = ({ h, React, ui }) => {
     ],
     initial: () => ({ segments: [] }),
     validate: (value) =>
-      value && Array.isArray(value.segments) && value.segments.length > 0 ? null : 'task.videoSegment.required',
+      value && Array.isArray(value.segments) && value.segments.some(validSegment)
+        ? null
+        : 'task.videoSegment.required',
     summary: (value, options, t) =>
-      t('task.videoSegment.count', { n: value && Array.isArray(value.segments) ? value.segments.length : 0 }),
+      t('task.videoSegment.count', {
+        n: value && Array.isArray(value.segments) ? value.segments.filter(validSegment).length : 0,
+      }),
     Editor,
   };
 };

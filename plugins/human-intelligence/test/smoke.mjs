@@ -95,6 +95,28 @@ try {
   check(result.status === 201 && result.payload.id, 'create a custom annotation tool');
   const customTool = result.payload;
 
+  result = await json('/tasks', {
+    method: 'POST',
+    body: {
+      name: 'Wrong custom tool',
+      modality: 'image',
+      task: 'image-classification',
+      toolId: customTool.id,
+    },
+  });
+  check(result.status === 400, 'reject a task whose custom tool belongs to another task type');
+
+  result = await json('/tasks', {
+    method: 'POST',
+    body: {
+      name: 'Wrong preset tool',
+      modality: 'text',
+      task: 'text-classification',
+      toolId: 'preset:text-ranking',
+    },
+  });
+  check(result.status === 400, 'reject a task whose preset tool belongs to another task type');
+
   result = await json('/state');
   check(result.payload.tools.length === 1 && result.payload.tools[0].id === customTool.id, 'state lists the custom tool');
 
@@ -219,6 +241,12 @@ try {
   });
   check(result.status === 409, 'reject a stale annotation revision');
 
+  result = await json(`/tasks/${textTask}/dataset/items/${firstItem}/annotation`, {
+    method: 'PUT',
+    body: { value: { label: '正面' }, status: 'done', expectedRevision: 1.9 },
+  });
+  check(result.status === 400, 'reject a non-integer expected revision');
+
   result = await json('/datasets', {
     method: 'POST',
     body: { name: 'Web ranking dataset', modality: 'text' },
@@ -314,6 +342,28 @@ try {
   check(result.status === 201 && result.payload.items.length === 1, 'add the uploaded image to the dataset');
   const imageItem = result.payload.items[0].id;
 
+  result = await json('/datasets', {
+    method: 'POST',
+    body: { name: 'Video temporary', modality: 'video' },
+  });
+  check(result.status === 201, 'create a temporary video dataset');
+  const videoDataset = result.payload;
+
+  result = await json(`/datasets/${videoDataset.id}/items`, {
+    method: 'POST',
+    body: { items: [{ name: 'dot.png', media: uploaded.media }] },
+  });
+  check(result.status === 400, 'reject media that does not match the dataset modality');
+
+  result = await json(`/datasets/${videoDataset.id}/items`, {
+    method: 'POST',
+    body: { items: [{ name: 'spoof.png', media: { ...uploaded.media, mime: 'video/mp4' } }] },
+  });
+  check(result.status === 400, 'reject media whose mime disagrees with its file extension');
+
+  result = await json(`/datasets/${videoDataset.id}`, { method: 'DELETE' });
+  check(result.status === 200, 'delete the temporary video dataset');
+
   result = await json('/tasks', {
     method: 'POST',
     body: {
@@ -352,6 +402,17 @@ try {
 
   result = await json(`/datasets/${imageDataset.id}/items`, {
     method: 'POST',
+    body: { items: [{ name: 'dot-copy.png', media: uploaded.media }] },
+  });
+  check(result.status === 201, 'add a second item that references the same media');
+
+  result = await json(`/datasets/${imageDataset.id}/items/${imageItem}`, { method: 'DELETE' });
+  check(result.status === 200, 'delete one item that shares its media');
+  const sharedMedia = await fetch(`${origin}/media/${uploaded.media.file}`);
+  check(sharedMedia.status === 200, 'keep media that is still referenced by another item');
+
+  result = await json(`/datasets/${imageDataset.id}/items`, {
+    method: 'POST',
     body: {
       items: [
         {
@@ -370,6 +431,43 @@ try {
 
   result = await json(`/datasets/${textDataset.id}`, { method: 'DELETE' });
   check(result.status === 200, 'delete a dataset after its tasks are gone');
+
+  const longName = 'x'.repeat(200);
+  result = await json('/tasks', {
+    method: 'POST',
+    body: { name: longName, modality: 'text', task: 'text-classification' },
+  });
+  check(
+    result.status === 201 && result.payload.name.length === 200 && result.payload.datasetId,
+    'accept a 200-character task name',
+  );
+  const longTask = result.payload;
+  result = await json(`/tasks/${longTask.id}`);
+  check(
+    result.status === 200 && result.payload.dataset.name.length <= 200,
+    'auto-created dataset name respects the 200-character limit',
+  );
+  const longDatasetId = result.payload.dataset.id;
+  await json(`/tasks/${longTask.id}`, { method: 'DELETE' });
+  await json(`/datasets/${longDatasetId}`, { method: 'DELETE' });
+
+  result = await json('/tasks', {
+    method: 'POST',
+    body: { name: `${'a'.repeat(79)}😀`, modality: 'text', task: 'text-classification' },
+  });
+  check(result.status === 201, 'accept a task name that ends with a surrogate pair');
+  const emojiTask = result.payload;
+  const emojiExport = await fetch(`${origin}/tasks/${emojiTask.id}/export`);
+  check(
+    emojiExport.status === 200 &&
+      (emojiExport.headers.get('content-disposition') || '').includes("filename*=UTF-8''"),
+    'export a task whose name ends with a surrogate pair',
+  );
+  await emojiExport.arrayBuffer();
+  result = await json(`/tasks/${emojiTask.id}`);
+  const emojiDatasetId = result.payload.dataset.id;
+  await json(`/tasks/${emojiTask.id}`, { method: 'DELETE' });
+  await json(`/datasets/${emojiDatasetId}`, { method: 'DELETE' });
 
   const store = JSON.parse(await fs.readFile(path.join(temp, 'human-intelligence', 'store.json'), 'utf8'));
   check(

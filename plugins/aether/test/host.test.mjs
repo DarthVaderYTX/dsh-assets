@@ -1496,6 +1496,56 @@ test('graph save rejects an unconnected required input', async () => {
   assert.equal(accepted.status, 200);
 });
 
+test('graph validation accepts legacy edges without explicit ports', async () => {
+  const legacySourceId = randomUUID();
+  const legacyTargetId = randomUUID();
+  await call('/modules', {
+    method: 'POST',
+    body: {
+      create: true,
+      module: {
+        id: legacySourceId,
+        name: 'Legacy source',
+        kind: 'command',
+        command: 'echo',
+        inputs: [],
+        outputs: ['result'],
+      },
+    },
+  });
+  await call('/modules', {
+    method: 'POST',
+    body: {
+      create: true,
+      module: {
+        id: legacyTargetId,
+        name: 'Legacy target',
+        kind: 'command',
+        command: 'echo',
+        inputs: ['a', 'b'],
+        outputs: [],
+        requiredInputs: ['a'],
+      },
+    },
+  });
+  const graph = {
+    name: 'Legacy port graph',
+    layout: 'vertical',
+    nodes: [
+      { id: 's', moduleId: legacySourceId, label: 'Source', x: 40, y: 40 },
+      { id: 't', moduleId: legacyTargetId, label: 'Target', x: 40, y: 200 },
+    ],
+    // 旧数据只有 from/to，端口由宿主按模块的第一个端口补齐。
+    edges: [{ id: 'e1', from: 's', to: 't' }],
+  };
+  const validation = await call('/graphs/validate', { method: 'POST', body: { graph } });
+  assert.deepEqual(validation.payload.errors, []);
+  const saved = await call('/graphs', { method: 'POST', body: { graph } });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.payload.graph.edges[0].fromPort, 'result');
+  assert.equal(saved.payload.graph.edges[0].toPort, 'a');
+});
+
 test('a subgraph cannot be run on its own', async () => {
   const pipeline = await graphByName('演示流水线');
   const { status, payload } = await call('/experiments', {
@@ -1788,6 +1838,88 @@ console.log('artifacts ready');
   assert.equal(archive.subarray(0, 4).toString('hex'), '504b0304');
   assert.match(archive.toString('utf8'), /summary\.json/);
   assert.match(archive.toString('utf8'), /nested\/detail\.txt/);
+});
+
+test('artifacts removed after a run answer 404 instead of 500', async () => {
+  const missingModuleId = randomUUID();
+  const missingGraphId = randomUUID();
+  const script = `
+const fs = require('fs');
+const path = require('path');
+const dir = process.env.AETHER_NODE_DIR;
+fs.writeFileSync(path.join(dir, 'gone.txt'), 'gone\\n');
+fs.mkdirSync(path.join(dir, 'outdir'), { recursive: true });
+fs.writeFileSync(path.join(dir, 'outdir', 'entry.txt'), 'entry\\n');
+fs.writeFileSync(
+  path.join(dir, 'aether-outputs.json'),
+  JSON.stringify({ file_out: { path: 'gone.txt' }, dir_out: { path: 'outdir' } })
+);
+`;
+  const uploaded = await call('/modules/assets', {
+    method: 'POST',
+    body: {
+      kind: 'file',
+      name: 'missing.js',
+      files: [{ path: 'missing.js', data: Buffer.from(script, 'utf8').toString('base64') }],
+    },
+  });
+  const asset = uploaded.payload.asset;
+  await call('/modules', {
+    method: 'POST',
+    body: {
+      create: true,
+      module: {
+        id: missingModuleId,
+        name: 'Missing artifact module',
+        kind: 'command',
+        command: '',
+        inputs: [],
+        outputs: ['file_out', 'dir_out'],
+        assetId: asset.assetId,
+        assetKind: asset.assetKind,
+        assetName: asset.assetName,
+        assetPath: asset.assetPath,
+        assetFileCount: asset.assetFileCount,
+      },
+    },
+  });
+  await call('/graphs', {
+    method: 'POST',
+    body: {
+      graph: {
+        id: missingGraphId,
+        name: 'Missing artifact graph',
+        layout: 'vertical',
+        nodes: [{ id: 'gone', moduleId: missingModuleId, label: 'Gone', x: 40, y: 40 }],
+        edges: [],
+      },
+    },
+  });
+  const submitted = await call('/experiments', {
+    method: 'POST',
+    body: { graphId: missingGraphId },
+  });
+  const run = await waitForRun(submitted.payload.experiment.id);
+  assert.equal(run.status, 'succeeded');
+  const nodeDir = path.join(run.dir, 'nodes', 'gone');
+
+  await fsp.rm(path.join(nodeDir, 'gone.txt'));
+  const missingFile = await call(
+    `/experiments/artifact?run=${encodeURIComponent(run.id)}&node=gone&port=file_out`,
+  );
+  assert.equal(missingFile.status, 404);
+  assert.equal(missingFile.payload.ok, false);
+
+  await fsp.rm(path.join(nodeDir, 'outdir'), { recursive: true, force: true });
+  const missingDirectory = await call(
+    `/experiments/artifact?run=${encodeURIComponent(run.id)}&node=gone&port=dir_out`,
+  );
+  assert.equal(missingDirectory.status, 404);
+
+  const missingDownload = await fetch(
+    `${base}${API}/experiments/artifact/download?run=${encodeURIComponent(run.id)}&node=gone&port=dir_out`,
+  );
+  assert.equal(missingDownload.status, 404);
 });
 
 test('graphs move between experiment and subgraph folders by usage', async () => {

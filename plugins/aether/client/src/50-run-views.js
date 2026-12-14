@@ -5,22 +5,30 @@
       const [text, setText] = useState('');
       const [loading, setLoading] = useState(true);
       const [failed, setFailed] = useState('');
+      // 切换 stdout/stderr 或连续刷新时只认最后一次请求，避免旧响应覆盖新内容。
+      const requestRef = useRef(0);
 
       const load = useCallback(
         async (nextStream = stream) => {
+          const requestId = (requestRef.current += 1);
           setLoading(true);
           setFailed('');
+          // 切换日志流时先清空旧内容，避免复制按钮拿到上一条流的内容。
+          setText('');
           try {
             const response = await fetch(
               `${API}/experiments/logs?run=${encodeURIComponent(runId)}&node=${encodeURIComponent(node.path)}&stream=${nextStream}`,
               { cache: 'no-store', credentials: 'same-origin' },
             );
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
-            setText(await response.text());
+            const nextText = await response.text();
+            if (requestRef.current !== requestId) return;
+            setText(nextText);
           } catch (error) {
+            if (requestRef.current !== requestId) return;
             setFailed(String(error && error.message ? error.message : error));
           } finally {
-            setLoading(false);
+            if (requestRef.current === requestId) setLoading(false);
           }
         },
         [runId, node.path, stream],
@@ -46,7 +54,17 @@
           title: `${t('log.title')} · ${node.label || node.path}`,
           onClose,
           footer: [
-            h('button', { key: 'copy', type: 'button', className: 'ath-btn ath-btn-ghost', onClick: () => void copy() }, t('log.copy')),
+            h(
+              'button',
+              {
+                key: 'copy',
+                type: 'button',
+                className: 'ath-btn ath-btn-ghost',
+                disabled: loading || Boolean(failed) || !text,
+                onClick: () => void copy(),
+              },
+              t('log.copy'),
+            ),
             h('button', { key: 'refresh', type: 'button', className: 'ath-btn', onClick: () => void load(stream), disabled: loading }, t('log.refresh')),
             h('button', { key: 'close', type: 'button', className: 'ath-btn ath-btn-primary', onClick: onClose }, t('log.close')),
           ],
@@ -83,9 +101,12 @@
       const [currentPath, setCurrentPath] = useState('');
       const [loading, setLoading] = useState(true);
       const [failed, setFailed] = useState('');
+      // 连续点击目录 / 文件时只认最后一次请求，避免旧响应覆盖新内容。
+      const requestRef = useRef(0);
 
       const load = useCallback(
         async (filePath = '') => {
+          const requestId = (requestRef.current += 1);
           setLoading(true);
           setFailed('');
           try {
@@ -99,16 +120,18 @@
               cache: 'no-store',
               credentials: 'same-origin',
             });
-            const payload = await response.json();
+            const payload = await response.json().catch(() => ({}));
             if (!response.ok || payload.ok === false) {
               throw new Error(payload.error || `HTTP ${response.status}`);
             }
+            if (requestRef.current !== requestId) return;
             setView(payload);
             setCurrentPath(filePath);
           } catch (error) {
+            if (requestRef.current !== requestId) return;
             setFailed(String(error && error.message ? error.message : error));
           } finally {
-            setLoading(false);
+            if (requestRef.current === requestId) setLoading(false);
           }
         },
         [runId, node.path, port],
@@ -150,7 +173,7 @@
           title: `${t('runs.outputTitle')} · ${node.label || node.path} · ${port}`,
           onClose,
           footer: [
-            view && typeof view.content === 'string'
+            view && typeof view.content === 'string' && !view.binary
               ? h('button', { key: 'copy', type: 'button', className: 'ath-btn ath-btn-ghost', onClick: () => void copy() }, t('log.copy'))
               : null,
             h('button', { key: 'download', type: 'button', className: 'ath-btn ath-btn-ghost', onClick: download }, t('runs.downloadOutput')),
@@ -217,35 +240,28 @@
       );
     }
 
-    function SubmitDialog({ t, graphs, draftGraph, executors, onClose, onSubmit, busy }) {
-      const [graphId, setGraphId] = useState(() => (graphs[0] ? graphs[0].id : ''));
+    function SubmitDialog({ t, draftGraph, executors, onClose, onSubmit, busy }) {
       const [name, setName] = useState('');
       const [concurrency, setConcurrency] = useState(3);
-      const draftSummary = draftGraph
-        ? {
-            id: draftGraph.id || '',
-            name: String(draftGraph.name || '').trim() || t('graphEditor.new'),
-            nodeCount: (draftGraph.nodes || []).length,
-            layerCount: (
-              localLayers({
-                nodes: draftGraph.nodes || [],
-                edges: draftGraph.edges || [],
-              }) || []
-            ).length,
-          }
-        : null;
-      const graph = draftSummary || graphs.find((item) => item.id === graphId) || null;
-      const canSubmit = draftGraph
-        ? Boolean(String(draftGraph.name || '').trim() && draftSummary.nodeCount)
-        : Boolean(graphId);
+      const nodes = (draftGraph && draftGraph.nodes) || [];
+      const edges = (draftGraph && draftGraph.edges) || [];
+      const draftName = String((draftGraph && draftGraph.name) || '').trim() || t('graphEditor.new');
+      const layerCount = (localLayers({ nodes, edges }) || []).length;
+      const canSubmit = Boolean(String((draftGraph && draftGraph.name) || '').trim() && nodes.length);
+      // 与宿主的上限保持一致，避免静默被服务器改成别的并发数。
+      const safeConcurrency = Math.min(8, Math.max(1, Math.round(Number(concurrency) || 3)));
       return h(
         Modal,
         {
           t,
-          title: draftGraph ? t('experiments.submitDraftTitle') : t('experiments.new'),
+          title: t('experiments.submitDraftTitle'),
           onClose: busy ? () => {} : onClose,
           footer: [
-            h('button', { key: 'cancel', type: 'button', className: 'ath-btn', onClick: onClose, disabled: busy }, t('action.cancel')),
+            h(
+              'button',
+              { key: 'cancel', type: 'button', className: 'ath-btn', onClick: onClose, disabled: busy },
+              t('action.cancel'),
+            ),
             h(
               'button',
               {
@@ -253,91 +269,71 @@
                 type: 'button',
                 className: 'ath-btn ath-btn-primary',
                 disabled: busy || !canSubmit,
-                onClick: () =>
-                  onSubmit(
-                    draftGraph
-                      ? { graph: draftGraph, name, concurrency }
-                      : { graphId, name, concurrency },
-                  ),
+                onClick: () => onSubmit({ graph: draftGraph, name, concurrency: safeConcurrency }),
               },
               busy ? t('experiments.submitting') : t('experiments.submit'),
             ),
           ],
         },
-        graphs.length === 0 && !draftGraph
-          ? h('div', { className: 'ath-hint' }, t('experiments.noGraphs'))
-          : h(
+        h(
+          'div',
+          null,
+          h(
+            'div',
+            { className: 'ath-field' },
+            h('label', { className: 'ath-label' }, t('experiments.graph')),
+            h('div', { className: 'ath-input ath-mono' }, draftName),
+            h('div', { className: 'ath-hint' }, t('experiments.draftSubmitHint')),
+          ),
+          h(
+            'div',
+            { className: 'ath-field' },
+            h('label', { className: 'ath-label' }, t('experiments.name')),
+            h('input', {
+              className: 'ath-input',
+              type: 'text',
+              value: name,
+              placeholder: t('experiments.namePlaceholder'),
+              maxLength: 120,
+              onChange: (event) => setName(event.target.value),
+            }),
+          ),
+          h(
+            'div',
+            { className: 'ath-field' },
+            h('label', { className: 'ath-label' }, t('experiments.concurrency')),
+            h('input', {
+              className: 'ath-input',
+              type: 'number',
+              min: 1,
+              max: 8,
+              value: concurrency,
+              onChange: (event) => setConcurrency(Number(event.target.value) || 1),
+            }),
+          ),
+          h(
+            'div',
+            { className: 'ath-card', style: { marginTop: 14 } },
+            h('div', { className: 'ath-section-title' }, t('experiments.plan')),
+            h(
               'div',
-              null,
-              draftGraph
-                ? h(
-                    'div',
-                    { className: 'ath-field' },
-                    h('label', { className: 'ath-label' }, t('experiments.graph')),
-                    h('div', { className: 'ath-input ath-mono' }, draftSummary.name),
-                    h('div', { className: 'ath-hint' }, t('experiments.draftSubmitHint')),
-                  )
-                : h(
-                    'div',
-                    { className: 'ath-field' },
-                    h('label', { className: 'ath-label' }, t('experiments.graph')),
-                    h(
-                      'select',
-                      {
-                        className: 'ath-select',
-                        value: graphId,
-                        onChange: (event) => setGraphId(event.target.value),
-                      },
-                      graphs.map((item) => h('option', { key: item.id, value: item.id }, item.name)),
-                    ),
-                  ),
+              { className: 'ath-stat-row' },
               h(
-                'div',
-                { className: 'ath-field' },
-                h('label', { className: 'ath-label' }, t('experiments.name')),
-                h('input', {
-                  className: 'ath-input',
-                  type: 'text',
-                  value: name,
-                  placeholder: t('experiments.namePlaceholder'),
-                  maxLength: 120,
-                  onChange: (event) => setName(event.target.value),
-                }),
+                'span',
+                null,
+                tr(t, 'experiments.planSummary', { nodes: nodes.length, layers: layerCount }),
               ),
               h(
-                'div',
-                { className: 'ath-field' },
-                h('label', { className: 'ath-label' }, t('experiments.concurrency')),
-                h('input', {
-                  className: 'ath-input',
-                  type: 'number',
-                  min: 1,
-                  max: 8,
-                  value: concurrency,
-                  onChange: (event) => setConcurrency(Number(event.target.value) || 1),
-                }),
+                'span',
+                null,
+                `${t('experiments.executor')} ${(executors || [])
+                  .filter((executor) => executor.available)
+                  .map((executor) => executorLabel(t, executor.id))
+                  .join(', ')}`,
               ),
-              graph
-                ? h(
-                    'div',
-                    { className: 'ath-card', style: { marginTop: 14 } },
-                    h('div', { className: 'ath-section-title' }, t('experiments.plan')),
-                    h(
-                      'div',
-                      { className: 'ath-stat-row' },
-                      h('span', null, tr(t, 'experiments.planSummary', { nodes: graph.nodeCount, layers: graph.layerCount })),
-                      h(
-                        'span',
-                        null,
-                        `${t('experiments.executor')} ${(executors || [])
-                          .filter((executor) => executor.available)
-                          .map((executor) => executorLabel(t, executor.id))
-                          .join(', ')}`,
-                      ),
-                    ),
-                  )
-                : null,
             ),
+          ),
+        ),
       );
     }
 
@@ -391,6 +387,10 @@
           setAsset({ kind: assetKind, name: rootName, files: payloadFiles, count: files.length });
         } catch (uploadError) {
           setFormError(uploadError && uploadError.message ? uploadError.message : String(uploadError));
+        } finally {
+          // 清空选择，失败或取消后重新选同一个文件也能再次触发 change。
+          if (fileInputRef.current) fileInputRef.current.value = '';
+          if (dirInputRef.current) dirInputRef.current.value = '';
         }
       };
 
@@ -1011,7 +1011,7 @@
                             'div',
                             { className: 'ath-run-title' },
                             h('span', null, run.name),
-                            h('span', { className: 'ath-status', 'data-status': statusClass(state), style: { marginLeft: 'auto' } }, statusText(t, state)),
+                            h('span', { className: 'ath-status', 'data-status': state, style: { marginLeft: 'auto' } }, statusText(t, state)),
                           ),
                           h(
                             'div',
@@ -1024,7 +1024,7 @@
                           ),
                           h(
                             'div',
-                            { className: 'ath-progress', 'data-status': statusClass(state) },
+                            { className: 'ath-progress', 'data-status': state },
                             h('i', {
                               style: { width: `${run.counts.total ? Math.round((run.counts.done / run.counts.total) * 100) : 0}%` },
                             }),
@@ -1050,7 +1050,7 @@
                       h(
                         'div',
                         { className: 'ath-detail-meta' },
-                        h('span', { className: 'ath-status', 'data-status': statusClass(currentStatus) }, statusText(t, currentStatus)),
+                        h('span', { className: 'ath-status', 'data-status': currentStatus }, statusText(t, currentStatus)),
                         h('span', null, current.graphName),
                         h('code', { className: 'ath-mono', title: current.id }, `id=${current.id}`),
                         h('span', null, `${t('experiments.startedAt')} ${formatDateTime(current.startedAt)}`),
@@ -1085,7 +1085,7 @@
                   ),
                   h(
                     'div',
-                    { className: 'ath-progress', 'data-status': statusClass(currentStatus), style: { marginTop: 8 } },
+                    { className: 'ath-progress', 'data-status': currentStatus, style: { marginTop: 8 } },
                     h('i', {
                       style: { width: `${current.counts.total ? Math.round((current.counts.done / current.counts.total) * 100) : 0}%` },
                     }),

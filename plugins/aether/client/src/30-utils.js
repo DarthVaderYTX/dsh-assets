@@ -25,8 +25,10 @@
       const ms = Math.max(0, (end || Date.now()) - start);
       if (ms < 1000) return `${Math.round(ms)}ms`;
       if (ms < 60000) return `${(ms / 1000).toFixed(1)}s`;
-      const minutes = Math.floor(ms / 60000);
-      const seconds = Math.round((ms % 60000) / 1000);
+      // 先四舍五入到整秒再拆分钟，避免出现「1m 60s」。
+      const totalSeconds = Math.round(ms / 1000);
+      const minutes = Math.floor(totalSeconds / 60);
+      const seconds = totalSeconds % 60;
       return `${minutes}m ${seconds}s`;
     }
 
@@ -34,15 +36,43 @@
       return t(`status.${status}`);
     }
 
-    // 实例的状态由它的执行单元决定：任一单元失败即算失败，其余沿用实例自身的状态。
+    /**
+     * 画布坐标：只有明确写下的数字才算「已定位」。
+     * null / 空串表示交给自动布局，不能用 Number(null) === 0 当成原点。
+     */
+    function coordinateOf(value) {
+      if (value === null || value === undefined || value === '') return null;
+      const number = Number(value);
+      return Number.isFinite(number) ? number : null;
+    }
+
+    /** 删除节点后，把指向这些节点的子图端口暴露一并去掉。 */
+    function pruneExposuresForNodes(graph, nodeIds) {
+      const removed = new Set(nodeIds);
+      const keep = (item) => !removed.has(item.nodeId);
+      return {
+        ...graph,
+        exposedInputs: (graph.exposedInputs || []).filter(keep),
+        exposedOutputs: (graph.exposedOutputs || []).filter(keep),
+      };
+    }
+
+    /** 节点更换模块后，去掉这个节点上已经不存在端口的暴露。 */
+    function pruneExposuresForPorts(graph, nodeId, inputs, outputs) {
+      const keeps = (list, ports) =>
+        (list || []).filter((item) => item.nodeId !== nodeId || (ports || []).includes(item.port));
+      return {
+        ...graph,
+        exposedInputs: keeps(graph.exposedInputs, inputs),
+        exposedOutputs: keeps(graph.exposedOutputs, outputs),
+      };
+    }
+
+    /** 实例的状态由它的执行单元决定：任一单元失败即算失败，其余沿用实例自身的状态。 */
     function instanceStatus(run) {
       if (!run) return 'pending';
       if ((run.nodes || []).some((node) => node.status === 'failed')) return 'failed';
       return run.status;
-    }
-
-    function statusClass(status) {
-      return status;
     }
 
     function environmentLabel(t, environment) {

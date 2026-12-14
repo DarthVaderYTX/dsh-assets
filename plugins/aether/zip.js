@@ -4,6 +4,8 @@ import { promises as fsp } from 'node:fs';
 import path from 'node:path';
 
 const MAX_ZIP_BYTES = 256 * 1024 * 1024;
+// 经典 ZIP 的 EOCD 只能表示 65535 个条目，再多就得用 ZIP64；这里直接拒绝。
+const MAX_ZIP_ENTRIES = 65535;
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
   for (let index = 0; index < 256; index += 1) {
@@ -30,24 +32,39 @@ function dosTimestamp(date = new Date()) {
 }
 
 function zipName(value) {
-  return String(value || 'output')
-    .replace(/[\\/]+/g, '/')
-    .replace(/^\/+|\/+$/g, '') || 'output';
+  const segments = String(value || 'output')
+    .split(/[\\/]+/)
+    .filter((segment) => segment && segment !== '.' && segment !== '..')
+    .map((segment) => segment.replace(/[\u0000-\u001f]/g, '_'));
+  return segments.join('/') || 'output';
+}
+
+/** 条目名的一段：文件名是用户在磁盘上起的，不能把 `\`、`/` 或控制字符带进 ZIP 路径。 */
+function zipSegment(value) {
+  return String(value || '').replace(/[\u0000-\u001f\\/]+/g, '_') || '_';
 }
 
 async function collectEntries(root, prefix) {
   const entries = [];
   let total = 0;
   const rootName = zipName(prefix);
+  const push = (entry) => {
+    if (entries.length >= MAX_ZIP_ENTRIES) {
+      const error = new Error(`目录文件过多，超过 ${MAX_ZIP_ENTRIES} 个，无法打包`);
+      error.status = 413;
+      throw error;
+    }
+    entries.push(entry);
+  };
   async function walk(directory, relative) {
     const name = relative ? `${rootName}/${relative}/` : `${rootName}/`;
-    entries.push({ name, directory: true, data: Buffer.alloc(0) });
+    push({ name, directory: true, data: Buffer.alloc(0) });
     const items = await fsp.readdir(directory, { withFileTypes: true }).catch(() => []);
     items.sort((left, right) => left.name.localeCompare(right.name));
     for (const item of items) {
       if (item.isSymbolicLink()) continue;
       const full = path.join(directory, item.name);
-      const next = relative ? `${relative}/${item.name}` : item.name;
+      const next = relative ? `${relative}/${zipSegment(item.name)}` : zipSegment(item.name);
       if (item.isDirectory()) {
         await walk(full, next);
       } else if (item.isFile()) {
@@ -58,7 +75,7 @@ async function collectEntries(root, prefix) {
           error.status = 413;
           throw error;
         }
-        entries.push({ name: `${rootName}/${next}`, directory: false, data });
+        push({ name: `${rootName}/${next}`, directory: false, data });
       }
     }
   }

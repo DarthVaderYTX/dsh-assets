@@ -143,64 +143,39 @@
           });
       }, [modules, paletteQuery, paletteFilter, t, revision]);
 
-      const portPoint = (nodeId, kind, portName) => {
-        const node = nodeById.get(nodeId);
-        const module = node ? moduleById.get(node.moduleId) : null;
-        const position = positions.get(nodeId);
-        const size = sizes.get(nodeId);
-        if (!node || !position || !size) return null;
-        const ports = kind === 'input' ? modulePorts(module).inputs : modulePorts(module).outputs;
-        let index = ports.indexOf(portName);
-        if (index < 0) index = 0;
-        if (direction === 'vertical') {
-          return {
-            x: position.x + portX(index, ports.length, size.width),
-            y: position.y + (kind === 'input' ? 0 : size.height),
-          };
-        }
-        return {
-          x: position.x + (kind === 'input' ? 0 : size.width),
-          y: position.y + portTop(index),
-        };
-      };
+      const modulesByNode = useMemo(
+        () => new Map(graph.nodes.map((node) => [node.id, moduleById.get(node.moduleId)])),
+        [graph.nodes, moduleById],
+      );
 
-      const edgeGeometry = useMemo(() => {
-        const list = [];
-        for (const edge of graph.edges) {
-          const fromNode = nodeById.get(edge.from);
-          const toNode = nodeById.get(edge.to);
-          if (!fromNode || !toNode) continue;
-          const fromModule = moduleById.get(fromNode.moduleId);
-          const toModule = moduleById.get(toNode.moduleId);
-          const fromPort = edge.fromPort || modulePorts(fromModule).outputs[0] || '';
-          const toPort = edge.toPort || modulePorts(toModule).inputs[0] || '';
-          const start = portPoint(edge.from, 'output', fromPort);
-          const end = portPoint(edge.to, 'input', toPort);
-          if (!start || !end) continue;
-          const curve = edgeCurve(start, end, direction);
-          list.push({ ...edge, start, end, d: curve.d, mid: curve.mid });
-        }
-        return list;
-      }, [graph.edges, nodeById, moduleById, positions, sizes, direction]);
+      const { portPoint, geometry: edgeGeometry } = useCanvasEdges({
+        edges: graph.edges,
+        nodeById,
+        modules: modulesByNode,
+        positions,
+        sizes,
+        direction,
+      });
 
       const fitTo = useCallback((positionMap, sizeMap, dir, maxZoom = 1.15) => {
         const element = canvasRef.current;
         if (!element) return;
-        const rect = element.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
         const bounds = canvasBounds(graphRef.current, positionMap, moduleByIdRef.current, dir, sizeMap);
-        const padding = 54;
-        const zoom = clampZoom(
-          Math.min((rect.width - padding * 2) / bounds.width, (rect.height - padding * 2) / bounds.height, maxZoom),
-        );
-        setView({
-          zoom,
-          x: (rect.width - bounds.width * zoom) / 2 - bounds.minX * zoom,
-          y: (rect.height - bounds.height * zoom) / 2 - bounds.minY * zoom,
-        });
+        const view = fitViewToBounds(element, bounds, 54, maxZoom);
+        if (view) setView(view);
       }, []);
 
+      const mountedGraphRef = useRef(draft.graph.id);
+      const restoredViewRef = useRef(Boolean(draft.view));
       useEffect(() => {
+        const graphChanged = mountedGraphRef.current !== draft.graph.id;
+        mountedGraphRef.current = draft.graph.id;
+        if (!graphChanged && restoredViewRef.current) {
+          // 切回这个编辑标签时沿用离开前的视口与选中项，不重新适配。
+          restoredViewRef.current = false;
+          return undefined;
+        }
+        restoredViewRef.current = false;
         setSelection({ nodes: [], edges: [] });
         setInteraction(null);
         setMarquee(null);
@@ -234,33 +209,7 @@
         [],
       );
 
-      const zoomTo = useCallback((targetZoom) => {
-        const element = canvasRef.current;
-        if (!element) return;
-        const rect = element.getBoundingClientRect();
-        const px = rect.width / 2;
-        const py = rect.height / 2;
-        setView((previous) => {
-          const zoom = clampZoom(targetZoom);
-          const worldX = (px - previous.x) / previous.zoom;
-          const worldY = (py - previous.y) / previous.zoom;
-          return { zoom, x: px - worldX * zoom, y: py - worldY * zoom };
-        });
-      }, []);
-
-      const zoomBy = useCallback((factor) => {
-        setView((previous) => {
-          const element = canvasRef.current;
-          if (!element) return previous;
-          const rect = element.getBoundingClientRect();
-          const px = rect.width / 2;
-          const py = rect.height / 2;
-          const zoom = clampZoom(previous.zoom * factor);
-          const worldX = (px - previous.x) / previous.zoom;
-          const worldY = (py - previous.y) / previous.zoom;
-          return { zoom, x: px - worldX * zoom, y: py - worldY * zoom };
-        });
-      }, []);
+      const { zoomBy, zoomTo } = useCanvasZoom(canvasRef, setView);
 
       const applyLayout = useCallback(
         (fit, clearSelection, resetSizes = false) => {
@@ -307,7 +256,8 @@
         const nextSizes = new Map(
           current.graph.nodes.map((node) => [
             node.id,
-            nodeSizeFor(moduleByIdRef.current.get(node.moduleId), nextDirection),
+            // 带上节点自己的宽高覆盖，布局与渲染看到的尺寸才一致。
+            nodeSizeFor(moduleByIdRef.current.get(node.moduleId), nextDirection, node),
           ]),
         );
         const nextGraph = { ...current.graph, layout: nextDirection };
@@ -332,18 +282,26 @@
         if (!selected.nodes.length && !selected.edges.length) return;
         const nodeIds = new Set(selected.nodes);
         const edgeIds = new Set(selected.edges);
+        const nextGraph = {
+          ...current.graph,
+          nodes: current.graph.nodes.filter((node) => !nodeIds.has(node.id)),
+          edges: current.graph.edges.filter(
+            (edge) => !edgeIds.has(edge.id) && !nodeIds.has(edge.from) && !nodeIds.has(edge.to),
+          ),
+        };
         onDraftChange({
           ...current,
-          graph: {
-            ...current.graph,
-            nodes: current.graph.nodes.filter((node) => !nodeIds.has(node.id)),
-            edges: current.graph.edges.filter(
-              (edge) => !edgeIds.has(edge.id) && !nodeIds.has(edge.from) && !nodeIds.has(edge.to),
-            ),
-          },
+          // 被删节点上的子图端口暴露也要一起清掉，否则保存会被校验拦住。
+          graph: pruneExposuresForNodes(nextGraph, nodeIds),
         });
         setSelection({ nodes: [], edges: [] });
       }, [onDraftChange]);
+
+      // 菜单里的操作闭包的是打开菜单时的草稿；草稿一变就关掉，免得拿旧数据保存 / 合并。
+      useEffect(() => {
+        setSelectionMenu(null);
+        setSaveMenu(null);
+      }, [graph]);
 
       useEffect(() => {
         const onKey = (event) => {
@@ -365,25 +323,6 @@
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
       }, [deleteSelection]);
-
-      useEffect(() => {
-        const element = canvasRef.current;
-        if (!element) return undefined;
-        const onWheel = (event) => {
-          event.preventDefault();
-          const rect = element.getBoundingClientRect();
-          const px = event.clientX - rect.left;
-          const py = event.clientY - rect.top;
-          setView((previous) => {
-            const zoom = clampZoom(previous.zoom * (event.deltaY < 0 ? 1.12 : 1 / 1.12));
-            const worldX = (px - previous.x) / previous.zoom;
-            const worldY = (py - previous.y) / previous.zoom;
-            return { zoom, x: px - worldX * zoom, y: py - worldY * zoom };
-          });
-        };
-        element.addEventListener('wheel', onWheel, { passive: false });
-        return () => element.removeEventListener('wheel', onWheel);
-      }, []);
 
       const notifyNotice = (message) => {
         setCycleNotice(message);
@@ -614,13 +553,21 @@
           setInteraction(null);
         };
 
+        // 指针在窗口外松开时收不到 pointerup；失焦时结束拖动 / 连线，避免卡在交互状态。
+        const onBlur = () => {
+          setInteraction(null);
+          setMarquee(null);
+          setConnecting(null);
+        };
         window.addEventListener('pointermove', onMove);
         window.addEventListener('pointerup', onUp);
         window.addEventListener('pointercancel', onUp);
+        window.addEventListener('blur', onBlur);
         return () => {
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
           window.removeEventListener('pointercancel', onUp);
+          window.removeEventListener('blur', onBlur);
         };
       }, [interaction, onDraftChange]);
 
@@ -716,6 +663,8 @@
           return;
         }
         if (event.button !== 0 && event.button !== 1) return;
+        // 中键拖动时阻止浏览器自带的自动滚动。
+        if (event.button === 1) event.preventDefault();
         if (event.button === 0) setSelection({ nodes: [], edges: [] });
         setInteraction({
           type: 'pan',
@@ -728,6 +677,8 @@
       const onNodePointerDown = (event, node) => {
         if (event.button !== 0) return;
         event.stopPropagation();
+        setSelectionMenu(null);
+        setSaveMenu(null);
         const additive = event.shiftKey;
         let dragIds = [];
         if (additive) {
@@ -894,6 +845,8 @@
         if (event.button !== 0) return;
         event.stopPropagation();
         event.preventDefault();
+        setSelectionMenu(null);
+        setSaveMenu(null);
         if (!selectionRef.current.nodes.includes(node.id) || selectionRef.current.nodes.length !== 1) {
           setSelection({ nodes: [node.id], edges: [] });
         }
@@ -914,6 +867,8 @@
         if (event.button !== 0) return;
         event.stopPropagation();
         event.preventDefault();
+        setSelectionMenu(null);
+        setSaveMenu(null);
         const start = portPoint(nodeId, kind, portName);
         if (!start) return;
         setConnecting({ from: { nodeId, port: portName, kind }, start, current: start });
@@ -923,6 +878,8 @@
       const onEdgePointerDown = (event, edgeId) => {
         if (event.button !== 0) return;
         event.stopPropagation();
+        setSelectionMenu(null);
+        setSaveMenu(null);
         const additive = event.shiftKey;
         setSelection((previous) =>
           additive
@@ -950,7 +907,12 @@
           if (edge.to === nodeId && edge.toPort && !inputs.includes(edge.toPort)) return false;
           return true;
         });
-        onDraftChange({ ...current, graph: { ...current.graph, nodes, edges } });
+        const nextGraph = { ...current.graph, nodes, edges };
+        onDraftChange({
+          ...current,
+          // 新模块可能没有原来的端口，指向这些端口的子图界面映射要清理掉。
+          graph: pruneExposuresForPorts(nextGraph, nodeId, inputs, outputs),
+        });
       };
 
       const patchNode = (nodeId, patch) => {
@@ -1746,6 +1708,9 @@
                         key: `${singleNode.id}:${singleNode.moduleId}`,
                         t,
                         value: singleNode.params,
+                        // 节点参数的类型来自模块定义；节点这层没有独立的类型，改不动所以锁住。
+                        types: (moduleById.get(singleNode.moduleId) || {}).paramTypes || {},
+                        lockTypes: true,
                         onChange: (params) => patchNode(singleNode.id, { params }),
                       }),
                     ),
@@ -1801,15 +1766,16 @@
                           className: 'ath-btn ath-btn-ghost ath-btn-danger',
                           onClick: () => {
                             const current = draftRef.current;
+                            const nextGraph = {
+                              ...current.graph,
+                              nodes: current.graph.nodes.filter((item) => item.id !== singleNode.id),
+                              edges: current.graph.edges.filter(
+                                (edge) => edge.from !== singleNode.id && edge.to !== singleNode.id,
+                              ),
+                            };
                             onDraftChange({
                               ...current,
-                              graph: {
-                                ...current.graph,
-                                nodes: current.graph.nodes.filter((item) => item.id !== singleNode.id),
-                                edges: current.graph.edges.filter(
-                                  (edge) => edge.from !== singleNode.id && edge.to !== singleNode.id,
-                                ),
-                              },
+                              graph: pruneExposuresForNodes(nextGraph, [singleNode.id]),
                             });
                             setSelection({ nodes: [], edges: [] });
                           },

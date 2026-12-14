@@ -24,10 +24,10 @@ function hashTone(value, count) {
 
 function formatClock(seconds) {
   const value = Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
-  const minutes = Math.floor(value / 60);
-  const remainder = value - minutes * 60;
-  const whole = Math.floor(remainder);
-  const tenths = Math.floor((remainder - whole) * 10);
+  const totalTenths = Math.floor(value * 10 + 1e-6);
+  const minutes = Math.floor(totalTenths / 600);
+  const whole = Math.floor((totalTenths % 600) / 10);
+  const tenths = totalTenths % 10;
   return `${String(minutes).padStart(2, '0')}:${String(whole).padStart(2, '0')}.${tenths}`;
 }
 
@@ -87,30 +87,6 @@ function interpolate(message, params) {
   );
 }
 
-function makeTranslator(props) {
-  const base =
-    props && typeof props.t === 'function'
-      ? props.t
-      : props && typeof props.fallbackTranslate === 'function'
-        ? props.fallbackTranslate
-        : null;
-  if (!base) {
-    return (key, params) => (params ? interpolate(key, params) : key);
-  }
-  return (key, params) => {
-    let value;
-    try {
-      value = base(key, params);
-    } catch {
-      value = key;
-    }
-    if (typeof value !== 'string' || value === '' || value === key) {
-      if (params) return interpolate(typeof value === 'string' && value !== key ? value : key, params);
-    }
-    return params ? interpolate(value, params) : value;
-  };
-}
-
 /**
  * Plugin-local translator. It reads only the plugin's own dictionaries, so the
  * plugin language selector never depends on (or changes) the DSH locale.
@@ -137,10 +113,6 @@ function mergeDictionaries(base, extra) {
   return output;
 }
 
-function normalizeTaskOptions(taskOptions) {
-  return taskOptions && typeof taskOptions === 'object' && !Array.isArray(taskOptions) ? taskOptions : {};
-}
-
 function itemDisplayName(item, index) {
   const name = typeof item?.name === 'string' ? item.name.trim() : '';
   if (name) return name;
@@ -149,29 +121,22 @@ function itemDisplayName(item, index) {
 
 function itemSummary(item) {
   if (!item) return '';
+  const name = typeof item.name === 'string' ? item.name.trim() : '';
+  if (name) return name.slice(0, 90);
   if (typeof item.text === 'string') {
     return item.text.replace(/\s+/g, ' ').trim().slice(0, 90);
   }
-  return item.name || '';
-}
-
-function collectItemStrings(value, output, depth = 0) {
-  if (value === null || value === undefined || depth > 6) return;
-  if (typeof value === 'string') {
-    output.push(value);
-    return;
-  }
-  if (Array.isArray(value)) {
-    for (const entry of value) collectItemStrings(entry, output, depth + 1);
-    return;
-  }
-  if (typeof value === 'object') {
-    for (const entry of Object.values(value)) collectItemStrings(entry, output, depth + 1);
-  }
+  return '';
 }
 
 function itemSearchText(item) {
-  const strings = [];
-  collectItemStrings(item, strings);
-  return strings.join('\n').toLowerCase();
+  if (!item || typeof item !== 'object') return '';
+  const parts = [];
+  if (typeof item.name === 'string') parts.push(item.name);
+  if (typeof item.text === 'string') parts.push(item.text);
+  if (item.media && typeof item.media === 'object') {
+    if (typeof item.media.name === 'string') parts.push(item.media.name);
+    if (typeof item.media.mime === 'string') parts.push(item.media.mime);
+  }
+  return parts.join('\n').toLowerCase();
 }

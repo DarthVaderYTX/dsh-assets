@@ -215,18 +215,26 @@ function createUI(dependencies) {
 
   function Modal(props) {
     const boxRef = useRef(null);
+    const onCloseRef = useRef(props.onClose);
+    onCloseRef.current = props.onClose;
     useEffect(() => {
       const onKeyDown = (event) => {
-        if (event.key === 'Escape' && props.onClose && props.dismissible !== false) props.onClose();
+        if (event.key === 'Escape' && onCloseRef.current && props.dismissible !== false) {
+          onCloseRef.current();
+        }
       };
       window.addEventListener('keydown', onKeyDown);
+      return () => window.removeEventListener('keydown', onKeyDown);
+    }, [props.dismissible]);
+    useEffect(() => {
       const target = boxRef.current;
       if (target) {
-        const focusable = target.querySelector('input, textarea, select, button');
+        const focusable =
+          target.querySelector('.hi-modal-body input, .hi-modal-body textarea, .hi-modal-body select, .hi-modal-body button') ||
+          target.querySelector('button');
         if (focusable && typeof focusable.focus === 'function') focusable.focus();
       }
-      return () => window.removeEventListener('keydown', onKeyDown);
-    }, [props.onClose, props.dismissible]);
+    }, []);
     return h(
       'div',
       {

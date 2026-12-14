@@ -54,7 +54,7 @@ src/client/
     ui.js                共享 React 控件（Button/Modal/Field/Icon…）
     annotation-api.js    浏览器唯一 fetch 入口；tasks/dataset/status/result/tools API
     file-importer.js     图片/视频共用的上传导入器
-    styles.js            基础样式（只使用 --dsw-alias-* 主题变量）
+    styles.js            基础样式与飞书纯色色板映射
   modalities/
     text/
       index.js           文本模态模块（导入器 + 任务装配）
@@ -76,10 +76,15 @@ src/client/
   tools-home.js           标注工具目录、预设/自定义工具卡片与工具选择器
   datasets-home.js        数据集目录、创建、详情与数据项导入/删除
   workbench-home.js       任务页签与任务列表
-  workbench.js           创建工具/任务、标注工作台与导入弹窗
+  workbench-shared.js     工作台常量、品牌图标、任务选项与校验辅助
+  workbench-dialogs.js    创建工具/任务弹窗、选项控件、确认与 toast
+  annotator.js            数据列表与任务级标注工作台（自动保存/状态流转）
+  workbench.js            顶栏、页签与目录路由
   bootstrap.js           组合注册表并注册左侧栏与主面板
 src/host/
   annotation-service.js  Host 领域服务：任务、数据集、标注状态/结果、工具的唯一读写入口
+  store-model.js         store 形状、归一化、统计与纯校验辅助
+  media-types.js         图片/视频扩展名与 MIME 映射、模态校验
   skill.js               读取并解析标准 SKILL.md，随插件注册/注销运行时 skill
 skills/human-intelligence/
   SKILL.md               YAML frontmatter + Markdown 的 skill 正文
@@ -106,7 +111,7 @@ node build.mjs
 | `options` | 每个工具自己的配置字段与默认值，创建任务时渲染：`tags`、`select`、`text`、`number`、`multiselect`；字段可带 `default`、`choices`、`required` |
 | `itemView(item, index, options, t)`（可选） | 数据列表中的展示字段；返回 `{ title, meta }` |
 | `initial(options)` | 空标注值；排序任务会收到第二个参数 `item`，用于按条目生成初始顺序 |
-| `validate(value, options)` | 返回错误文案 key，或 `null` |
+| `validate(value, options, item)` | 返回错误文案 key，或 `null`；`item` 供需要对照数据项校验的任务使用 |
 | `summary(value, options, t)` | 条目列表/编辑器头部的摘要 |
 | `Editor` | React 组件，props 为 `{ item, value, options, onChange, t, ui }` |
 | `styles`（可选） | 该任务自己的 CSS 字符串 |
@@ -216,9 +221,10 @@ app.exportUrl();
 
 ## 验证与限制
 
-- 本地回归：`node test/smoke.mjs` 会用假的 Cordis 上下文启动 Host 半边，覆盖数据集创建/查看/删除、自定义工具创建/删除、任务创建、数据导入、标注保存、状态更新、revision 冲突、统计、上传、Range 读取、导出、删除与持久化。
+- 本地回归：`npm test` 依次运行 Host smoke、客户端任务模块检查和 store 恢复检查。smoke 会用假的 Cordis 上下文启动 Host 半边，覆盖数据集创建/查看/删除、自定义工具创建/删除、任务创建与工具校验、数据导入、标注保存、状态更新、revision 冲突、统计、上传、Range 读取、导出、删除与持久化；`test/client.mjs` 覆盖排序导入、任务校验器与时间格式化；`test/recovery.mjs` 覆盖损坏 `store.json` 的备份。
 - 客户端 API 门面与 Host API 已做端到端校验（tasks / dataset / annotations / status / tools / media）；浏览器代码中只有 `annotation-api.js` 调用 `fetch`。
-- Host 只接受白名单内的模态/任务 id、图片/视频 MIME 与包内媒体引用；媒体路径按 UUID 文件名校验，避免路径穿越。
-- 单个上传上限 512 MB；JSON 请求上限 32 MB；单条标注值上限 1 MB。
+- Host 只接受白名单内的模态/任务 id、与任务一致的 `toolId`、图片/视频 MIME 与包内媒体引用；媒体按扩展名与 MIME 双重校验，路径按 UUID 文件名校验，避免路径穿越。
+- 单个上传上限 512 MB；JSON 请求上限 32 MB；单条标注值上限 1 MB（UTF-8 字节）。
+- 无法解析或版本更新的 `store.json` 会先复制为 `store.json.corrupt-<timestamp>`，再回退到空状态，避免静默覆盖原文件。
 - 视频预览依赖浏览器对上传容器的解码能力（例如 MKV 在部分浏览器中只有声音）；标注数据本身不受影响。
 - 插件运行在 DSH Web UI 中，中性色、品牌色与功能色采用飞书设计规范纯色色板（品牌色 `#1456F0`），在 `.hi-root` 内按宿主深浅色主题映射 `--dsw-alias-*`；彩色工具图标与标注工具自身的配色保持不变。

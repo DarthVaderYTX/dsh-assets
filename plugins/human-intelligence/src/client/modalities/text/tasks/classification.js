@@ -1,8 +1,5 @@
 /* Text modality · classification task module. */
 const createTextClassificationTask = ({ h, React, ui }) => {
-  const { useMemo } = React;
-  const { Icon } = ui;
-
   function Editor(props) {
     const value = props.value && typeof props.value === 'object' ? props.value : {};
     const labels = readStringList(props.options, 'labels', ['正面', '负面', '中性']);
@@ -77,8 +74,12 @@ const createTextClassificationTask = ({ h, React, ui }) => {
       },
     ],
     initial: () => ({ label: '' }),
-    validate: (value) => (value && typeof value.label === 'string' && value.label !== '' ? null : 'task.textClassification.required'),
-    summary: (value) => (value && typeof value.label === 'string' && value.label !== '' ? value.label : '—'),
+    validate: (value) =>
+      value && typeof value.label === 'string' && value.label.trim() !== ''
+        ? null
+        : 'task.textClassification.required',
+    summary: (value) =>
+      value && typeof value.label === 'string' && value.label.trim() !== '' ? value.label : '—',
     Editor,
   };
 };

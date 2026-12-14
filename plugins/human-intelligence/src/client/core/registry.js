@@ -30,7 +30,7 @@ function createRegistry(options) {
       if (!task || typeof task.id !== 'string' || task.id === '') {
         throw new Error(`Modality ${descriptor.id} declared a task without an id.`);
       }
-      if (taskIds.has(task.id)) throw new Error(`Duplicate task id: ${task.id}`);
+    if (taskIds.has(task.id)) throw new Error(`Duplicate task id: ${task.id}`);
       if (task.modality !== descriptor.id) {
         throw new Error(`Task ${task.id} declares modality ${task.modality} inside ${descriptor.id}.`);
       }
@@ -39,6 +39,7 @@ function createRegistry(options) {
       taskIds.add(task.id);
       taskLookup.set(`${descriptor.id}:${task.id}`, task);
     }
+    descriptor.tasks = tasks;
     modalityList.push(descriptor);
   }
 
@@ -61,14 +62,17 @@ function createRegistry(options) {
       if (!field || typeof field.key !== 'string') continue;
       if (Array.isArray(field.default)) output[field.key] = [...field.default];
       else if (field.default !== undefined) output[field.key] = field.default;
-      else if (field.kind === 'tags') output[field.key] = [];
+      else if (field.kind === 'tags' || field.kind === 'multiselect') output[field.key] = [];
+      else if (field.kind === 'number') output[field.key] = 0;
       else output[field.key] = '';
     }
     return output;
   }
 
   function resolveOptions(task, taskOptions) {
-    const merged = { ...defaultTaskOptions(task), ...(taskOptions && typeof taskOptions === 'object' ? taskOptions : {}) };
+    const saved =
+      taskOptions && typeof taskOptions === 'object' && !Array.isArray(taskOptions) ? taskOptions : {};
+    const merged = { ...defaultTaskOptions(task), ...saved };
     return merged;
   }
 

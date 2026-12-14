@@ -82,7 +82,7 @@
       );
     }
 
-    function TypeSelect({ t, value, onChange, paramOnly = false }) {
+    function TypeSelect({ t, value, onChange, paramOnly = false, disabled = false }) {
       const options = paramOnly ? ATH_PARAM_TYPES : ATH_VALUE_TYPES;
       return h(
         'select',
@@ -90,6 +90,7 @@
           className: 'ath-select ath-type-select',
           value: options.includes(value) ? value : 'string',
           title: t('modules.typeLabel'),
+          disabled,
           onChange: (event) => onChange(event.target.value),
         },
         options.map((type) =>
@@ -98,7 +99,7 @@
       );
     }
 
-    function ParamsEditor({ t, value, types, onChange }) {
+    function ParamsEditor({ t, value, types, onChange, lockTypes = false }) {
       const [rows, setRows] = useState(() => paramsToRows(value, types));
       const update = (next) => {
         setRows(next);
@@ -111,7 +112,8 @@
           ? rows.map((row, index) =>
               h(
                 'div',
-                { className: 'ath-param-row', key: `${index}-${row.key}` },
+                // 只用行序号当 key：把参数名放进 key 会让每次输入都重建整行、丢掉输入焦点。
+                { className: 'ath-param-row', key: index },
                 h('input', {
                   className: 'ath-input ath-mono',
                   type: 'text',
@@ -128,6 +130,7 @@
                   t,
                   value: row.type,
                   paramOnly: true,
+                  disabled: lockTypes,
                   onChange: (type) => {
                     const next = rows.slice();
                     next[index] = { ...row, type };
@@ -285,15 +288,32 @@
       );
     }
 
+    // 叠开的弹窗只有最上层响应 Esc，避免一次关掉两层。
+    const MODAL_STACK = [];
+    let modalSeq = 0;
+
     function Modal({ t, title, children, footer, onClose, wide = false, className = '' }) {
       const closeRef = useRef(onClose);
       closeRef.current = onClose;
+      const stackIdRef = useRef(null);
+      if (stackIdRef.current === null) {
+        modalSeq += 1;
+        stackIdRef.current = `modal-${modalSeq}`;
+      }
       useEffect(() => {
+        const id = stackIdRef.current;
+        MODAL_STACK.push(id);
         const onKey = (event) => {
-          if (event.key === 'Escape') closeRef.current();
+          if (event.key !== 'Escape') return;
+          if (MODAL_STACK[MODAL_STACK.length - 1] !== id) return;
+          closeRef.current();
         };
         document.addEventListener('keydown', onKey);
-        return () => document.removeEventListener('keydown', onKey);
+        return () => {
+          document.removeEventListener('keydown', onKey);
+          const index = MODAL_STACK.lastIndexOf(id);
+          if (index >= 0) MODAL_STACK.splice(index, 1);
+        };
       }, []);
       return h(
         'div',
@@ -331,9 +351,13 @@
         {
           t,
           title: dialog.title,
-          onClose: onCancel,
+          onClose: busy ? () => {} : onCancel,
           footer: [
-            h('button', { key: 'cancel', type: 'button', className: 'ath-btn', onClick: onCancel }, t('action.cancel')),
+            h(
+              'button',
+              { key: 'cancel', type: 'button', className: 'ath-btn', disabled: busy, onClick: onCancel },
+              t('action.cancel'),
+            ),
             h(
               'button',
               {

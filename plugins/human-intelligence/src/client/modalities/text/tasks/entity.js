@@ -8,14 +8,24 @@ const createTextEntityTask = ({ h, React, ui }) => {
     return hashTone(label, 6);
   }
 
+  function validSpan(span) {
+    if (!span || typeof span !== 'object') return false;
+    const start = Number(span.start);
+    const end = Number(span.end);
+    return Number.isFinite(start) && Number.isFinite(end) && end > start;
+  }
+
   function normalizeSpans(value, text, fallbackTypes) {
     const length = typeof text === 'string' ? text.length : 0;
     const source = value && Array.isArray(value.spans) ? value.spans : [];
     const cleaned = [];
     for (const candidate of source) {
       if (!candidate || typeof candidate !== 'object') continue;
-      const start = Math.max(0, Math.min(length, Math.floor(Number(candidate.start))));
-      const end = Math.max(start, Math.min(length, Math.floor(Number(candidate.end))));
+      const rawStart = Math.floor(Number(candidate.start));
+      const rawEnd = Math.floor(Number(candidate.end));
+      if (!Number.isFinite(rawStart) || !Number.isFinite(rawEnd)) continue;
+      const start = Math.max(0, Math.min(length, rawStart));
+      const end = Math.max(start, Math.min(length, rawEnd));
       if (end <= start) continue;
       const label = typeof candidate.label === 'string' && candidate.label !== '' ? candidate.label : fallbackTypes[0] || '实体';
       cleaned.push({
@@ -54,11 +64,13 @@ const createTextEntityTask = ({ h, React, ui }) => {
       const selection = window.getSelection();
       if (!container || !selection || selection.rangeCount === 0 || selection.isCollapsed) {
         setPending(null);
+        setError('');
         return;
       }
       const range = selection.getRangeAt(0);
       if (!container.contains(range.commonAncestorContainer)) {
         setPending(null);
+        setError('');
         return;
       }
       const prefix = range.cloneRange();
@@ -70,6 +82,7 @@ const createTextEntityTask = ({ h, React, ui }) => {
       const trimmed = raw.trim();
       if (trimmed === '') {
         setPending(null);
+        setError('');
         return;
       }
       setPending({ start: start + leading, end: start + leading + trimmed.length, text: trimmed });
@@ -284,9 +297,11 @@ const createTextEntityTask = ({ h, React, ui }) => {
     ],
     initial: () => ({ spans: [] }),
     validate: (value) =>
-      value && Array.isArray(value.spans) && value.spans.length > 0 ? null : 'task.textEntity.required',
+      value && Array.isArray(value.spans) && value.spans.some(validSpan) ? null : 'task.textEntity.required',
     summary: (value, options, t) =>
-      t('task.textEntity.count', { n: value && Array.isArray(value.spans) ? value.spans.length : 0 }),
+      t('task.textEntity.count', {
+        n: value && Array.isArray(value.spans) ? value.spans.filter(validSpan).length : 0,
+      }),
     Editor,
   };
 };

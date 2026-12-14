@@ -7,6 +7,25 @@ A DSH plugin for managing evaluation work in four connected pages:
 - **Stages** — the reusable stage library. A stage is one command plus typed inputs, typed parameters with defaults, exposed outputs, an optional timeout and an optional **submitted file or folder** — the local counterpart of an Aether module. Stages are created, edited and deleted here; templates cannot define commands of their own, so a change to a stage immediately applies to every template that references it. Cards show the command, the declared ports and how many templates use the stage; deleting a stage also removes it from those templates (task snapshots are kept).
 - **Datasets** — JSONL/CSV datasets created by importing a local file or editing the text directly, with parse preview and edit/delete support. The format is detected automatically from the file extension or the content, so there is no format picker.
 
+## Source layout
+
+The host half is split by responsibility; `index.js` wires the pieces and serves `/techhub/api`:
+
+| File | Responsibility |
+| --- | --- |
+| `index.js` | plugin entry, settings, persistence/save queue, HTTP routes, workspace switch |
+| `constants.js` | limits, port types, built-ins, theme/language ids, skill metadata |
+| `util.js` | pure helpers (text/flag coercion, path guards, token replacement) |
+| `model.js` | catalogue normalization, legacy migration and save-time validation |
+| `runner.js` | run engine: input preparation, commands, timeouts, process-tree stop, run records |
+| `workspace.js` | workspace layout, folder materialization, run paths, export/import helpers, ZIP entry collection |
+| `zip.js` | dependency-free ZIP reader/writer (CRC, deflate, decompression bounds) |
+| `http.js` | JSON/binary body reading, error envelope, output content types |
+
+The browser half lives in `client/src/` as numbered fragments sharing one module-loader scope; `scripts/build-client.mjs` concatenates them into the runtime `client.js` (same pattern as Aether). Edit `client/src/*.js`, then run `npm run build`; `npm run check` fails when `client.js` is stale.
+
+`test/host-test.mjs` mounts the host with a fake DSH context and drives the API end to end; `test/client-smoke.mjs` renders the client components with a small React stub and exercises the editors' behavior. Run both with `npm test` (or `npm run test:host` / `npm run test:client`).
+
 ## Agent guide
 
 The agent-facing operations manual is the standard skill [skills/tech-hub/SKILL.md](skills/tech-hub/SKILL.md). It is also registered with the DSH skill registry as the runtime skill **`tech-hub`** whenever the plugin starts; disabling or uninstalling the plugin removes the skill. It documents the full CRUD model, validation rules, API endpoints, run lifecycle, result layout and safety rules for managing datasets, templates and tasks without replacing unrelated data.
@@ -67,7 +86,7 @@ The command is one string — executable, arguments, redirections and quotes —
 node -e "..." "@@payload@@" > "@@score@@"
 ```
 
-`@@name@@` may only reference names declared in the stage's own three tables, or one of the built-in variables that every stage gets for free: `run_id`, `run_dir`, `task_id`, `task_name`, `group_id`, `group_name`, `group_role`, `stage_id`, `stage_name`, `stage_dir`, `input_dir`, `output_dir`, `workspace`, `dataset_path`, `dataset_format`. The stage editor rejects a command with an unknown name, an unclosed `@@`, an empty `@@@@` or a placeholder spanning lines. At run time an input resolves to the template binding, a parameter to its binding or `defaultValue`, and an output to the absolute path of that file under the stage's `output/` directory.
+`@@name@@` may only reference names declared in the stage's own three tables, or one of the built-in variables that every stage gets for free: `run_id`, `run_dir`, `task_id`, `task_name`, `group_id`, `group_name`, `group_role`, `stage_id`, `stage_name`, `stage_dir`, `input_dir`, `output_dir`, `workspace`, `work_dir`, `dataset_path`, `dataset_format`. The stage editor rejects a command with an unknown name, an unclosed `@@`, an empty `@@@@` or a placeholder spanning lines; the host enforces the same rules (plus reserved port names and output paths that leave `output/`) when a stage is added or changed, answering 400 with every problem in `error.details`. At run time an input resolves to the template binding, a parameter to its binding or `defaultValue`, and an output to the absolute path of that file under the stage's `output/` directory.
 
 `timeoutSec` (0 = no limit) bounds one stage: when it elapses the host terminates the stage's process tree and marks the stage failed with `timedOut: true`.
 
@@ -75,7 +94,7 @@ node -e "..." "@@payload@@" > "@@score@@"
 
 A stage can carry its own file or folder, like an Aether module asset (scripts, config, a small sample):
 
-- Upload first, then save the stage: `POST /techhub/api/stage-assets` with `{ stageId, kind: "file" | "directory", name, files: [{ path, data: <base64> }] }`. Paths must stay relative (no `..`, no drive letters); a stage may submit at most 1000 files / 64 MB, and `kind: "file"` accepts exactly one file.
+- Upload first, then save the stage: `POST /techhub/api/stage-assets` with `{ stageId, kind: "file" | "directory", name, files: [{ path, data: <base64> }] }`. Paths must stay relative (no `..`, no drive letters), duplicates are rejected; a stage may submit at most 1000 files / 64 MB, and `kind: "file"` accepts exactly one root-level file. Uploads are staged atomically and adopted by the next save, so concurrent saves cannot tear the submission.
 - The response (`assetKind`, `assetName`, `assetFileCount`, `assetSize`) is stored on the stage. After saving, the content is materialized into `stages/<name>__<id>/files/`.
 - At run time the submission is copied into `runs/<run-id>/groups/<group>/stages/<stage>/work/` and **the command runs with that directory as its cwd** — the root holds every submitted file (folder submissions drop the picked folder level). `@@work_dir@@` / `TECHHUB_WORK_DIR` point at it, so `python script.py` or `node app.js` just work for a single-file submission.
 - A stage without a submission keeps running in the task's working directory (`task.cwd`), exactly as before.
@@ -89,14 +108,14 @@ Templates never store commands. A template holds an ordered list of references �
 { "kind": "global",    "name": "WEIGHT" }
 ```
 
-Those are the only allowed sources: an **earlier stage's output**, an **earlier stage's parameter**, or a **template global parameter**. The source type must be compatible with the target port (globals are strings). A required input must be bound; an optional input may stay unbound, and its placeholder then survives as-is. A parameter binding may be `null`, meaning “use the stage default”. Because the wiring lives in the template, the same stage can sit at different positions in different templates with different sources.
+Those are the only allowed sources: an **earlier stage's output**, an **earlier stage's parameter**, or a **template global parameter**. The source type must be compatible with the target port (a global's declared type counts). A required input must be bound; an optional input may stay unbound, and its placeholder then survives as-is. A template can stay temporarily incomplete after a stage gains a required input — the editor blocks saving it, and launching a task whose snapshot still lacks that binding returns 400 with the input name. A parameter binding may be `null`, meaning “use the stage default”. Because the wiring lives in the template, the same stage can sit at different positions in different templates with different sources.
 
 Consequences worth knowing:
 
 - Editing a stage (command, ports, defaults, outputs, timeout) updates every template that references it immediately.
-- Adding a required input to a stage makes existing templates incomplete: they must bind it before they can be saved again. Adding an optional input does not.
+- Adding a required input to a stage makes existing templates incomplete: they stay readable, but the template editor refuses to save them and tasks launched from such snapshots are rejected until the input is bound. Adding an optional input does not.
 - Renaming or removing an output/parameter invalidates bindings that pointed at it; the host clears those `source` values when the template is next saved (inputs become unbound, parameters fall back to their default).
-- A stage can appear at most once per template, and only earlier references may be used as sources.
+- A stage can appear at most once per template (duplicate references are dropped when the template is saved), and only earlier references may be used as sources.
 - Deleting a stage removes it from the templates that used it; task stage snapshots are unaffected.
 - Deleting a template or stage never rewrites existing tasks — they keep the snapshot captured when they were created. The task editor's **Re-apply template** button rebuilds one group's snapshot from the current template (keeping already filled parameter values).
 
@@ -104,7 +123,7 @@ The stage library persists in the workspace manifest next to datasets, templates
 
 ## Template parameters
 
-A template can declare global parameters. Each parameter has a key (letters, digits and underscores, not starting with a digit), a **type** (`string`, `number`, `boolean` or `json`; default `string`), a default value and an optional description. The default must fit the type — a `number` parameter has to hold a number, a `boolean` one of `true`/`false`/`1`/`0`, a `json` a parseable value.
+A template can declare global parameters. Each parameter has a key (letters, digits and underscores, not starting with a digit), a **type** (`string`, `number`, `boolean` or `json`; default `string`), a default value and an optional description. The default must fit the type — a `number` parameter has to hold a number, a `boolean` one of `true`/`false`/`1`/`0`, a `json` a parseable value. An empty default means “unset” and is allowed; an invalid default is rejected when a template is added or changed through the API, and the editor blocks saving it.
 
 Global parameters are one of the three allowed binding sources, and their placeholders also work directly in stage commands:
 
@@ -113,7 +132,7 @@ Global parameters are one of the three allowed binding sources, and their placeh
 {{RUN_TAG}}
 ```
 
-When a task uses the template, each group gets its own values initialized from the template defaults. The values are snapshotted into the task and into each run; before a stage starts, every `{{KEY}}` is replaced with that group’s configured value. Task cards show these parameter values per group (with a type badge when it is not `string`).
+When a task uses the template, each group gets its own values initialized from the template defaults. The values are snapshotted into the task and into each run; before a stage starts, every `{{KEY}}` is replaced with that group’s configured value. Task cards show these parameter values per group.
 
 The declared type also participates in binding validation: a `number` global can feed a `number` or `string` port, while a `string` global cannot feed a `file`, `directory` or `number` port.
 
@@ -160,11 +179,11 @@ and exposes it as `TECHHUB_DATASET_PATH`. Each stage also gets its own output di
 <workspace>/runs/<run-id>/groups/<group>/stages/<stage>/output/
 ```
 
-Stage commands can also read `TECHHUB_RUN_ID`, `TECHHUB_RESULTS_DIR`, `TECHHUB_WORKSPACE`, `TECHHUB_INPUT_DIR`, `TECHHUB_INPUT_MANIFEST`, `TECHHUB_INPUT_REFS`, `TECHHUB_INPUT_PATHS`, `TECHHUB_STAGE_VALUES`, `TECHHUB_WORK_DIR`, `TECHHUB_TASK_ID`, `TECHHUB_TASK_NAME`, `TECHHUB_GROUP_ID`, `TECHHUB_GROUP_NAME`, `TECHHUB_GROUP_ROLE`, `TECHHUB_STAGE_ID`, `TECHHUB_STAGE_NAME`, and `TECHHUB_DATASET_FORMAT`.
+Stage commands can also read `TECHHUB_RUN_ID`, `TECHHUB_RESULTS_DIR`, `TECHHUB_WORKSPACE`, `TECHHUB_INPUT_DIR`, `TECHHUB_INPUT_MANIFEST`, `TECHHUB_INPUT_REFS`, `TECHHUB_INPUT_PATHS`, `TECHHUB_STAGE_VALUES`, `TECHHUB_WORK_DIR`, `TECHHUB_TASK_ID`, `TECHHUB_TASK_NAME`, `TECHHUB_GROUP_ID`, `TECHHUB_GROUP_NAME`, `TECHHUB_GROUP_ROLE`, `TECHHUB_STAGE_ID`, `TECHHUB_STAGE_NAME`, `TECHHUB_DATASET_FORMAT`, `TECHHUB_DATASET_ID` and `TECHHUB_DATASET_NAME`.
 
 Each **stage** (in the library) declares inputs, parameters and exposed output files. A **template** adds the wiring: for a stage reference it binds every declared input and parameter to an earlier stage's output, an earlier stage's parameter, or a template global parameter. Before a stage starts, its `input/` folder receives only `input.json`, and upstream files are referenced in place.
 
-A binding's `stageId` is the reference id inside that template, not the library stage id — the same library stage can therefore sit at different positions in different templates with different wiring.
+A binding's `stageId` is the reference id inside that template, not the library stage id — the same library stage can therefore sit at different positions in different templates with different wiring. Task snapshots also copy the library stage id, the submission metadata (`assetKind`/`assetName`), and each input's `type`/`required`; if a task has to fall back to its group's template (`libraryStageId` missing) the host resolves the stage from there. When the referenced stage or its submission has been removed, the stage fails with an explicit “submitted file not found” error instead of running in the task directory. The submitted files themselves are not copied into the snapshot: they stay in the stage folder and are read when a run starts, so replacing a stage's files affects later runs (command/port edits are only picked up by re-applying or recreating the task).
 
 Reference a declared input, parameter or output in the command as `@@name@@`. At run time it is replaced with the bound value; for an output source that is the actual absolute file path (using forward slashes on Windows). For example, a stage that declares the input `payload`:
 
@@ -215,7 +234,9 @@ The gear button in the TechHub header opens **Results workspace**. The configure
 - `groups/<group>/stages/<stage>/input/input.json` — descriptor referencing configured upstream stage outputs
 - `groups/<group>/stages/<stage>/output/` — per-stage output files, browsable and downloadable from the stage's **Output** view
 
-The path is persisted in the profile's `techhub/config.json`. The catalogue is mirrored into the workspace at:
+The path is persisted in the profile's `techhub/config.json`. Only the 20 most recent run records are kept (`MAX_RUNS`); older records are trimmed. Deleting a run (or removing its task) removes the record and its `runs/<run-id>/` directory, and deleted runs are never exported/imported back. Switching to a directory that already holds a valid TechHub manifest loads that project's catalogue and runs; a broken manifest or TechHub folders without a manifest are rejected with 400 instead of being overwritten.
+
+The catalogue is mirrored into the workspace at:
 
 ```text
 <workspace>/techhub-workspace.json
@@ -254,21 +275,32 @@ The task detail's **Export results** action downloads one run directory as a ZIP
 
 The workspace settings dialog has **Export workspace** and **Import workspace**:
 
-- Export downloads a ZIP of the workspace manifest, the per-item folders and the other workspace files.
-- **Include tasks and run results** is off by default. When enabled, tasks and the `runs/` directory are included.
-- Import replaces the current workspace project. Datasets, stages and templates are replaced; tasks and runs are replaced when the bundle includes them, otherwise they are cleared.
+- Export downloads a ZIP of the workspace manifest, the per-item folders and the other workspace files (deleted or trimmed run directories are left out).
+- **Include tasks and run results** is off by default. When enabled, tasks and the `runs/` directories of the current records are included.
+- Import validates the ZIP (CRC, entry count and extraction size limits up to 512 MB / 20,000 entries) and every target path before touching the workspace, then stages and applies the files. It replaces the current workspace project: datasets, stages and templates are replaced; tasks and runs are replaced when the bundle includes them, otherwise they are cleared.
 - The equivalent endpoints are `GET /techhub/api/workspace/export?includeTasks=0|1` and `POST /techhub/api/workspace/import` with a ZIP body.
 
-**Reset workspace** clears all tasks and run records and deletes the plugin's `run-*` result directories under the current workspace. Stages, templates and datasets are kept.
+**Reset workspace** clears all tasks and run records and deletes the plugin's `run-*` result directories under the current workspace (other files under `runs/` are kept). Stages, templates and datasets are kept.
 
 ## Example pipelines
 
-Two runnable templates are included:
+The plugin ships no seed data, so a fresh profile starts empty. These are the sample pipelines from the demo workspace, easy to recreate on the Stages, Templates and Datasets pages:
 
 - **示例：Query 清洗与评分** — `清洗查询 → 提取特征 → 计算得分`, with `WEIGHT` and `BONUS` global parameters. Each downstream stage consumes the previous stage's `output/`.
 - **示例：Token 统计与报告** — `分词 → 统计摘要 → 生成报告`, writing `tokens.json`, `summary.json` and `report.md`.
 
 Both templates declare their dataset, and tasks inherit it; they read the first row of that dataset as their starting point, and fall back to a sample query when the template has no dataset.
+
+## Limits and retention
+
+- JSON request bodies up to 64 MB; stage asset uploads up to 96 MB JSON (64 MB of raw files); workspace imports up to 512 MB and 20,000 ZIP entries.
+- Stage submissions: at most 1000 files and 64 MB; `kind: "file"` is one root-level file.
+- Ports: 40 inputs / 40 parameters / 20 outputs per stage; 60 globals and 60 stage references per template; 500 stages in the library; 60 stages per task group.
+- Commands up to 12,000 characters; `timeoutSec` up to 86,400 seconds; stage logs keep the last 160,000 characters.
+- Up to 2000 output files are listed per stage; a single output file over 32 MB returns 413. `.html`, `.htm`, `.svg` and `.xml` outputs are served as plain text (never as active documents) with `nosniff`.
+- The 20 most recent runs are retained (`MAX_RUNS`); trimmed runs keep their directories on disk but are no longer listed or exported.
+
+If a save cannot be persisted, the host still updates memory and returns 200 with a non-null `saveError` (and logs the failure); the UI reports the failure and keeps the editor open. A 400 response means validation failed and `error.details` lists every problem.
 
 ## Storage
 

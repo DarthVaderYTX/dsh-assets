@@ -3,6 +3,18 @@ const createImageBboxTask = ({ h, React, ui }) => {
   const { useMemo, useRef, useState } = React;
   const { Icon, Badge } = ui;
 
+  function validBox(box) {
+    if (!box || typeof box !== 'object') return false;
+    const x = Number(box.x);
+    const y = Number(box.y);
+    const w = Number(box.w);
+    const h = Number(box.h);
+    if (![x, y, w, h].every(Number.isFinite)) return false;
+    const left = clamp(x, 0, 1);
+    const top = clamp(y, 0, 1);
+    return clamp(w, 0, 1 - left) > 0.002 && clamp(h, 0, 1 - top) > 0.002;
+  }
+
   function Editor(props) {
     const t = props.t;
     const labels = readStringList(props.options, 'labels', ['目标']);
@@ -10,7 +22,6 @@ const createImageBboxTask = ({ h, React, ui }) => {
     const [activeLabel, setActiveLabel] = useState(labels[0] || '目标');
     const [selectedId, setSelectedId] = useState(null);
     const [draft, setDraft] = useState(null);
-    const [error, setError] = useState('');
     const stageRef = useRef(null);
     const dragRef = useRef(null);
 
@@ -18,14 +29,18 @@ const createImageBboxTask = ({ h, React, ui }) => {
       const source = Array.isArray(value.boxes) ? value.boxes : [];
       return source
         .filter((box) => box && typeof box === 'object')
-        .map((box) => ({
-          id: typeof box.id === 'string' && box.id !== '' ? box.id : uid('box'),
-          x: clamp(Number(box.x) || 0, 0, 1),
-          y: clamp(Number(box.y) || 0, 0, 1),
-          w: clamp(Number(box.w) || 0, 0, 1),
-          h: clamp(Number(box.h) || 0, 0, 1),
-          label: typeof box.label === 'string' && box.label !== '' ? box.label : labels[0] || '目标',
-        }))
+        .map((box) => {
+          const x = clamp(Number(box.x) || 0, 0, 1);
+          const y = clamp(Number(box.y) || 0, 0, 1);
+          return {
+            id: typeof box.id === 'string' && box.id !== '' ? box.id : uid('box'),
+            x,
+            y,
+            w: clamp(Number(box.w) || 0, 0, 1 - x),
+            h: clamp(Number(box.h) || 0, 0, 1 - y),
+            label: typeof box.label === 'string' && box.label !== '' ? box.label : labels[0] || '目标',
+          };
+        })
         .filter((box) => box.w > 0.002 && box.h > 0.002);
     }, [value, labels]);
 
@@ -48,7 +63,6 @@ const createImageBboxTask = ({ h, React, ui }) => {
       const point = pointFromEvent(event);
       dragRef.current = { x: point.x, y: point.y };
       setDraft({ x: point.x, y: point.y, w: 0, h: 0 });
-      setError('');
       if (event.currentTarget.setPointerCapture) {
         try {
           event.currentTarget.setPointerCapture(event.pointerId);
@@ -221,7 +235,6 @@ const createImageBboxTask = ({ h, React, ui }) => {
               )
             : null,
         ),
-        error ? h('div', { className: 'hi-form-error' }, h(Icon, { name: 'alert', size: 13 }), h('span', null, error)) : null,
       ),
       h(
         'div',
@@ -321,9 +334,12 @@ const createImageBboxTask = ({ h, React, ui }) => {
       },
     ],
     initial: () => ({ boxes: [] }),
-    validate: (value) => (value && Array.isArray(value.boxes) && value.boxes.length > 0 ? null : 'task.imageBbox.required'),
+    validate: (value) =>
+      value && Array.isArray(value.boxes) && value.boxes.some(validBox) ? null : 'task.imageBbox.required',
     summary: (value, options, t) =>
-      t('task.imageBbox.count', { n: value && Array.isArray(value.boxes) ? value.boxes.length : 0 }),
+      t('task.imageBbox.count', {
+        n: value && Array.isArray(value.boxes) ? value.boxes.filter(validBox).length : 0,
+      }),
     Editor,
   };
 };

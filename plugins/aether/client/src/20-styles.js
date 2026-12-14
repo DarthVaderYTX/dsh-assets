@@ -559,6 +559,8 @@
 .ath-vport-name {
   max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: 9px; color: var(--dsw-alias-label-secondary);
+  /* 上层 .ath-node-vports 不接收鼠标，端口名要保持可悬停 / 可右键。 */
+  pointer-events: auto;
 }
 .ath-vport-empty { font-size: 9px; color: var(--dsw-alias-label-secondary); opacity: .55; }
 .ath-port-dot.ath-port-top, .ath-port-dot.ath-port-bottom { right: auto; }
