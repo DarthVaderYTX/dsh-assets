@@ -26,6 +26,15 @@ watchlist as the engine startup. It has three separate costs:
   SDK/CLI callers keep the blocking probe with a 0.75 s timeout.
 - The host still starts the sidecar eagerly during plugin activation, so an
   already-warm sidecar is reused on the next panel open.
+- Warehouse tables are opened lazily. In particular, `raw_document` (fetched
+  news bodies) is not parsed just to start the API.
+- The bar manifest is loaded per market/code for charts. Bulk collection and
+  coverage queries explicitly materialize the full manifest; that work starts
+  15 seconds after the sidecar handshake so the first panel is not competing
+  with a large historical dataset.
+- The one-time legacy synthetic-cache purge is recorded as
+  `synthetic_cache_purged`; subsequent starts do not rescan every bar for a
+  purge that has already completed.
 
 ## What stays on the critical path
 

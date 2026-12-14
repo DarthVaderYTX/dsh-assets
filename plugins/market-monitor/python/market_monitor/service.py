@@ -196,13 +196,16 @@ class MarketMonitorService:
         self._store = Store(self.data_dir)
         self._store.seed_instruments(catalog_items())
         if normalize_provider_name(provider) != "synthetic":
-            purged = self._store.purge_synthetic_market_cache()
-            if purged["bars"] or purged["quotes"]:
-                LOGGER.warning(
-                    "removed %d synthetic bar row(s) and %d synthetic quote(s) "
-                    "from the hot cache",
-                    purged["bars"], purged["quotes"],
-                )
+            existing_settings = self._store.get_settings()
+            if not existing_settings.get("synthetic_cache_purged"):
+                purged = self._store.purge_synthetic_market_cache()
+                if purged["bars"] or purged["quotes"]:
+                    LOGGER.warning(
+                        "removed %d synthetic bar row(s) and %d synthetic quote(s) "
+                        "from the hot cache",
+                        purged["bars"], purged["quotes"],
+                    )
+                self._store.update_settings({"synthetic_cache_purged": True})
         self._lock = threading.RLock()
         self._quotes: dict[str, tuple[dict[str, Any], float]] = {}
         self._daily_cache: dict[tuple[str, str], tuple[list[dict[str, Any]], float, str]] = {}
@@ -218,6 +221,8 @@ class MarketMonitorService:
         self._sidecar_port: int | None = None
         self._sidecar_pid = os.getpid()
         self._data_manager: Any = None
+        self._data_layer_pending = threading.Event()
+        self._data_layer_pending.set()
         self._closed = False
         mode = normalize_provider_name(provider)
         poll = _clamp_int(_to_int(poll_seconds, "poll_seconds"), 5, 3600)
@@ -257,6 +262,7 @@ class MarketMonitorService:
         """
         previous = None
         with self._lock:
+            self._data_layer_pending.set()
             if self._closed:
                 try:
                     manager.stop()
@@ -276,6 +282,14 @@ class MarketMonitorService:
                 pass
         LOGGER.info("data collection layer attached")
 
+    def begin_data_layer_startup(self) -> None:
+        """Mark a background collector initialization as in progress."""
+        self._data_layer_pending.clear()
+
+    def finish_data_layer_startup(self) -> None:
+        """Release API readers waiting for the background collector."""
+        self._data_layer_pending.set()
+
     @property
     def is_closed(self) -> bool:
         """Whether :meth:`close` has run."""
@@ -288,6 +302,11 @@ class MarketMonitorService:
 
     def _data_layer(self) -> Any:
         """Return the attached manager, creating a lazy query-only one for SDK use."""
+        if self._data_manager is None and not self._data_layer_pending.is_set():
+            # A sidecar background initializer is running. Wait briefly instead
+            # of installing a query-only manager that would report collection
+            # as disabled and then be replaced a moment later.
+            self._data_layer_pending.wait(timeout=25.0)
         if self._data_manager is None:
             from .data.manager import MarketDataManager
 
@@ -1966,6 +1985,7 @@ class MarketMonitorService:
         if self._closed:
             return
         self._closed = True
+        self._data_layer_pending.set()
         try:
             self.stop_monitor()
             if self._data_manager is not None:
@@ -2425,4 +2445,3 @@ __all__ = [
     "SCREENER_PRESETS",
     "SCREENER_MAX_LIMIT",
 ]
-

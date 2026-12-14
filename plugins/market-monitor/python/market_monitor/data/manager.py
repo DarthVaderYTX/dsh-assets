@@ -110,6 +110,10 @@ class MarketDataManager:
         if settings:
             self.settings.update({key: value for key, value in settings.items() if value is not None})
         self.warehouse = DataWarehouse(self.data_dir, now_fn=self._now)
+        # Collection jobs perform global coverage and bulk series reads. Load
+        # the bar manifest once here instead of letting each per-series lookup
+        # re-scan the market tree.
+        self.warehouse.ensure_market_index()
         self.governor = RateGovernor(self.warehouse, now_fn=self._now)
         self.governor.register(SOURCE_SPECS)
         self.http = PoliteHttpClient(self.warehouse, self.governor, now_fn=self._now)

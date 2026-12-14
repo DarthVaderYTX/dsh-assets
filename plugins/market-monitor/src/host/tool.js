@@ -283,6 +283,7 @@ export function createMarketTool(engine) {
     name: 'market_monitor',
     description: TOOL_DESCRIPTION,
     parameters: TOOL_PARAMETERS,
+    timeoutMs: 120000,
     output: {
       schema: { type: 'string' },
       render: (_args, value) => [{ type: 'text', text: String(value) }],

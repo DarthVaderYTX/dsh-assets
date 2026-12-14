@@ -734,6 +734,10 @@ function slowPath(apiPath) {
     || apiPath.startsWith('/api/v1/analysis')
     || apiPath.startsWith('/api/v1/sync')
     || apiPath.startsWith('/api/v1/data/ingest')
+    || apiPath.startsWith('/api/v1/data/status')
+    || apiPath.startsWith('/api/v1/data/coverage')
+    || apiPath.startsWith('/api/v1/data/backfill')
+    || apiPath.startsWith('/api/v1/backfill')
     || apiPath.startsWith('/api/v1/index/');
 }
 
@@ -773,4 +777,3 @@ function expandHome(value) {
   }
   return value;
 }
-

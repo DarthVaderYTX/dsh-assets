@@ -276,8 +276,15 @@ def _serve_with_lock(args: argparse.Namespace) -> int:
         )
 
         if data_collect:
+            service.begin_data_layer_startup()
+
             def _start_collection_layer() -> None:
                 try:
+                    # Give the browser its first panel before bulk collection
+                    # starts scanning/loading the warehouse. The delay is
+                    # cancelled immediately by sidecar shutdown.
+                    if shutdown_event.wait(15.0):
+                        return
                     from .data.manager import MarketDataManager
 
                     manager = MarketDataManager(service.data_dir, enabled=True)
@@ -292,6 +299,8 @@ def _serve_with_lock(args: argparse.Namespace) -> int:
                     LOGGER.info("data collection layer started in background")
                 except Exception as error:  # noqa: BLE001 - must not break the API
                     LOGGER.error("data collection layer unavailable: %s", error)
+                finally:
+                    service.finish_data_layer_startup()
 
             data_thread = threading.Thread(
                 target=_start_collection_layer,
@@ -344,4 +353,3 @@ __all__ = [
     "run_serve",
     "main",
 ]
-

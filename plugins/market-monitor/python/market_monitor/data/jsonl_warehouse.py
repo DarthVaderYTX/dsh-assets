@@ -199,6 +199,26 @@ _TABLE_SPECS: dict[str, tuple[str, tuple[str, ...]]] = {
     ),
 }
 
+#: Stable labels used by the Data API for warehouse row counts.
+_TABLE_COUNT_LABELS: dict[str, str] = {
+    "ref_exchange": "exchanges",
+    "ref_instrument": "instruments",
+    "ref_index": "indices",
+    "ref_index_constituent": "index_constituents",
+    "ref_commodity_root": "commodity_roots",
+    "ref_commodity_contract": "commodity_contracts",
+    "ref_alias": "aliases",
+    "news_source": "news_sources",
+    "news_article": "news_articles",
+    "news_entity": "news_entities",
+    "index_def": "indices_defined",
+    "index_entry": "index_entries",
+    "index_change": "index_changes",
+    "index_refresh": "index_refreshes",
+    "company_profile": "company_profiles",
+    "market_quote_observation": "quote_observations",
+}
+
 #: Minimum number of appended rows before a table is compacted in place.
 _COMPACT_MIN_APPENDS = 2000
 
@@ -346,6 +366,58 @@ def _number_text(value: Any) -> str:
     return "" if value is None else str(value)
 
 
+class _TableStore:
+    """Open warehouse tables lazily on first access.
+
+    Large optional tables (notably ``raw_document``, which can hold full
+    fetched news bodies) must not be parsed just to start the API.  The
+    warehouse still presents the same mapping interface; each table is opened
+    exactly once, on the first access that needs it.
+    """
+
+    def __init__(self, warehouse: "JsonlWarehouse") -> None:
+        self._warehouse = warehouse
+        self._tables: dict[str, JsonlTable | _MemoryTable] = {}
+        self._lock = threading.RLock()
+
+    def __getitem__(self, name: str) -> JsonlTable | _MemoryTable:
+        with self._lock:
+            table = self._tables.get(name)
+            if table is None:
+                spec = _TABLE_SPECS.get(name)
+                if spec is None:
+                    raise KeyError(name)
+                file_stem, key_fields = spec
+                root = self._warehouse._root
+                if root is None:
+                    table = _MemoryTable(key_fields)
+                else:
+                    table = JsonlTable(
+                        state_path(root, "warehouse", file_stem), key_fields,
+                    )
+                self._tables[name] = table
+            return table
+
+    def __contains__(self, name: object) -> bool:
+        return isinstance(name, str) and name in _TABLE_SPECS
+
+    def __iter__(self):
+        return iter(_TABLE_SPECS)
+
+    def keys(self):
+        return _TABLE_SPECS.keys()
+
+    def loaded(self) -> list[str]:
+        """Names of tables opened so far (diagnostics and tests)."""
+        with self._lock:
+            return sorted(self._tables)
+
+    def is_loaded(self, name: str) -> bool:
+        """Whether ``name`` has already been opened."""
+        with self._lock:
+            return name in self._tables
+
+
 class JsonlWarehouse:
     """Thread-safe JSONL warehouse with the ``DataWarehouse`` public API.
 
@@ -390,6 +462,9 @@ class JsonlWarehouse:
         self._bar_count_cache: int | None = None
         self._quote_rows: dict[str, dict[str, Any]] = {}
         self._quote_index_loaded = self._root is None
+        self._counts_cache: dict[str, int] = {}
+        self._latest_bar_cache: str | None = None
+        self._load_counts_cache()
         self._load_article_urls()
 
     # ------------------------------------------------------------- lifecycle
@@ -411,22 +486,54 @@ class JsonlWarehouse:
         call more than once or after the owning manager has stopped.
         """
 
-    def _open_tables(self) -> dict[str, JsonlTable | _MemoryTable]:
-        """Open every logical table for this data root."""
-        tables: dict[str, JsonlTable | _MemoryTable] = {}
-        for name, (file_stem, key_fields) in _TABLE_SPECS.items():
-            if self._root is None:
-                tables[name] = _MemoryTable(key_fields)
-            else:
-                tables[name] = JsonlTable(
-                    state_path(self._root, "warehouse", file_stem), key_fields,
-                )
-        return tables
+    def _open_tables(self) -> _TableStore:
+        """Return the lazy logical-table store for this data root."""
+        return _TableStore(self)
+
+    def _counts_cache_path(self) -> Path | None:
+        if self._root is None:
+            return None
+        return state_path(self._root, "warehouse", "table_counts")
+
+    def _load_counts_cache(self) -> None:
+        path = self._counts_cache_path()
+        if path is None or not path.is_file():
+            return
+        rows = read_jsonl(path)
+        if not rows:
+            return
+        record = rows[-1]
+        cached = record.get("counts")
+        if isinstance(cached, Mapping):
+            self._counts_cache = {
+                str(key): int(value or 0)
+                for key, value in cached.items()
+            }
+        latest = record.get("latest_bar")
+        if isinstance(latest, str):
+            self._latest_bar_cache = latest
+
+    def _save_counts_cache(self) -> None:
+        path = self._counts_cache_path()
+        if path is None:
+            return
+        write_jsonl_atomic(path, [{
+            "counts": dict(self._counts_cache),
+            "latest_bar": self._latest_bar_cache or "",
+        }], durable=False)
+
+    def _update_count_cache(self, table_name: str) -> None:
+        """Refresh one cached count after a table write, if it is tracked."""
+        label = _TABLE_COUNT_LABELS.get(table_name)
+        if label is None:
+            return
+        self._counts_cache[label] = self._table(table_name).count()
+        self._save_counts_cache()
 
     def _load_article_urls(self) -> None:
         """Index canonical article URLs for de-duplication."""
         self._article_urls = {}
-        for row in self._tables["news_article"].all():
+        for row in self._table("news_article").all():
             canonical = str(row.get("canonical_url") or "")
             article_id = str(row.get("article_id") or "")
             if canonical and article_id:
@@ -462,6 +569,7 @@ class JsonlWarehouse:
             table.put(row, write=False)
         self._appended[table_name] = self._appended.get(table_name, 0) + len(rows)
         self._compact_if_needed(table_name)
+        self._update_count_cache(table_name)
         return len(rows)
 
     def _delete_many(
@@ -495,6 +603,7 @@ class JsonlWarehouse:
                 self._appended.get(table_name, 0) + len(tombstones)
             )
             self._compact_if_needed(table_name)
+            self._update_count_cache(table_name)
         return len(tombstones)
 
     def _compact_if_needed(self, table_name: str) -> None:
@@ -1189,6 +1298,10 @@ class JsonlWarehouse:
         with self._lock:
             return self._repository.latest_bar_map(interval or "1d")
 
+    def ensure_market_index(self) -> None:
+        """Load the full bar manifest for the collection layer's bulk queries."""
+        self._repository.ensure_all_loaded()
+
     def delete_bar(
         self,
         series_id_value: str,
@@ -1243,35 +1356,17 @@ class JsonlWarehouse:
         })
 
     def _load_quote_index(self) -> None:
-        """Build the quote-count index from stored realtime files."""
+        """Build the quote-count index from the shared latest-quote manifest."""
         if self._quote_index_loaded:
             return
         self._quote_index_loaded = True
         if self._root is None:
             return
-        markets_root = self._root / "markets"
-        if not markets_root.is_dir():
-            return
-        for market_dir in sorted(markets_root.iterdir(), key=lambda item: item.name):
-            if not market_dir.is_dir():
-                continue
-            for code_dir in sorted(market_dir.iterdir(), key=lambda item: item.name):
-                if not code_dir.is_dir():
-                    continue
-                for day_dir in sorted(code_dir.iterdir(), key=lambda item: item.name):
-                    if not day_dir.is_dir():
-                        continue
-                    path = day_dir / "realtime.jsonl"
-                    for record in read_jsonl(path):
-                        if record.get("type") != "quote":
-                            continue
-                        row = self._quote_row(record)
-                        key = safe_code(record.get("code") or code_dir.name)
-                        previous = self._quote_rows.get(key)
-                        if previous is None or _number_text(row.get("ts")) >= _number_text(
-                            previous.get("ts")
-                        ):
-                            self._quote_rows[key] = row
+        for (market, code), record in self._repository.latest_quotes().items():
+            row = dict(record)
+            row.setdefault("market", market)
+            row.setdefault("code", code)
+            self._quote_rows[safe_code(code)] = self._quote_row(row)
 
     def _purge_historical_quotes(self, series_id: str, code: str) -> None:
         """Remove older quote snapshots for ``series_id`` after a delete.
@@ -2256,6 +2351,12 @@ class JsonlWarehouse:
         """Total stored bars across the intervals the collectors write."""
         if self._bar_count_cache is not None:
             return self._bar_count_cache
+        if (
+            not self._repository._bars_loaded_all
+            and "bars" in self._counts_cache
+        ):
+            self._bar_count_cache = self._counts_cache["bars"]
+            return self._bar_count_cache
         total = 0
         for interval in sorted(self._bar_intervals):
             coverage = self._repository.bar_coverage_since("0000-01-01", interval)
@@ -2265,12 +2366,17 @@ class JsonlWarehouse:
 
     def _latest_bar_ts(self) -> str | None:
         """Latest stored bar timestamp across all known intervals."""
+        if not self._repository._bars_loaded_all and self._latest_bar_cache:
+            return self._latest_bar_cache
         latest: str | None = None
         for interval in sorted(self._bar_intervals):
             for ts in self._repository.latest_bar_map(interval).values():
                 text = _number_text(ts)
                 if latest is None or text > latest:
                     latest = text
+        if latest:
+            self._latest_bar_cache = latest
+            self._save_counts_cache()
         return latest
 
     def table_counts(self) -> dict[str, int]:
@@ -2293,16 +2399,34 @@ class JsonlWarehouse:
             "company_profiles": "company_profile",
         }
         with self._lock:
-            counts = {
-                label: self._table(table_name).count()
-                for label, table_name in tables.items()
-            }
-            counts["quote_observations"] = self._table(
-                "market_quote_observation",
-            ).count()
+            counts: dict[str, int] = {}
+            for label, table_name in tables.items():
+                if self._tables.is_loaded(table_name):
+                    value = self._table(table_name).count()
+                elif label in self._counts_cache:
+                    value = self._counts_cache[label]
+                else:
+                    value = self._table(table_name).count()
+                counts[label] = value
+            observations = "market_quote_observation"
+            if self._tables.is_loaded(observations):
+                counts["quote_observations"] = self._table(observations).count()
+            elif "quote_observations" in self._counts_cache:
+                counts["quote_observations"] = self._counts_cache[
+                    "quote_observations"
+                ]
+            else:
+                counts["quote_observations"] = self._table(observations).count()
             self._load_quote_index()
             counts["quote_latest"] = len(self._quote_rows)
-            counts["bars"] = self._bar_count()
+            if self._repository._bars_loaded_all:
+                counts["bars"] = self._bar_count()
+            elif "bars" in self._counts_cache:
+                counts["bars"] = self._counts_cache["bars"]
+            else:
+                counts["bars"] = self._bar_count()
+            self._counts_cache.update(counts)
+            self._save_counts_cache()
         return counts
 
     def coverage(self) -> dict[str, Any]:

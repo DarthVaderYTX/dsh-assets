@@ -32,6 +32,16 @@ plugin is a thin transport and presentation layer over that engine's SDK/API.
 - **Agent tool** `market_monitor` and human command `/market` expose the same
   operations to the assistant.
 
+## Compatibility
+
+This release targets DSH `0.3.0-rc.2` and the `0.3.x` line
+(`engines.dsh: "^0.3.0-rc.2"`). The Host entry uses the current
+`webServer.register()`, `tools.register()` and `commands.register()` services,
+and the Client entry registers through the current `ctx.slots` and `ctx.locale`
+services. The large optional warehouse tables and the bar manifest are loaded
+lazily so upgrading DSH does not force a full 500 MB JSONL parse before the
+panel opens.
+
 ## Architecture
 
 ```
@@ -298,7 +308,7 @@ alerts keep firing while the panel is closed.
 ## Development
 
 ```bash
-# Python engine + collection tests (547 tests)
+# Python engine + collection tests (549 tests)
 & "$env:DSH_HOME\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe" -m unittest discover -s plugins/market-monitor/python/tests -v
 
 # Host transport, tool formatting, locale, and real-sidecar integration tests
@@ -370,5 +380,3 @@ node --check src/host/tool.js
 - Collection is rate-governed and deliberately bounded; it is not a licensed
   market-data feed. Before using values in decisions, verify them against the
   provider and consider a licensed exchange/media subscription for production.
-
-

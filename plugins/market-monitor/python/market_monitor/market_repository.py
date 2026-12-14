@@ -18,6 +18,7 @@ without walking the market tree; it is rebuilt automatically when missing.
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import threading
@@ -27,6 +28,7 @@ from typing import Any, Iterable, Mapping
 
 from .jsonl_io import (
     append_many_jsonl,
+    market_code_dir,
     market_day_dir,
     points_path,
     read_jsonl,
@@ -86,6 +88,11 @@ class JsonlMarketRepository:
         self._market_lookup: dict[str, str] = {}
         self._index_rows: dict[tuple[str, str, str, str, str], dict[str, Any]] = {}
         self._index_appends = 0
+        # Bars are loaded per market/code so a large world-wide history does
+        # not block the API sidecar at startup. Global coverage queries call
+        # ``_ensure_all_loaded`` explicitly.
+        self._bars_loaded_all = self.memory
+        self._loaded_codes: set[tuple[str, str]] = set()
         self._index_path = (
             None if self.memory else state_path(self.root, "market", "index")
         )
@@ -166,25 +173,94 @@ class JsonlMarketRepository:
 
     def _load(self) -> None:
         if self._index_path is not None and self._index_path.is_file():
-            for record in read_jsonl(self._index_path):
-                key = self._index_key(record)
-                if record.get("_deleted"):
-                    self._index_rows.pop(key, None)
-                    if key[0] == "bar":
-                        self._bars.pop((key[1], key[2], key[3], key[4]), None)
-                    else:
-                        self._quotes.pop((key[1], key[2]), None)
-                    continue
-                record = dict(record)
-                record.setdefault("market", key[1])
-                self._index_rows[key] = record
-                if key[0] == "quote":
-                    self._remember_quote(record)
-                else:
-                    self._remember_bar(record)
+            # The index is an auxiliary manifest, not the market data itself.
+            # Parse only the small quote section at startup; bars are opened by
+            # their market/code when a chart or collector asks for them.
+            with self._index_path.open("r", encoding="utf-8") as handle:
+                for line in handle:
+                    if '"kind":"quote"' not in line and '"kind": "quote"' not in line:
+                        continue
+                    try:
+                        record = json.loads(line)
+                    except ValueError:
+                        continue
+                    self._apply_index_record(record)
             return
         self._scan_market_tree()
+        self._bars_loaded_all = True
         self._rebuild_index()
+
+    def _apply_index_record(self, record: Mapping[str, Any]) -> None:
+        key = self._index_key(record)
+        if record.get("_deleted"):
+            self._index_rows.pop(key, None)
+            if key[0] == "bar":
+                self._bars.pop((key[1], key[2], key[3], key[4]), None)
+            else:
+                self._quotes.pop((key[1], key[2]), None)
+            return
+        row = dict(record)
+        row.setdefault("market", key[1])
+        self._index_rows[key] = row
+        if key[0] == "quote":
+            self._remember_quote(row)
+        else:
+            self._remember_bar(row)
+
+    def _ensure_code_loaded(self, market: str, code: str) -> None:
+        """Load every bar/quote row for one market/code from its day files."""
+        if self._bars_loaded_all:
+            return
+        if (market, code) in self._loaded_codes:
+            return
+        with self._lock:
+            if self._bars_loaded_all or (market, code) in self._loaded_codes:
+                return
+            code_dir = market_code_dir(self.root, market, code)
+            if code_dir.is_dir():
+                for day_dir in code_dir.iterdir():
+                    if not day_dir.is_dir():
+                        continue
+                    for name, kind in (
+                        ("points.jsonl", "points"),
+                        ("realtime.jsonl", "realtime"),
+                    ):
+                        path = day_dir / name
+                        if not path.is_file():
+                            continue
+                        for record in read_jsonl(path):
+                            row = dict(record)
+                            row.setdefault("market", market)
+                            row.setdefault("code", code)
+                            row.setdefault("series_id", row.get("code"))
+                            if row.get("type") == "quote":
+                                self._remember_quote(row)
+                            else:
+                                row.setdefault(
+                                    "interval", "1d" if kind == "points" else "5m"
+                                )
+                                self._remember_bar(row)
+                    self._day_files.setdefault((market, code), set()).add(day_dir.name)
+            self._loaded_codes.add((market, code))
+
+    def _ensure_all_loaded(self) -> None:
+        """Materialize the full bar manifest for global coverage queries."""
+        if self._bars_loaded_all:
+            return
+        with self._lock:
+            if self._bars_loaded_all:
+                return
+            if self._index_path is not None and self._index_path.is_file():
+                for record in read_jsonl(self._index_path):
+                    self._apply_index_record(record)
+            else:
+                self._scan_market_tree()
+            self._bars_loaded_all = True
+            self._loaded_codes.clear()
+
+    def ensure_all_loaded(self) -> None:
+        """Load every bar once for bulk collection and coverage workloads."""
+        self._ensure_all_loaded()
 
     def _scan_market_tree(self) -> None:
         markets_root = self.root / "markets"
@@ -245,7 +321,7 @@ class JsonlMarketRepository:
             else:
                 self._index_rows[key] = dict(record)
         self._index_appends += len(records)
-        if self._index_appends > 20000:
+        if self._index_appends > 20000 and self._bars_loaded_all:
             self._rebuild_index()
 
     @staticmethod
@@ -309,6 +385,7 @@ class JsonlMarketRepository:
 
     def has_bars(self, identity: str, interval: str | None = None) -> bool:
         market, code = self._locate(identity)
+        self._ensure_code_loaded(market, code)
         with self._lock:
             return any(
                 key[0] == market and key[1] == code
@@ -329,6 +406,7 @@ class JsonlMarketRepository:
         derived_market, target_code = self._locate(series_id, code)
         if market:
             derived_market = safe_market(market)
+        self._ensure_code_loaded(derived_market, target_code)
         prepared: list[dict[str, Any]] = []
         for raw in rows:
             row = dict(raw)
@@ -390,6 +468,7 @@ class JsonlMarketRepository:
         derived_market, target_code = self._locate(series_id, code)
         if market:
             derived_market = safe_market(market)
+        self._ensure_code_loaded(derived_market, target_code)
         with self._lock:
             removed = [
                 dict(row) for (bar_market, bar_code, bar_interval, _ts), row in self._bars.items()
@@ -455,6 +534,7 @@ class JsonlMarketRepository:
         self, identity: str, interval: str, limit: int | None = None,
     ) -> list[dict[str, Any]]:
         market, code = self._locate(identity)
+        self._ensure_code_loaded(market, code)
         with self._lock:
             rows = [
                 dict(row) for key, row in self._bars.items()
@@ -477,6 +557,7 @@ class JsonlMarketRepository:
         if self.memory:
             return self.get_bars(identity, interval, limit)
         market, code = self._locate(identity)
+        self._ensure_code_loaded(market, code)
         rows: dict[str, dict[str, Any]] = {}
         for day in sorted(self._day_files.get((market, code), set())):
             path = (
@@ -520,6 +601,7 @@ class JsonlMarketRepository:
         }
 
     def bar_coverage_since(self, since: str, interval: str = "1d") -> dict[str, dict[str, Any]]:
+        self._ensure_all_loaded()
         with self._lock:
             snapshot = [dict(row) for row in self._bars.values()]
         coverage: dict[str, dict[str, Any]] = {}
@@ -537,6 +619,7 @@ class JsonlMarketRepository:
         return coverage
 
     def latest_bar_map(self, interval: str = "1d") -> dict[str, str]:
+        self._ensure_all_loaded()
         with self._lock:
             snapshot = [dict(row) for row in self._bars.values()]
         latest: dict[str, str] = {}
@@ -551,6 +634,7 @@ class JsonlMarketRepository:
 
     def delete_bar(self, identity: str, interval: str, ts: str) -> int:
         market, code = self._locate(identity)
+        self._ensure_code_loaded(market, code)
         key = (market, code, interval, str(ts))
         with self._lock:
             row = self._bars.pop(key, None)
@@ -577,6 +661,7 @@ class JsonlMarketRepository:
         derived_market, target_code = self._locate(identity, code)
         if market:
             derived_market = safe_market(market)
+        self._ensure_code_loaded(derived_market, target_code)
         row = dict(record)
         row.update({
             "type": "quote",
@@ -594,12 +679,20 @@ class JsonlMarketRepository:
 
     def get_quote(self, identity: str) -> dict[str, Any] | None:
         location = self._locate(identity)
+        if location not in self._quotes:
+            self._ensure_code_loaded(location[0], location[1])
         with self._lock:
             row = self._quotes.get(location)
             return dict(row) if row else None
 
+    def latest_quotes(self) -> dict[tuple[str, str], dict[str, Any]]:
+        """Return a copy of the latest quote per market/code."""
+        with self._lock:
+            return {key: dict(row) for key, row in self._quotes.items()}
+
     def delete_quote(self, identity: str) -> int:
         location = self._locate(identity)
+        self._ensure_code_loaded(location[0], location[1])
         with self._lock:
             row = self._quotes.pop(location, None)
             if row:

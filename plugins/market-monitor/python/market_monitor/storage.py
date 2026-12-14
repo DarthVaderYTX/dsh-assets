@@ -17,6 +17,7 @@ advisory file locks so the layout works on Windows, macOS and Linux.
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 import time
@@ -253,9 +254,26 @@ def _jsonl_stats(root: Path) -> dict[str, Any]:
     return {"files": files, "bytes": total, "exists": root.is_dir()}
 
 
-def storage_info(data_dir: str | os.PathLike[str]) -> dict[str, Any]:
-    """Return platform-neutral JSONL storage diagnostics for the Data API."""
+def storage_info(
+    data_dir: str | os.PathLike[str], *, refresh: bool = False,
+) -> dict[str, Any]:
+    """Return platform-neutral JSONL storage diagnostics for the Data API.
+
+    Counting every market file is expensive once the warehouse grows. The
+    result is cached for a day under ``state/cache``; a missing or stale cache
+    falls back to a fresh scan.
+    """
     storage = layout(data_dir)
+    cache_path = storage.cache_dir / "storage_stats.jsonl"
+    if not refresh and cache_path.is_file():
+        try:
+            age = time.time() - cache_path.stat().st_mtime
+            if age < 86400:
+                cached = json.loads(cache_path.read_text(encoding="utf-8"))
+                if isinstance(cached, dict) and cached.get("format") == "jsonl":
+                    return cached
+        except (OSError, ValueError):
+            pass
     partitions = storage.market_dirs()
     market_files = 0
     market_bytes = 0
@@ -263,7 +281,7 @@ def storage_info(data_dir: str | os.PathLike[str]) -> dict[str, Any]:
         stats = _jsonl_stats(partition)
         market_files += int(stats["files"])
         market_bytes += int(stats["bytes"])
-    return {
+    payload = {
         "format": "jsonl",
         "platform": sys.platform,
         "os_name": os.name,
@@ -287,6 +305,11 @@ def storage_info(data_dir: str | os.PathLike[str]) -> dict[str, Any]:
             "lock_file": storage.lock_file.is_file(),
         },
     }
+    try:
+        atomic_write_text(cache_path, json.dumps(payload, ensure_ascii=False))
+    except OSError:
+        pass
+    return payload
 
 
 __all__ = [
