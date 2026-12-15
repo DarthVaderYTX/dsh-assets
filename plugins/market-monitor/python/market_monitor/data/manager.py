@@ -188,12 +188,14 @@ class MarketDataManager:
                 if grace and self._stop.wait(grace):
                     break
                 try:
-                    # Bulk collection needs the full bar manifest. Do it after
-                    # the grace period so panel/API startup is not competing
-                    # with a large historical dataset.
-                    self.warehouse.ensure_market_index()
+                    rescheduled = self.runner.normalize_overdue()
+                    if rescheduled:
+                        self.logger.info(
+                            "rescheduled overdue collection jobs: %s",
+                            ", ".join(rescheduled),
+                        )
                 except Exception:  # pragma: no cover - defensive
-                    self.logger.exception("could not load market index")
+                    self.logger.exception("could not normalize overdue jobs")
                 first_cycle = False
             try:
                 results = self.runner.run_due(

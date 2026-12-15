@@ -828,6 +828,8 @@ class JsonlWarehouse:
             try:
                 with path.open("r", encoding="utf-8") as handle:
                     for line_no, line in enumerate(handle):
+                        if line_no and line_no % 200 == 0:
+                            time.sleep(0)
                         line = line.strip()
                         if not line:
                             continue
@@ -867,6 +869,8 @@ class JsonlWarehouse:
                     "w", encoding="utf-8",
                 ) as target:
                     for line_no, line in enumerate(source):
+                        if line_no and line_no % 200 == 0:
+                            time.sleep(0)
                         stripped = line.strip()
                         if not stripped:
                             continue

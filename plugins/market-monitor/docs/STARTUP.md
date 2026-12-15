@@ -33,11 +33,14 @@ watchlist as the engine startup. It has three separate costs:
 - Warehouse tables are opened lazily. In particular, `raw_document` (fetched
   news bodies) is not parsed just to start the API.
 - The bar manifest is loaded per market/code for charts. Bulk collection and
-  coverage queries explicitly materialize the full manifest; the collection
-  layer attaches shortly after startup, then waits a 30 second startup grace
-  before loading bulk history and running due jobs.
+  coverage queries materialize the full manifest only when one of those jobs
+  actually needs it. The collection layer attaches shortly after startup, then
+  waits a 30 second startup grace before running due jobs.
 - The background loop runs at most one due job per cycle and prioritizes live
-  quotes/news over history backfill and maintenance. Heavy maintenance is
+  quotes/news over history backfill and maintenance. At the first cycle,
+  badly overdue jobs are rescheduled by their normal interval instead of
+  replaying a multi-day backlog; explicit `data_ingest` still forces a job.
+  Heavy maintenance is
   deferred and raw-document pruning streams the append log instead of loading
   every fetched body into memory.
 - The one-time legacy synthetic-cache purge is recorded as

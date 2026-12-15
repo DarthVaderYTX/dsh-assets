@@ -429,6 +429,15 @@ class RunnerTests(unittest.TestCase):
         results = self.runner.run_due()
         self.assertEqual(len(results), 2)
 
+    def test_overdue_job_is_rescheduled_at_startup(self) -> None:
+        self.runner.run("job-ok", force=True)
+        self.warehouse.update_job(
+            "job-ok", next_due_at="2026-01-01T00:00:00Z",
+        )
+        changed = self.runner.normalize_overdue()
+        self.assertIn("job-ok", changed)
+        self.assertFalse(self.runner.is_due("job-ok"))
+
     def test_unknown_job_raises(self) -> None:
         with self.assertRaises(Exception) as caught:
             self.runner.run("missing", force=True)

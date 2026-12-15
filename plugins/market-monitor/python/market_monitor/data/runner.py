@@ -52,6 +52,16 @@ _JOB_PRIORITY: dict[str, int] = {
     "maintenance:prune": 99,
 }
 
+#: Quote jobs are cheap and should keep their normal cadence even after a
+#: period where the sidecar was offline. Everything else is rescheduled when it
+#: is badly overdue instead of replaying a multi-day backlog all at once.
+_BACKLOG_EXEMPT = frozenset({
+    "market:live",
+    "china:quotes",
+    "china:commodity:quotes",
+    "market:backup:quotes",
+})
+
 
 @dataclass
 class JobSpec:
@@ -222,6 +232,40 @@ class IngestionRunner:
             if limit is not None and len(results) >= limit:
                 break
         return results
+
+    def normalize_overdue(self) -> list[str]:
+        """Reschedule badly overdue jobs instead of replaying a backlog at boot.
+
+        A job whose next-due time is more than one hour (or two intervals)
+        behind is moved to ``now + interval``. This keeps a plugin that was
+        disabled for days from launching history backfills and maintenance at
+        the same time as the panel. Quote jobs are exempt so live prices stay
+        current. Explicit ``run``/``data_ingest`` calls still force a job.
+        """
+        now = float(self._now())
+        changed: list[str] = []
+        for spec in self.specs():
+            if spec.job_id in _BACKLOG_EXEMPT:
+                continue
+            row = self.warehouse.get_job(spec.job_id)
+            if row is None or not bool(row.get("enabled", 1)):
+                continue
+            next_due = str(row.get("next_due_at") or "")
+            if not next_due:
+                continue
+            try:
+                due_epoch = _iso_epoch(next_due)
+            except ValueError:
+                continue
+            interval = max(60, int(spec.interval_s))
+            if due_epoch >= now - max(3600.0, float(interval) * 2.0):
+                continue
+            self.warehouse.update_job(
+                spec.job_id,
+                next_due_at=to_iso(now + float(interval)),
+            )
+            changed.append(spec.job_id)
+        return changed
 
     # --------------------------------------------------------------- schedule
 
