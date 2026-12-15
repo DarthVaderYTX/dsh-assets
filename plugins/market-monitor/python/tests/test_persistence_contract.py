@@ -76,6 +76,9 @@ class PersistenceContractTests(unittest.TestCase):
 
     def test_snapshot_renders_from_disk_after_a_provider_outage(self) -> None:
         first = self._service()
+        # Snapshot indicators are local-only; warm the daily bars as the chart
+        # or background collector would before checking the outage path.
+        first.history("AAPL", "1Y")
         first.snapshot(symbols=["AAPL"])
         first.close()
 

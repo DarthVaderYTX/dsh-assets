@@ -1070,7 +1070,13 @@ window.__ModuleLoader__.load({
       settings: () => request('/v1/settings'),
       watchlist: () => request('/v1/watchlist'),
       catalog: (q) => request(`/v1/catalog?q=${encodeURIComponent(q)}&limit=24`),
-      snapshot: (symbols) => request(`/v1/snapshot${symbols && symbols.length > 0 ? `?symbols=${encodeURIComponent(symbols.join(','))}` : ''}`),
+      snapshot: (symbols, refresh = true) => {
+        const params = new URLSearchParams();
+        if (symbols && symbols.length > 0) params.set('symbols', symbols.join(','));
+        if (!refresh) params.set('refresh', '0');
+        const query = params.toString();
+        return request(`/v1/snapshot${query ? `?${query}` : ''}`);
+      },
       history: (symbol, range) => request(`/v1/history/${encodeURIComponent(symbol)}?range=${encodeURIComponent(range)}&overlays=1`),
       analysis: (symbol) => request(`/v1/analysis/${encodeURIComponent(symbol)}`),
       screener: (preset, limit) => request(`/v1/screener?preset=${encodeURIComponent(preset)}&limit=${limit}`),
@@ -2994,7 +3000,7 @@ window.__ModuleLoader__.load({
             api.meta(),
             api.settings(),
             api.watchlist(),
-            api.snapshot(),
+            api.snapshot(undefined, false),
           ]);
           setMeta(metaPayload);
           setSettings(settingsPayload);
@@ -3005,6 +3011,21 @@ window.__ModuleLoader__.load({
           setSelected((current) => current ?? first);
           setEngineOnline(true);
           setPhase('ready');
+          // The panel is usable immediately from persisted real quotes.
+          // Refresh the network copy after paint and update the same view.
+          void api.sync().then(async () => {
+            try {
+              const [freshSnapshot, freshMeta] = await Promise.all([
+                api.snapshot(undefined, false),
+                api.meta(),
+              ]);
+              setSnapshot(freshSnapshot);
+              setLastSync(freshSnapshot?.as_of ?? null);
+              setMeta(freshMeta);
+            } catch {
+              // Keep the persisted view; the next background poll retries.
+            }
+          }).catch(() => {});
           void Promise.all([
             api.alerts(),
             api.events(20),
@@ -3060,7 +3081,7 @@ window.__ModuleLoader__.load({
         polling.current = true;
         try {
           const [snapshotPayload, eventsPayload, metaPayload] = await Promise.all([
-            api.snapshot(),
+            api.snapshot(undefined, false),
             api.events(20),
             api.meta(),
           ]);

@@ -24,6 +24,34 @@ LOGGER = logging.getLogger("market_monitor.data.runner")
 #: Handler contract: return counters for the run, or None for a no-op.
 JobHandler = Callable[[CollectContext], dict[str, Any] | None]
 
+#: Lightweight/user-visible jobs run before history and maintenance work when
+#: the sidecar starts with a backlog.  The collection loop can additionally
+#: cap the number of due jobs per cycle.
+_JOB_PRIORITY: dict[str, int] = {
+    "market:live": 0,
+    "china:quotes": 1,
+    "china:commodity:quotes": 2,
+    "market:backup:quotes": 3,
+    "news:rss": 4,
+    "news:link": 5,
+    "company:profile": 6,
+    "backfill:recent": 10,
+    "market:intraday": 11,
+    "china:eod": 12,
+    "china:commodity:eod": 13,
+    "market:eod": 14,
+    "market:backup:eod": 15,
+    "index:daily": 16,
+    "commodity:daily": 17,
+    "company:index": 18,
+    "china:index": 19,
+    "backfill:annual": 20,
+    "reference:seed": 21,
+    "reference:us": 22,
+    "news:content": 23,
+    "maintenance:prune": 99,
+}
+
 
 @dataclass
 class JobSpec:
@@ -166,10 +194,21 @@ class IngestionRunner:
                 self._finish(job_id, spec, result)
             lock.release()
 
-    def run_due(self, *, dry_run: bool = False) -> list[IngestResult]:
-        """Run every enabled job whose schedule is due, in registration order."""
+    def run_due(
+        self, *, dry_run: bool = False, max_jobs: int | None = None,
+    ) -> list[IngestResult]:
+        """Run due enabled jobs, prioritizing lightweight work.
+
+        ``max_jobs`` lets the background loop process a backlog one job at a
+        time instead of starting every overdue collector in one cycle.
+        """
         results: list[IngestResult] = []
-        for spec in self.specs():
+        specs = sorted(
+            self.specs(),
+            key=lambda spec: (_JOB_PRIORITY.get(spec.job_id, 50), spec.job_id),
+        )
+        limit = int(max_jobs) if max_jobs is not None else None
+        for spec in specs:
             if not spec.enabled or spec.handler is None:
                 continue
             if not self.is_due(spec.job_id):
@@ -180,6 +219,8 @@ class IngestionRunner:
                 self.logger.info("job %s already running; skipping this cycle", spec.job_id)
             except Exception as error:  # noqa: BLE001 - keep the loop alive
                 self.logger.warning("could not start job %s: %s", spec.job_id, error)
+            if limit is not None and len(results) >= limit:
+                break
         return results
 
     # --------------------------------------------------------------- schedule

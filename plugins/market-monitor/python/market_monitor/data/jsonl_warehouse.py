@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import threading
 import time
@@ -774,8 +775,16 @@ class JsonlWarehouse:
         return dict(row) if row is not None else None
 
     def prune_raw_documents(self, keep_days: float = 7, max_rows: int = 2000) -> int:
-        """Drop old or excess raw documents; returns expired-row count."""
+        """Drop old or excess raw documents; returns expired-row count.
+
+        The on-disk table can hold hundreds of megabytes of fetched bodies.
+        Stream the append log twice (metadata pass, compaction pass) instead of
+        materializing every body in memory. In-memory warehouses retain the
+        small table implementation below.
+        """
         cutoff = self._days_ago_iso(keep_days)
+        if self._root is not None:
+            return self._prune_raw_documents_stream(keep_days, max_rows, cutoff)
         with self._lock:
             table = self._table("raw_document")
             rows = table.all()
@@ -804,6 +813,80 @@ class JsonlWarehouse:
                     self._delete_many("raw_document", excess)
             if removed or excess_removed:
                 table.compact()
+        return removed
+
+    def _prune_raw_documents_stream(
+        self, keep_days: float, max_rows: int, cutoff: str,
+    ) -> int:
+        path = state_path(self._root, "warehouse", "raw_document")  # type: ignore[arg-type]
+        if not path.is_file():
+            return 0
+        with self._lock:
+            latest_line: dict[tuple[Any, Any], int] = {}
+            latest_ts: dict[tuple[Any, Any], str] = {}
+            deleted: set[tuple[Any, Any]] = set()
+            try:
+                with path.open("r", encoding="utf-8") as handle:
+                    for line_no, line in enumerate(handle):
+                        line = line.strip()
+                        if not line:
+                            continue
+                        try:
+                            record = json.loads(line)
+                        except ValueError:
+                            continue
+                        key = (record.get("source_id"), record.get("url"))
+                        if record.get("_deleted"):
+                            latest_line.pop(key, None)
+                            latest_ts.pop(key, None)
+                            deleted.add(key)
+                            continue
+                        deleted.discard(key)
+                        latest_line[key] = line_no
+                        fetched = record.get("fetched_at")
+                        latest_ts[key] = str(fetched) if isinstance(fetched, str) else ""
+            except OSError:
+                return 0
+            live = {key: ts for key, ts in latest_ts.items() if key not in deleted}
+            expired = {key for key, ts in live.items() if ts and ts < cutoff}
+            remaining = {key: ts for key, ts in live.items() if key not in expired}
+            excess: set[tuple[Any, Any]] = set()
+            limit = int(max_rows)
+            if limit >= 0:
+                ordered = sorted(
+                    remaining, key=lambda key: _number_text(remaining[key]), reverse=True,
+                )
+                excess = set(ordered[limit:])
+            removed = len(expired)
+            drop = expired | excess
+            if not drop and not deleted:
+                return removed
+            temp = path.with_name(path.name + ".prune.tmp")
+            try:
+                with path.open("r", encoding="utf-8") as source, temp.open(
+                    "w", encoding="utf-8",
+                ) as target:
+                    for line_no, line in enumerate(source):
+                        stripped = line.strip()
+                        if not stripped:
+                            continue
+                        try:
+                            record = json.loads(stripped)
+                        except ValueError:
+                            continue
+                        key = (record.get("source_id"), record.get("url"))
+                        if latest_line.get(key) != line_no or key in drop:
+                            continue
+                        target.write(stripped + "\n")
+                os.replace(temp, path)
+            except OSError:
+                try:
+                    temp.unlink(missing_ok=True)
+                except OSError:
+                    pass
+                return removed
+            if self._tables.is_loaded("raw_document"):
+                self._table("raw_document").reload()
         return removed
 
     # ------------------------------------------------------------------ jobs

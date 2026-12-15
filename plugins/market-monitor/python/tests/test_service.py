@@ -252,6 +252,9 @@ class SnapshotAnalysisTests(ServiceTestCase):
     """Snapshot/analysis contracts including null-safety and overlays."""
 
     def test_snapshot_contract(self) -> None:
+        # Snapshot indicators are local-only by design; warm the local daily
+        # history first (as the chart/background collector would).
+        self.service.history("AAPL", "1Y")
         payload = self.service.snapshot()
         self.assertEqual(payload["provider"], "synthetic")
         self.assertFalse(payload["stale"])

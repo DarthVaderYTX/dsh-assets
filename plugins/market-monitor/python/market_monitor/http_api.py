@@ -414,7 +414,11 @@ class MarketMonitorRequestHandler(BaseHTTPRequestHandler):
 
     def _handle_snapshot(self, match: re.Match[str], query: Mapping[str, list[str]], body: Any) -> Any:
         """GET /api/v1/snapshot."""
-        return self.server.service.snapshot(_first(query, "symbols"))  # type: ignore[attr-defined]
+        refresh = _optional_bool_query(query, "refresh")
+        return self.server.service.snapshot(  # type: ignore[attr-defined]
+            _first(query, "symbols"),
+            local_only=refresh is False,
+        )
 
     def _handle_sync(self, match: re.Match[str], query: Mapping[str, list[str]], body: Any) -> Any:
         """POST /api/v1/sync."""

@@ -21,6 +21,10 @@ watchlist as the engine startup. It has three separate costs:
 - The panel renders after meta/settings/watchlist/snapshot. Alerts, events,
   portfolio and host diagnostics are loaded immediately afterwards and do not
   hold the boot screen.
+- The browser boot snapshot is **cache-first**: it returns the persisted real
+  quotes immediately and starts a background sync after paint. Sparkline/RSI
+  values come only from persisted daily bars; a snapshot never performs a
+  provider history request per watchlist symbol.
 - The sidecar does not wait for an automatic Yahoo probe during startup. The
   first quote/history request (or the collection layer) discovers availability;
   SDK/CLI callers keep the blocking probe with a 0.75 s timeout.
@@ -29,9 +33,13 @@ watchlist as the engine startup. It has three separate costs:
 - Warehouse tables are opened lazily. In particular, `raw_document` (fetched
   news bodies) is not parsed just to start the API.
 - The bar manifest is loaded per market/code for charts. Bulk collection and
-  coverage queries explicitly materialize the full manifest; that work starts
-  15 seconds after the sidecar handshake so the first panel is not competing
-  with a large historical dataset.
+  coverage queries explicitly materialize the full manifest; the collection
+  layer attaches shortly after startup, then waits a 30 second startup grace
+  before loading bulk history and running due jobs.
+- The background loop runs at most one due job per cycle and prioritizes live
+  quotes/news over history backfill and maintenance. Heavy maintenance is
+  deferred and raw-document pruning streams the append log instead of loading
+  every fetched body into memory.
 - The one-time legacy synthetic-cache purge is recorded as
   `synthetic_cache_purged`; subsequent starts do not rescan every bar for a
   purge that has already completed.

@@ -61,6 +61,8 @@ class MarketDataManager:
         self.logger = logger or LOGGER
         self.settings: dict[str, Any] = {
             "data_poll_seconds": 5.0,
+            "collection_startup_grace_s": 30.0,
+            "collection_jobs_per_cycle": 1,
             "live_max_series": 40,
             "eod_extra_instruments": 120,
             "eod_max_series_per_run": 120,
@@ -110,10 +112,6 @@ class MarketDataManager:
         if settings:
             self.settings.update({key: value for key, value in settings.items() if value is not None})
         self.warehouse = DataWarehouse(self.data_dir, now_fn=self._now)
-        # Collection jobs perform global coverage and bulk series reads. Load
-        # the bar manifest once here instead of letting each per-series lookup
-        # re-scan the market tree.
-        self.warehouse.ensure_market_index()
         self.governor = RateGovernor(self.warehouse, now_fn=self._now)
         self.governor.register(SOURCE_SPECS)
         self.http = PoliteHttpClient(self.warehouse, self.governor, now_fn=self._now)
@@ -180,9 +178,27 @@ class MarketDataManager:
 
     def _loop(self) -> None:
         """Run due jobs until stopped; never dies on a single failure."""
+        first_cycle = True
         while not self._stop.is_set():
+            if first_cycle:
+                grace = max(
+                    0.0,
+                    float(self.settings.get("collection_startup_grace_s", 30.0)),
+                )
+                if grace and self._stop.wait(grace):
+                    break
+                try:
+                    # Bulk collection needs the full bar manifest. Do it after
+                    # the grace period so panel/API startup is not competing
+                    # with a large historical dataset.
+                    self.warehouse.ensure_market_index()
+                except Exception:  # pragma: no cover - defensive
+                    self.logger.exception("could not load market index")
+                first_cycle = False
             try:
-                results = self.runner.run_due()
+                results = self.runner.run_due(
+                    max_jobs=max(1, int(self.settings.get("collection_jobs_per_cycle", 1))),
+                )
                 self._last_cycle = {
                     "at": self.runner.now_iso(),
                     "jobs": [result.to_dict() for result in results],

@@ -847,7 +847,9 @@ class MarketMonitorService:
                 f"could not persist quote for {symbol}: {error}"
             ) from error
 
-    def _get_quote(self, symbol: str, force: bool = False) -> dict[str, Any]:
+    def _get_quote(
+        self, symbol: str, force: bool = False, *, local_only: bool = False,
+    ) -> dict[str, Any]:
         """Return a persisted quote, refreshing through the cache TTL.
 
         The read path is disk-first: a fresh row from ``quote_cache`` is served
@@ -861,12 +863,30 @@ class MarketMonitorService:
             quote = dict(persisted["quote"])
             source = str(quote.get("source") or "")
             allowed_sources = {self._provider.name, "cache", ""}
-            if source not in allowed_sources and self._provider.name in ("synthetic", "yahoo"):
+            if (
+                not local_only
+                and source not in allowed_sources
+                and self._provider.name in ("synthetic", "yahoo")
+            ):
                 # Do not serve a quote from a different provider than the
                 # active chart source (e.g. an old Sina quote while the
                 # synthetic provider is active): that is what made the same
                 # day disagree across windows.
                 persisted = None
+        if persisted is not None and local_only:
+            quote = dict(persisted["quote"])
+            age = now - float(persisted["updated_at"])
+            if age >= self._quote_ttl():
+                quote["stale"] = True
+                quote.setdefault("source", "cache")
+            with self._lock:
+                self._quotes[symbol] = (quote, persisted["updated_at"])
+            return dict(quote)
+        if local_only:
+            derived = self._quote_from_stored_bars(symbol)
+            if derived is not None:
+                return derived
+            return self._local_missing_quote(symbol)
         if (
             persisted is not None
             and not force
@@ -884,6 +904,31 @@ class MarketMonitorService:
         with self._lock:
             self._quotes[symbol] = (dict(stored["quote"]), stored["updated_at"])
         return dict(stored["quote"])
+
+    def _local_missing_quote(self, symbol: str) -> dict[str, Any]:
+        """A local-only placeholder when no persisted quote exists yet."""
+        stored = self._store.get_instrument(symbol)
+        metadata = self._instrument_metadata(symbol, stored)
+        return {
+            "symbol": symbol,
+            "name": metadata["name"],
+            "exchange": metadata["exchange"],
+            "type": metadata["type"],
+            "sector": metadata["sector"],
+            "currency": metadata["currency"],
+            "price": None,
+            "prev_close": None,
+            "change": None,
+            "change_pct": None,
+            "open": None,
+            "high": None,
+            "low": None,
+            "volume": None,
+            "market_state": "unknown",
+            "as_of": "",
+            "source": "cache",
+            "stale": True,
+        }
 
     def quote(self, symbol: str) -> dict[str, Any]:
         """Return one quote (``404`` when the symbol is unknown)."""
@@ -1677,12 +1722,27 @@ class MarketMonitorService:
         result["as_of"] = quote.get("as_of") or self._iso()
         return result
 
+    def _local_daily_bars(self, symbol: str) -> list[dict[str, Any]]:
+        """Read daily bars for snapshot indicators without any network call."""
+        try:
+            bars, _ = self._stored_daily_bars(symbol, ANALYSIS_DAILY_BARS)
+        except Exception:  # pragma: no cover - read failure degrades to empty
+            LOGGER.warning("could not read local daily bars for %s", symbol)
+            return []
+        return self._filter_listing_bars(symbol, bars)
+
     def _snapshot_entry(
-        self, symbol: str, *, force: bool = False
+        self,
+        symbol: str,
+        *,
+        force: bool = False,
+        local_only: bool = False,
     ) -> tuple[dict[str, Any], bool]:
         """Return one snapshot quote entry and its staleness flag."""
-        quote = self._get_quote(symbol, force=force)
-        bars = self._daily_bars_safe(symbol)
+        quote = self._get_quote(symbol, force=force, local_only=local_only)
+        # Sparklines/RSI are advisory; a snapshot must not issue a provider
+        # history request for every watchlist symbol during startup.
+        bars = self._local_daily_bars(symbol)
         closes = [
             value
             for value in (_num(bar.get("c")) for bar in bars)
@@ -1696,14 +1756,19 @@ class MarketMonitorService:
         return entry, bool(quote.get("stale"))
 
     def snapshot(
-        self, symbols: str | Iterable[str] | None = None
+        self,
+        symbols: str | Iterable[str] | None = None,
+        *,
+        local_only: bool = False,
     ) -> dict[str, Any]:
         """Return quote entries (with ``spark``/``rsi14``/``trend``) for symbols."""
         selected = self._resolve_symbols(symbols)
         quotes: list[dict[str, Any]] = []
         stale = False
         for symbol in selected:
-            entry, entry_stale = self._snapshot_entry(symbol)
+            entry, entry_stale = self._snapshot_entry(
+                symbol, local_only=local_only,
+            )
             quotes.append(entry)
             stale = stale or entry_stale
         return {
@@ -1711,7 +1776,8 @@ class MarketMonitorService:
             "as_of": self._iso(),
             "provider": self._provider.name,
             "degraded": self._degraded,
-            "stale": stale,
+            "stale": bool(stale or local_only),
+            "cached": bool(local_only),
         }
 
     # ------------------------------------------------------------------

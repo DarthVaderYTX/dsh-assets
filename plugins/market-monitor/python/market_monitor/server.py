@@ -283,7 +283,7 @@ def _serve_with_lock(args: argparse.Namespace) -> int:
                     # Give the browser its first panel before bulk collection
                     # starts scanning/loading the warehouse. The delay is
                     # cancelled immediately by sidecar shutdown.
-                    if shutdown_event.wait(15.0):
+                    if shutdown_event.wait(3.0):
                         return
                     from .data.manager import MarketDataManager
 
