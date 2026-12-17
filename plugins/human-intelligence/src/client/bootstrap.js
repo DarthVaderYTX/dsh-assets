@@ -11,7 +11,7 @@ const REGISTRY = createRegistry({
   modalityFactories: [
     {
       factory: createTextModality,
-      tasks: [createTextClassificationTask, createTextEntityTask, createTextRatingTask, createTextRankingTask],
+      tasks: [createTextClassificationTask, createTextEntityTask, createTextRankingTask],
     },
     {
       factory: createImageModality,

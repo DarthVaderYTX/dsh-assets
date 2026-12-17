@@ -1501,7 +1501,6 @@ body[data-ds-dark-theme] .hi-root {
 .hi-tool-icon { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex: 0 0 auto; border-radius: 9px; background: color-mix(in srgb, var(--hi-tool-color, var(--dsw-alias-brand-primary)) 11%, transparent); color: var(--hi-tool-color, var(--dsw-alias-brand-primary)); }
 .hi-tool-icon.is-text-classification { --hi-tool-color: #2563eb; }
 .hi-tool-icon.is-text-entity { --hi-tool-color: #7c3aed; }
-.hi-tool-icon.is-text-rating { --hi-tool-color: #d97706; }
 .hi-tool-icon.is-text-ranking { --hi-tool-color: #0d9488; }
 .hi-tool-icon.is-image-classification { --hi-tool-color: #db2777; }
 .hi-tool-icon.is-image-bbox { --hi-tool-color: #ea580c; }
@@ -1813,11 +1812,6 @@ body[data-ds-dark-theme] .hi-root {
 .hi-segment-row .hi-segment-range { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; color: var(--dsw-alias-label-secondary); white-space: nowrap; }
 .hi-segment-row .hi-select { width: 120px; height: 28px; padding: 2px 6px; font-size: 11px; }
 .hi-segment-list { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; }
-.hi-rating-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.hi-rating-btn { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 9px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-secondary); font-size: 14px; font-weight: 600; cursor: pointer; }
-.hi-rating-btn:hover { border-color: var(--dsw-alias-border-l2); color: var(--dsw-alias-label-primary); }
-.hi-rating-btn.is-selected { border-color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent); color: var(--dsw-alias-brand-primary); }
-.hi-rating-note { margin-top: 10px; }
 .hi-file-drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 26px 16px; border: 1px dashed var(--dsw-alias-border-l2); border-radius: 10px; background: var(--dsw-alias-bg-base); text-align: center; }
 .hi-file-drop .hi-icon { color: var(--dsw-alias-brand-primary); }
 .hi-file-drop strong { font-size: 13px; }
@@ -1877,11 +1871,61 @@ body[data-ds-dark-theme] .hi-root {
 // ── client/modalities/text/tasks/classification.js ──
 /* Text modality · classification task module. */
 const createTextClassificationTask = ({ h, React, ui }) => {
+  const DEFAULT_LABELS = ['正面', '负面', '中性'];
+
+  function isMultiple(options) {
+    const value = options && options.multiple;
+    return value === true || value === 'true' || value === 'multiple';
+  }
+
+  function labelsOf(value) {
+    if (!value || typeof value !== 'object') return [];
+    const output = [];
+    const source = Array.isArray(value.labels) ? value.labels : [];
+    for (const entry of source) {
+      if (typeof entry !== 'string') continue;
+      const label = entry.trim();
+      if (label !== '' && !output.includes(label)) output.push(label);
+    }
+    if (output.length > 0) return output;
+    if (typeof value.label === 'string' && value.label.trim() !== '') return [value.label.trim()];
+    return [];
+  }
+
+  function singleLabelOf(value) {
+    if (value && typeof value.label === 'string' && value.label.trim() !== '') return value.label.trim();
+    return labelsOf(value)[0] || '';
+  }
+
   function Editor(props) {
     const value = props.value && typeof props.value === 'object' ? props.value : {};
-    const labels = readStringList(props.options, 'labels', ['正面', '负面', '中性']);
-    const selected = typeof value.label === 'string' ? value.label : '';
+    const configured = readStringList(props.options, 'labels', DEFAULT_LABELS)
+      .map((label) => label.trim())
+      .filter(Boolean);
+    const labels = [...new Set(configured)];
+    const multiple = isMultiple(props.options);
+    const selected = multiple ? labelsOf(value) : [singleLabelOf(value)].filter(Boolean);
+    const available = labels.slice();
+    for (const label of labelsOf(value)) {
+      if (!available.includes(label)) available.push(label);
+    }
     const t = props.t;
+    const badge =
+      selected.length > 1 ? `${selected[0]} +${selected.length - 1}` : selected[0] || t('status.todo');
+
+    function choose(label) {
+      if (multiple) {
+        const next = selected.includes(label)
+          ? selected.filter((entry) => entry !== label)
+          : selected.concat(label);
+        const { label: _legacyLabel, ...rest } = value;
+        props.onChange({ ...rest, labels: next });
+        return;
+      }
+      const { labels: _legacyLabels, ...rest } = value;
+      props.onChange({ ...rest, label });
+    }
+
     return h(
       'div',
       { className: 'hi-task' },
@@ -1893,20 +1937,20 @@ const createTextClassificationTask = ({ h, React, ui }) => {
           'div',
           { className: 'hi-task-card-head' },
           h('h3', null, t('task.textClassification.choose')),
-          h(ui.Badge, { tone: selected ? 'brand' : undefined }, selected || t('status.todo')),
+          h(ui.Badge, { tone: selected.length ? 'brand' : undefined }, badge),
         ),
         h(
           'div',
           { className: 'hi-label-grid' },
-          labels.map((label) =>
+          available.map((label) =>
             h(
               'button',
               {
                 key: label,
                 type: 'button',
-                className: cx('hi-label', selected === label && 'is-selected'),
-                'aria-pressed': selected === label,
-                onClick: () => props.onChange({ ...value, label }),
+                className: cx('hi-label', selected.includes(label) && 'is-selected'),
+                'aria-pressed': selected.includes(label),
+                onClick: () => choose(label),
               },
               h('span', { className: 'hi-label-dot' }),
               label,
@@ -1926,19 +1970,27 @@ const createTextClassificationTask = ({ h, React, ui }) => {
     messages: {
       zh: {
         'task.textClassification.title': '文本分类',
-        'task.textClassification.description': '为每条文本从标签集中选择一个类别。',
+        'task.textClassification.description': '为每条文本从标签集中选择一个或多个类别。',
         'task.textClassification.choose': '选择分类标签',
         'task.textClassification.labels': '分类标签',
         'task.textClassification.labelsHint': '用逗号或换行分隔，例如：正面, 负面, 中性',
-        'task.textClassification.required': '请选择一个分类标签。',
+        'task.textClassification.mode': '选择方式',
+        'task.textClassification.modeHint': '单选只能选中一个标签；多选可以同时选中多个标签。',
+        'task.textClassification.single': '单选',
+        'task.textClassification.multiple': '多选',
+        'task.textClassification.required': '请至少选择一个分类标签。',
       },
       en: {
         'task.textClassification.title': 'Text Classification',
-        'task.textClassification.description': 'Assign one category from a configurable label set.',
-        'task.textClassification.choose': 'Choose a label',
+        'task.textClassification.description': 'Assign one or more categories from a configurable label set.',
+        'task.textClassification.choose': 'Choose labels',
         'task.textClassification.labels': 'Labels',
         'task.textClassification.labelsHint': 'Separate labels with commas or new lines, e.g. Positive, Negative, Neutral',
-        'task.textClassification.required': 'Choose a classification label.',
+        'task.textClassification.mode': 'Selection mode',
+        'task.textClassification.modeHint': 'Single allows one label; multiple allows several labels at once.',
+        'task.textClassification.single': 'Single',
+        'task.textClassification.multiple': 'Multiple',
+        'task.textClassification.required': 'Choose at least one classification label.',
       },
     },
     options: [
@@ -1947,16 +1999,28 @@ const createTextClassificationTask = ({ h, React, ui }) => {
         kind: 'tags',
         labelKey: 'task.textClassification.labels',
         hintKey: 'task.textClassification.labelsHint',
-        default: ['正面', '负面', '中性'],
+        default: DEFAULT_LABELS,
+      },
+      {
+        key: 'multiple',
+        kind: 'select',
+        labelKey: 'task.textClassification.mode',
+        hintKey: 'task.textClassification.modeHint',
+        choices: [
+          { value: 'single', labelKey: 'task.textClassification.single' },
+          { value: 'multiple', labelKey: 'task.textClassification.multiple' },
+        ],
+        default: 'single',
       },
     ],
-    initial: () => ({ label: '' }),
-    validate: (value) =>
-      value && typeof value.label === 'string' && value.label.trim() !== ''
-        ? null
-        : 'task.textClassification.required',
-    summary: (value) =>
-      value && typeof value.label === 'string' && value.label.trim() !== '' ? value.label : '—',
+    initial: (options) => (isMultiple(options) ? { labels: [] } : { label: '' }),
+    validate: (value, options) => {
+      if (isMultiple(options)) {
+        return labelsOf(value).length > 0 ? null : 'task.textClassification.required';
+      }
+      return singleLabelOf(value) !== '' ? null : 'task.textClassification.required';
+    },
+    summary: (value) => labelsOf(value).join(' / ') || '—',
     Editor,
   };
 };
@@ -2270,127 +2334,6 @@ const createTextEntityTask = ({ h, React, ui }) => {
   };
 };
 
-// ── client/modalities/text/tasks/rating.js ──
-/* Text modality · quality rating task module. */
-const createTextRatingTask = ({ h, React, ui }) => {
-  function Editor(props) {
-    const t = props.t;
-    const value = props.value && typeof props.value === 'object' ? props.value : {};
-    const scale = Number(props.options && props.options.scale) || 5;
-    const score = Number(value.score) || 0;
-    const note = typeof value.note === 'string' ? value.note : '';
-    return h(
-      'div',
-      { className: 'hi-task' },
-      h('div', { className: 'hi-text-item' }, props.item.text || ''),
-      h(
-        'div',
-        { className: 'hi-task-card' },
-        h(
-          'div',
-          { className: 'hi-task-card-head' },
-          h('h3', null, t('task.textRating.prompt')),
-          score > 0 ? h(ui.Badge, { tone: 'brand' }, `${score} / ${scale}`) : null,
-        ),
-        h(
-          'div',
-          { className: 'hi-rating-row' },
-          Array.from({ length: scale }, (_, offset) => offset + 1).map((candidate) =>
-            h(
-              'button',
-              {
-                key: candidate,
-                type: 'button',
-                className: cx('hi-rating-btn', score === candidate && 'is-selected'),
-                'aria-pressed': score === candidate,
-                onClick: () => props.onChange({ ...value, score: candidate, note }),
-              },
-              candidate,
-            ),
-          ),
-          score > 0
-            ? h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'hi-btn hi-btn-ghost hi-btn-sm',
-                  onClick: () => props.onChange({ ...value, score: 0, note }),
-                },
-                t('task.textRating.clear'),
-              )
-            : null,
-        ),
-        h(
-          'div',
-          { className: 'hi-field hi-rating-note' },
-          h('span', { className: 'hi-field-label' }, t('task.textRating.note')),
-          h('textarea', {
-            className: 'hi-textarea',
-            rows: 2,
-            value: note,
-            placeholder: t('task.textRating.notePlaceholder'),
-            onChange: (event) => props.onChange({ ...value, score, note: event.target.value }),
-          }),
-        ),
-      ),
-    );
-  }
-
-  return {
-    id: 'text-rating',
-    modality: 'text',
-    titleKey: 'task.textRating.title',
-    descriptionKey: 'task.textRating.description',
-    icon: 'star',
-    messages: {
-      zh: {
-        'task.textRating.title': '质量评分',
-        'task.textRating.description': '按设定量表为文本质量打分，并可补充备注。',
-        'task.textRating.scale': '评分量表',
-        'task.textRating.scaleHint': '选择最高分，评分按钮将从 1 到该分值。',
-        'task.textRating.prompt': '这条文本的质量如何？',
-        'task.textRating.clear': '清除',
-        'task.textRating.note': '备注',
-        'task.textRating.notePlaceholder': '可选：写下评分理由或需要复核的问题…',
-        'task.textRating.required': '请先选择一个分数。',
-      },
-      en: {
-        'task.textRating.title': 'Quality Rating',
-        'task.textRating.description': 'Score text quality on a configurable scale, with an optional note.',
-        'task.textRating.scale': 'Scale',
-        'task.textRating.scaleHint': 'The rating buttons run from 1 to this maximum.',
-        'task.textRating.prompt': 'How good is this text?',
-        'task.textRating.clear': 'Clear',
-        'task.textRating.note': 'Note',
-        'task.textRating.notePlaceholder': 'Optional: explain the score or flag something for review…',
-        'task.textRating.required': 'Choose a score first.',
-      },
-    },
-    options: [
-      {
-        key: 'scale',
-        kind: 'select',
-        labelKey: 'task.textRating.scale',
-        hintKey: 'task.textRating.scaleHint',
-        choices: [3, 5, 10],
-        default: 5,
-      },
-    ],
-    initial: () => ({ score: 0, note: '' }),
-    validate: (value, options) => {
-      const score = Number(value && value.score);
-      const scale = Number(options && options.scale) || 5;
-      return Number.isInteger(score) && score >= 1 && score <= scale ? null : 'task.textRating.required';
-    },
-    summary: (value, options) => {
-      const score = Number(value && value.score) || 0;
-      const scale = Number(options && options.scale) || 5;
-      return score > 0 ? `${score} / ${scale}` : '—';
-    },
-    Editor,
-  };
-};
-
 // ── client/modalities/text/tasks/ranking.js ──
 /* Text modality · web page ranking task module. */
 const createTextRankingTask = ({ h, React, ui }) => {
@@ -2551,6 +2494,25 @@ const createTextRankingTask = ({ h, React, ui }) => {
       .map((entry) => `${entry.label}: ${entry.value}`)
       .join(' · ');
     return { title, meta };
+  }
+
+  function fieldChoicesForItems(items) {
+    const detected = new Set();
+    for (const item of Array.isArray(items) ? items : []) {
+      const parsed = parseItem(item);
+      for (const field of QUERY_FIELDS) {
+        if (parsed[field.key] !== '') detected.add(field.key);
+      }
+      if (detected.size === QUERY_FIELDS.length) break;
+    }
+    if (detected.size === 0) return null;
+    const toChoice = (field) => ({ value: field.key, labelKey: field.labelKey });
+    return {
+      queryFields: QUERY_FIELDS.filter((field) => detected.has(field.key)).map(toChoice),
+      listFields: LIST_FIELDS.filter((field) => field.key === 'candidateCount' || detected.has(field.key)).map(
+        toChoice,
+      ),
+    };
   }
 
   function emptyBuckets() {
@@ -2887,6 +2849,7 @@ const createTextRankingTask = ({ h, React, ui }) => {
       },
     ],
     itemView: (item, index, options, t) => listView(item, index, options, t),
+    fieldChoices: fieldChoicesForItems,
     messages: {
       zh: {
         'task.webRanking.title': '网页排序',
@@ -4204,7 +4167,10 @@ function toolChips(tool, registry, t) {
     if (field.kind === 'tags' && Array.isArray(value)) {
       for (const entry of value) chips.push(entry);
     } else if (field.kind === 'select' && value !== undefined && value !== null && value !== '') {
-      chips.push(`${t(field.labelKey)}: ${value}`);
+      const choice = (Array.isArray(field.choices) ? field.choices : []).find(
+        (candidate) => choiceValue(candidate) === String(value),
+      );
+      chips.push(`${t(field.labelKey)}: ${choice ? choiceLabel(choice, t) : value}`);
     }
   }
   return chips;
@@ -5635,6 +5601,49 @@ function collectTaskOptions(task, values) {
   return { options };
 }
 
+function taskWithOptionChoices(task, choices) {
+  if (!task || !choices || typeof choices !== 'object') return task;
+  const options = Array.isArray(task.options)
+    ? task.options.map((field) =>
+        Array.isArray(choices[field.key]) ? { ...field, choices: choices[field.key] } : field,
+      )
+    : task.options;
+  return { ...task, options };
+}
+
+function reconcileTaskOptionValues(task, values, choices) {
+  const current = values && typeof values === 'object' ? values : {};
+  const next = { ...current };
+  const fields = task && Array.isArray(task.options) ? task.options : [];
+  for (const field of fields) {
+    const available = choices && Array.isArray(choices[field.key]) ? choices[field.key] : null;
+    if (!available) continue;
+    const allowed = available.map((choice) => choiceValue(choice));
+    const allowedSet = new Set(allowed);
+    if (field.kind === 'multiselect') {
+      const selected = (Array.isArray(current[field.key]) ? current[field.key] : [])
+        .map(String)
+        .filter((entry) => allowedSet.has(entry));
+      let nextSelected = [...new Set(selected)];
+      if (nextSelected.length === 0) {
+        const defaults = Array.isArray(field.default) ? field.default.map(String) : [];
+        nextSelected = defaults.filter((entry) => allowedSet.has(entry));
+      }
+      if (nextSelected.length === 0 && allowed.length > 0) nextSelected = [allowed[0]];
+      next[field.key] = nextSelected;
+    } else if (field.kind === 'select') {
+      const currentValue = current[field.key] !== undefined ? String(current[field.key]) : '';
+      if (allowedSet.has(currentValue)) {
+        next[field.key] = currentValue;
+      } else {
+        const fallback = field.default !== undefined ? String(field.default) : allowed[0] || '';
+        next[field.key] = allowedSet.has(fallback) ? fallback : allowed[0] || '';
+      }
+    }
+  }
+  return next;
+}
+
 function validationProblem(task, value, options, item) {
   if (!task || typeof task.validate !== 'function') return null;
   try {
@@ -6014,6 +6023,10 @@ function CreateTaskDialog(props) {
   const [optionValues, setOptionValues] = useState(() => taskOptionValues(task, tool.taskOptions));
   const [datasetId, setDatasetId] = useState(() => (compatibleDatasets[0] ? compatibleDatasets[0].id : ''));
   const [datasetTouched, setDatasetTouched] = useState(false);
+  const [datasetChoices, setDatasetChoices] = useState(null);
+  const [choicesLoading, setChoicesLoading] = useState(
+    () => Boolean(task && typeof task.fieldChoices === 'function' && compatibleDatasets[0]),
+  );
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const chips = toolChips(tool, registry, t).slice(0, 6);
@@ -6024,14 +6037,47 @@ function CreateTaskDialog(props) {
     }
   }, [compatibleDatasets, datasetId, datasetTouched]);
 
+  useEffect(() => {
+    if (!task || typeof task.fieldChoices !== 'function' || !datasetId) {
+      setDatasetChoices(null);
+      setChoicesLoading(false);
+      return undefined;
+    }
+    let cancelled = false;
+    setDatasetChoices(null);
+    setChoicesLoading(true);
+    AnnotationApi.datasets
+      .get(datasetId)
+      .then((detail) => {
+        if (cancelled) return;
+        const choices = task.fieldChoices(Array.isArray(detail.items) ? detail.items : []);
+        setDatasetChoices(choices);
+        if (choices) {
+          setOptionValues((current) => reconcileTaskOptionValues(task, current, choices));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setDatasetChoices(null);
+      })
+      .finally(() => {
+        if (!cancelled) setChoicesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [datasetId, task]);
+
+  const formTask = taskWithOptionChoices(task, datasetChoices);
+
   async function submit(event) {
     event.preventDefault();
+    if (choicesLoading) return;
     const trimmedName = name.trim();
     if (trimmedName === '') {
       setError(t('tasks.nameRequired'));
       return;
     }
-    const collected = collectTaskOptions(task, optionValues);
+    const collected = collectTaskOptions(formTask, optionValues);
     if (collected.error) {
       setError(t(collected.error));
       return;
@@ -6073,8 +6119,14 @@ function CreateTaskDialog(props) {
         h(ui.Button, { key: 'cancel', onClick: props.onClose, disabled: busy }, t('common.cancel')),
         h(
           ui.Button,
-          { key: 'submit', variant: 'primary', icon: 'plus', onClick: submit, disabled: busy },
-          busy ? t('tasks.creating') : t('tasks.create'),
+          {
+            key: 'submit',
+            variant: 'primary',
+            icon: 'plus',
+            onClick: submit,
+            disabled: busy || choicesLoading,
+          },
+          busy ? t('tasks.creating') : choicesLoading ? t('common.loading') : t('tasks.create'),
         ),
       ],
     },
@@ -6123,7 +6175,12 @@ function CreateTaskDialog(props) {
             value: datasetId,
             onChange: (event) => {
               setDatasetTouched(true);
-              setDatasetId(event.target.value);
+              const nextDatasetId = event.target.value;
+              setDatasetId(nextDatasetId);
+              if (task && typeof task.fieldChoices === 'function') {
+                setDatasetChoices(null);
+                setChoicesLoading(Boolean(nextDatasetId));
+              }
             },
           },
           h('option', { value: '' }, t('tasks.newDataset')),
@@ -6147,8 +6204,8 @@ function CreateTaskDialog(props) {
           onChange: (event) => setName(event.target.value),
         }),
       ),
-      task && task.options && task.options.length > 0
-        ? h(TaskOptionFields, { ui, t, task, values: optionValues, onChange: setOptionValues })
+      formTask && formTask.options && formTask.options.length > 0
+        ? h(TaskOptionFields, { ui, t, task: formTask, values: optionValues, onChange: setOptionValues })
         : null,
       h(
         ui.Field,
@@ -7421,7 +7478,7 @@ const REGISTRY = createRegistry({
   modalityFactories: [
     {
       factory: createTextModality,
-      tasks: [createTextClassificationTask, createTextEntityTask, createTextRatingTask, createTextRankingTask],
+      tasks: [createTextClassificationTask, createTextEntityTask, createTextRankingTask],
     },
     {
       factory: createImageModality,

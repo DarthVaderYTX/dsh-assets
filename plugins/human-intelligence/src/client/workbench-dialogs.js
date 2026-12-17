@@ -359,6 +359,10 @@ function CreateTaskDialog(props) {
   const [optionValues, setOptionValues] = useState(() => taskOptionValues(task, tool.taskOptions));
   const [datasetId, setDatasetId] = useState(() => (compatibleDatasets[0] ? compatibleDatasets[0].id : ''));
   const [datasetTouched, setDatasetTouched] = useState(false);
+  const [datasetChoices, setDatasetChoices] = useState(null);
+  const [choicesLoading, setChoicesLoading] = useState(
+    () => Boolean(task && typeof task.fieldChoices === 'function' && compatibleDatasets[0]),
+  );
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const chips = toolChips(tool, registry, t).slice(0, 6);
@@ -369,14 +373,47 @@ function CreateTaskDialog(props) {
     }
   }, [compatibleDatasets, datasetId, datasetTouched]);
 
+  useEffect(() => {
+    if (!task || typeof task.fieldChoices !== 'function' || !datasetId) {
+      setDatasetChoices(null);
+      setChoicesLoading(false);
+      return undefined;
+    }
+    let cancelled = false;
+    setDatasetChoices(null);
+    setChoicesLoading(true);
+    AnnotationApi.datasets
+      .get(datasetId)
+      .then((detail) => {
+        if (cancelled) return;
+        const choices = task.fieldChoices(Array.isArray(detail.items) ? detail.items : []);
+        setDatasetChoices(choices);
+        if (choices) {
+          setOptionValues((current) => reconcileTaskOptionValues(task, current, choices));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setDatasetChoices(null);
+      })
+      .finally(() => {
+        if (!cancelled) setChoicesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [datasetId, task]);
+
+  const formTask = taskWithOptionChoices(task, datasetChoices);
+
   async function submit(event) {
     event.preventDefault();
+    if (choicesLoading) return;
     const trimmedName = name.trim();
     if (trimmedName === '') {
       setError(t('tasks.nameRequired'));
       return;
     }
-    const collected = collectTaskOptions(task, optionValues);
+    const collected = collectTaskOptions(formTask, optionValues);
     if (collected.error) {
       setError(t(collected.error));
       return;
@@ -418,8 +455,14 @@ function CreateTaskDialog(props) {
         h(ui.Button, { key: 'cancel', onClick: props.onClose, disabled: busy }, t('common.cancel')),
         h(
           ui.Button,
-          { key: 'submit', variant: 'primary', icon: 'plus', onClick: submit, disabled: busy },
-          busy ? t('tasks.creating') : t('tasks.create'),
+          {
+            key: 'submit',
+            variant: 'primary',
+            icon: 'plus',
+            onClick: submit,
+            disabled: busy || choicesLoading,
+          },
+          busy ? t('tasks.creating') : choicesLoading ? t('common.loading') : t('tasks.create'),
         ),
       ],
     },
@@ -468,7 +511,12 @@ function CreateTaskDialog(props) {
             value: datasetId,
             onChange: (event) => {
               setDatasetTouched(true);
-              setDatasetId(event.target.value);
+              const nextDatasetId = event.target.value;
+              setDatasetId(nextDatasetId);
+              if (task && typeof task.fieldChoices === 'function') {
+                setDatasetChoices(null);
+                setChoicesLoading(Boolean(nextDatasetId));
+              }
             },
           },
           h('option', { value: '' }, t('tasks.newDataset')),
@@ -492,8 +540,8 @@ function CreateTaskDialog(props) {
           onChange: (event) => setName(event.target.value),
         }),
       ),
-      task && task.options && task.options.length > 0
-        ? h(TaskOptionFields, { ui, t, task, values: optionValues, onChange: setOptionValues })
+      formTask && formTask.options && formTask.options.length > 0
+        ? h(TaskOptionFields, { ui, t, task: formTask, values: optionValues, onChange: setOptionValues })
         : null,
       h(
         ui.Field,

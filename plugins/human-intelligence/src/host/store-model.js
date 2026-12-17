@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 export const STORE_VERSION = 3;
 export const ANNOTATION_STATUSES = ['pending', 'draft', 'done', 'skipped'];
 export const MODALITY_TASKS = {
-  text: new Set(['text-classification', 'text-entity', 'text-rating', 'text-ranking']),
+  text: new Set(['text-classification', 'text-entity', 'text-ranking']),
   image: new Set(['image-classification', 'image-bbox']),
   video: new Set(['video-classification', 'video-segment']),
 };

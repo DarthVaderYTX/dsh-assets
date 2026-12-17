@@ -70,9 +70,10 @@ Task ids are scoped by modality. Preset tool ids use the form preset:<task-id>.
 ### text-classification
 
 - Task id: text-classification
-- Options: labels (tags), default 正面, 负面, 中性
-- Annotation value: { "label": "正面" }
-- Complete requires a non-empty label.
+- Options: labels (tags), default 正面, 负面, 中性; multiple (select), values single / multiple, default single
+- Single-select annotation value: { "label": "正面" }
+- Multi-select annotation value: { "labels": ["正面", "负面"] }
+- Complete requires at least one non-empty label.
 
 ### text-entity
 
@@ -87,13 +88,6 @@ Task ids are scoped by modality. Preset tool ids use the form preset:<task-id>.
 }
 ~~~
 - start and end are JavaScript string indices in the item text. Complete requires at least one span.
-
-### text-rating
-
-- Task id: text-rating
-- Options: scale (select), choices 3, 5, 10; default 5
-- Annotation value: { "score": 4, "note": "optional note" }
-- Complete requires score >= 1.
 
 ### text-ranking (Web Page Ranking)
 
@@ -238,6 +232,8 @@ queryFields chooses the fields shown in the Query Information card. Available fi
 Default: query, requestTime, market, location. At least one is required.
 
 listFields chooses the fields shown for each row in the data list. Available fields are the 8 query fields plus candidateCount. Default: query, candidateCount. The first selected field is the row title; remaining fields are the row subtitle. At least one is required.
+
+When creating a ranking task, the client derives both sets of choices from the selected dataset's ranking items (query-field aliases are normalized to the canonical keys above). The full list is used as a fallback when no query fields can be detected. The saved taskOptions still use the canonical keys.
 
 Example taskOptions for a task that shows every query field and a compact data list:
 

@@ -134,7 +134,6 @@ body[data-ds-dark-theme] .hi-root {
 .hi-tool-icon { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex: 0 0 auto; border-radius: 9px; background: color-mix(in srgb, var(--hi-tool-color, var(--dsw-alias-brand-primary)) 11%, transparent); color: var(--hi-tool-color, var(--dsw-alias-brand-primary)); }
 .hi-tool-icon.is-text-classification { --hi-tool-color: #2563eb; }
 .hi-tool-icon.is-text-entity { --hi-tool-color: #7c3aed; }
-.hi-tool-icon.is-text-rating { --hi-tool-color: #d97706; }
 .hi-tool-icon.is-text-ranking { --hi-tool-color: #0d9488; }
 .hi-tool-icon.is-image-classification { --hi-tool-color: #db2777; }
 .hi-tool-icon.is-image-bbox { --hi-tool-color: #ea580c; }
@@ -446,11 +445,6 @@ body[data-ds-dark-theme] .hi-root {
 .hi-segment-row .hi-segment-range { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; color: var(--dsw-alias-label-secondary); white-space: nowrap; }
 .hi-segment-row .hi-select { width: 120px; height: 28px; padding: 2px 6px; font-size: 11px; }
 .hi-segment-list { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; }
-.hi-rating-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.hi-rating-btn { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 9px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-secondary); font-size: 14px; font-weight: 600; cursor: pointer; }
-.hi-rating-btn:hover { border-color: var(--dsw-alias-border-l2); color: var(--dsw-alias-label-primary); }
-.hi-rating-btn.is-selected { border-color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent); color: var(--dsw-alias-brand-primary); }
-.hi-rating-note { margin-top: 10px; }
 .hi-file-drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 26px 16px; border: 1px dashed var(--dsw-alias-border-l2); border-radius: 10px; background: var(--dsw-alias-bg-base); text-align: center; }
 .hi-file-drop .hi-icon { color: var(--dsw-alias-brand-primary); }
 .hi-file-drop strong { font-size: 13px; }

@@ -153,6 +153,49 @@ function collectTaskOptions(task, values) {
   return { options };
 }
 
+function taskWithOptionChoices(task, choices) {
+  if (!task || !choices || typeof choices !== 'object') return task;
+  const options = Array.isArray(task.options)
+    ? task.options.map((field) =>
+        Array.isArray(choices[field.key]) ? { ...field, choices: choices[field.key] } : field,
+      )
+    : task.options;
+  return { ...task, options };
+}
+
+function reconcileTaskOptionValues(task, values, choices) {
+  const current = values && typeof values === 'object' ? values : {};
+  const next = { ...current };
+  const fields = task && Array.isArray(task.options) ? task.options : [];
+  for (const field of fields) {
+    const available = choices && Array.isArray(choices[field.key]) ? choices[field.key] : null;
+    if (!available) continue;
+    const allowed = available.map((choice) => choiceValue(choice));
+    const allowedSet = new Set(allowed);
+    if (field.kind === 'multiselect') {
+      const selected = (Array.isArray(current[field.key]) ? current[field.key] : [])
+        .map(String)
+        .filter((entry) => allowedSet.has(entry));
+      let nextSelected = [...new Set(selected)];
+      if (nextSelected.length === 0) {
+        const defaults = Array.isArray(field.default) ? field.default.map(String) : [];
+        nextSelected = defaults.filter((entry) => allowedSet.has(entry));
+      }
+      if (nextSelected.length === 0 && allowed.length > 0) nextSelected = [allowed[0]];
+      next[field.key] = nextSelected;
+    } else if (field.kind === 'select') {
+      const currentValue = current[field.key] !== undefined ? String(current[field.key]) : '';
+      if (allowedSet.has(currentValue)) {
+        next[field.key] = currentValue;
+      } else {
+        const fallback = field.default !== undefined ? String(field.default) : allowed[0] || '';
+        next[field.key] = allowedSet.has(fallback) ? fallback : allowed[0] || '';
+      }
+    }
+  }
+  return next;
+}
+
 function validationProblem(task, value, options, item) {
   if (!task || typeof task.validate !== 'function') return null;
   try {

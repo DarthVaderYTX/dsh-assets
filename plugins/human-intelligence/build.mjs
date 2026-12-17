@@ -23,7 +23,6 @@ const MODULES = [
   'src/client/core/styles.js',
   'src/client/modalities/text/tasks/classification.js',
   'src/client/modalities/text/tasks/entity.js',
-  'src/client/modalities/text/tasks/rating.js',
   'src/client/modalities/text/tasks/ranking.js',
   'src/client/modalities/text/index.js',
   'src/client/modalities/image/tasks/classification.js',

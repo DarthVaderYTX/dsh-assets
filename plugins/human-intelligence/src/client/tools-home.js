@@ -30,7 +30,10 @@ function toolChips(tool, registry, t) {
     if (field.kind === 'tags' && Array.isArray(value)) {
       for (const entry of value) chips.push(entry);
     } else if (field.kind === 'select' && value !== undefined && value !== null && value !== '') {
-      chips.push(`${t(field.labelKey)}: ${value}`);
+      const choice = (Array.isArray(field.choices) ? field.choices : []).find(
+        (candidate) => choiceValue(candidate) === String(value),
+      );
+      chips.push(`${t(field.labelKey)}: ${choice ? choiceLabel(choice, t) : value}`);
     }
   }
   return chips;

@@ -28,7 +28,6 @@ await vm.runInContext(
 const taskFiles = [
   'modalities/text/tasks/classification.js',
   'modalities/text/tasks/entity.js',
-  'modalities/text/tasks/rating.js',
   'modalities/text/tasks/ranking.js',
   'modalities/image/tasks/classification.js',
   'modalities/image/tasks/bbox.js',
@@ -56,6 +55,12 @@ await vm.runInContext(
   { filename: 'datasets-home.js' },
 );
 
+await vm.runInContext(
+  await readFile(path.join(client, 'tools-home.js'), 'utf8'),
+  context,
+  { filename: 'tools-home.js' },
+);
+
 function check(value, message) {
   if (!value) throw new Error(`FAIL: ${message}`);
   console.log(`ok  ${message}`);
@@ -78,7 +83,6 @@ const t = (key) => key;
 
 const ranking = create('createTextRankingTask');
 const entity = create('createTextEntityTask');
-const rating = create('createTextRatingTask');
 const bbox = create('createImageBboxTask');
 const segments = create('createVideoSegmentTask');
 const textClassification = create('createTextClassificationTask');
@@ -230,6 +234,53 @@ check(
   'ranking validation checks assignments against the item candidates',
 );
 
+const rankingFields = ranking.fieldChoices([
+  {
+    text: JSON.stringify({
+      query: 'q',
+      lang: 'en-US',
+      deviceType: 'Mobile',
+      search_engine: 'Google',
+      intent: 'Commercial',
+      candidates: [{ title: 'A', url: 'https://example.com/a' }],
+    }),
+  },
+  {
+    text: JSON.stringify({
+      query: 'q2',
+      market: 'US',
+      candidates: [{ title: 'B', url: 'https://example.com/b' }],
+    }),
+  },
+]);
+check(
+  rankingFields &&
+    rankingFields.queryFields.map((choice) => choice.value).join(',') ===
+      'query,market,language,device,searchEngine,queryIntent' &&
+    rankingFields.listFields.some((choice) => choice.value === 'candidateCount') &&
+    ranking.fieldChoices([]) === null,
+  'ranking field choices are derived from dataset items',
+);
+
+const fieldChoices = {
+  queryFields: [{ value: 'query' }, { value: 'language' }],
+  listFields: [{ value: 'query' }, { value: 'language' }, { value: 'candidateCount' }],
+};
+const formTask = vm.runInContext(
+  'taskWithOptionChoices(__task, __choices)',
+  Object.assign(context, { __task: ranking, __choices: fieldChoices }),
+);
+const reconciled = vm.runInContext(
+  'reconcileTaskOptionValues(__task, { queryFields: ["query", "requestTime", "market", "location"], listFields: ["query", "candidateCount"] }, __choices)',
+  context,
+);
+check(
+  formTask.options.find((field) => field.key === 'queryFields').choices.length === 2 &&
+    reconciled.queryFields.join(',') === 'query' &&
+    reconciled.listFields.join(',') === 'query,candidateCount',
+  'ranking task options reconcile with dataset-derived field choices',
+);
+
 check(
   entity.validate({ spans: [{ start: 0, end: 2, label: '人名', text: '张三' }] }) === null &&
     entity.validate({ spans: [{ start: Number.NaN, end: 2 }] }) === 'task.textEntity.required' &&
@@ -251,20 +302,61 @@ check(
 );
 
 check(
-  rating.validate({ score: 5 }, { scale: 5 }) === null &&
-    rating.validate({ score: 6 }, { scale: 5 }) === 'task.textRating.required' &&
-    rating.validate({ score: 4 }, { scale: 3 }) === 'task.textRating.required' &&
-    rating.validate({ score: 2.5 }, { scale: 5 }) === 'task.textRating.required',
-  'rating completion stays within the configured scale',
-);
-
-check(
   textClassification.validate({ label: '正面' }) === null &&
     textClassification.validate({ label: '   ' }) === 'task.textClassification.required' &&
     imageClassification.validate({ label: '' }) === 'task.imageClassification.required' &&
     videoClassification.validate({ label: ' ' }) === 'task.videoClassification.required',
   'classification completion rejects blank labels',
 );
+
+check(
+  textClassification.options.some((field) => field.key === 'multiple') &&
+    textClassification.initial({ multiple: 'single' }).label === '' &&
+    textClassification.initial({ multiple: 'multiple' }).labels.length === 0 &&
+    textClassification.validate({ label: '正面' }, { multiple: 'single' }) === null &&
+    textClassification.validate({ labels: ['正面', '负面'] }, { multiple: 'multiple' }) === null &&
+    textClassification.validate({ labels: [] }, { multiple: 'multiple' }) ===
+      'task.textClassification.required' &&
+    textClassification.summary({ labels: ['正面', '负面'] }) === '正面 / 负面',
+  'text classification supports single and multiple selection modes',
+);
+
+const defaultOptions = vm.runInContext('buildOptionValues(__task)', Object.assign(context, { __task: textClassification }));
+check(
+  defaultOptions.multiple === 'single' &&
+    defaultOptions.labels === '正面, 负面, 中性',
+  'text classification task options default to single selection',
+);
+
+const collectedOptions = vm.runInContext(
+  'collectTaskOptions(__task, { labels: "正面, 负面", multiple: "multiple" })',
+  context,
+);
+check(
+  collectedOptions.options.multiple === 'multiple' &&
+    collectedOptions.options.labels.length === 2,
+  'text classification task options can select multiple mode',
+);
+
+const tLabel = (key) =>
+  ({
+    'task.textClassification.mode': 'Mode',
+    'task.textClassification.multiple': 'Multiple',
+  })[key] || key;
+context.__tool = {
+  id: 'preset:text-classification',
+  preset: true,
+  modality: 'text',
+  task: 'text-classification',
+  taskOptions: { labels: ['正面'], multiple: 'multiple' },
+};
+context.__registry = {
+  taskOf: () => textClassification,
+  modalityOf: () => ({ id: 'text' }),
+};
+context.__t = tLabel;
+const toolChips = vm.runInContext('toolChips(__tool, __registry, __t)', context);
+check(toolChips.includes('Mode: Multiple'), 'tool chips render select choice labels');
 
 const bundle = await readFile(path.join(root, 'client.js'), 'utf8');
 let clientEntry = null;

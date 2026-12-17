@@ -11,23 +11,23 @@
 - **数据集页签**：独立管理待标注数据——创建数据集、按模态筛选、查看/导入/删除数据项。数据集可被多个任务复用；被任务使用的数据集不能删除。新建任务时可以选择已有数据集，或自动创建一个空数据集。
 - **标注工具页签**：所有模态统一收归「标注工具」Tab。预设工具按模态分组、开箱即用且不能删除；用户可以在任意模态/任务类型上创建自定义工具（配置专属标签），并删除自己创建的工具。任务从标注工具创建。
 - **预设与自定义工具**
-  - 预设工具由插件的任务模块生成，共 8 个，覆盖三种模态。
+  - 预设工具由插件的任务模块生成，共 7 个，覆盖三种模态。
   - 自定义工具保存在 Host `tools` 中，可删除；删除工具不会影响其已创建的任务与标注数据。
   - 新建任务时从工具选择器挑选工具，工具的名称、模态、任务类型和默认标签会带入任务；同时选择该模态下的数据集。
 - **运行时 Skill**：skill 正文使用标准 `skills/human-intelligence/SKILL.md`（YAML frontmatter + Markdown），由 Host 在插件 apply 时解析并通过 `skills` 服务注册；模型与用户均可调用，并随插件卸载自动注销。
 - **三种数据模态**
-  - 文本：批量粘贴导入；分类/实体/评分任务一行一条，网页排序支持 JSON 或空行分组。
+  - 文本：批量粘贴导入；分类/实体任务一行一条，网页排序支持 JSON 或空行分组。
   - 图片：多选上传 PNG / JPG / WebP / GIF / AVIF / BMP。
   - 视频：多选上传 MP4 / WebM / OGG / MOV / MKV，媒体接口支持 HTTP Range，可拖动进度条。
 - **按模态分任务**
-  - 文本：文本分类、实体标注（拖选片段）、质量评分、网页排序（web page ranking）。
+  - 文本：文本分类（可配置单选/多选）、实体标注（拖选片段）、网页排序（web page ranking）。
   - 图片：图片分类、目标框选（可拖拽绘制边界框）。
   - 视频：视频分类、片段切分（入点/出点 + 时间轴）。
 - **标注工作台**：任务页签、工具目录、项目列表、进度统计、数据列表搜索/过滤/排序、逐条导航、自动保存、完成/跳过、导出 JSON。
 - **模态筛选**：任务页签与标注工具页签都提供「全部 / 文本 / 图片 / 视频」筛选，快速定位对应模态的任务或工具。
 - **快速搜索**：顶部搜索框按当前页签搜索任务或工具；工具选择器内也提供独立搜索。
 - **语言切换（插件内）**：顶部语言选择器只切换插件自己的中英文案，偏好保存在 `human-intelligence:language`，不会修改 DSH 的全局 locale；首次打开时按宿主语言选择默认值。
-- **网页排序**：每条数据包含查询信息和候选网页（标题 / URL / 摘要）；标注界面参考多列看板，将网页卡片拖入 Candidates、Perfect、Excellent、Good、Fair、Bad 分组，点击 URL 可打开网页。创建任务时可配置两类多选字段（均至少选择一项）：
+- **网页排序**：每条数据包含查询信息和候选网页（标题 / URL / 摘要）；标注界面参考多列看板，将网页卡片拖入 Candidates、Perfect、Excellent、Good、Fair、Bad 分组，点击 URL 可打开网页。创建任务时会从所选数据集自动识别可用字段，再配置两类多选字段（均至少选择一项）：
   - `Query Information 展示字段`：默认 query、requestTime、market、location；
   - `数据列表展示字段`：默认 query、candidateCount，列表以首字段为标题、其余字段为副标题。导入支持以下 JSON：
   ```json
@@ -61,7 +61,6 @@ src/client/
       tasks/
         classification.js
         entity.js
-        rating.js
         ranking.js
     image/
       index.js           图片模态模块
@@ -110,6 +109,7 @@ node build.mjs
 | `messages` | `{ zh, en }` 该任务自己的字典 |
 | `options` | 每个工具自己的配置字段与默认值，创建任务时渲染：`tags`、`select`、`text`、`number`、`multiselect`；字段可带 `default`、`choices`、`required` |
 | `itemView(item, index, options, t)`（可选） | 数据列表中的展示字段；返回 `{ title, meta }` |
+| `fieldChoices(items)`（可选） | 按数据集条目返回任务选项 `choices` 的覆盖；网页排序用它从数据集识别 `queryFields` / `listFields` |
 | `initial(options)` | 空标注值；排序任务会收到第二个参数 `item`，用于按条目生成初始顺序 |
 | `validate(value, options, item)` | 返回错误文案 key，或 `null`；`item` 供需要对照数据项校验的任务使用 |
 | `summary(value, options, t)` | 条目列表/编辑器头部的摘要 |

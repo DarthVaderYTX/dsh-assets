@@ -192,6 +192,12 @@ try {
   });
   check(result.status === 400, 'reject a task type from another modality');
 
+  result = await json('/tasks', {
+    method: 'POST',
+    body: { name: 'Removed rating task', modality: 'text', task: 'text-rating', datasetId: textDataset.id },
+  });
+  check(result.status === 400, 'reject the removed text rating task type');
+
   result = await json(`/tasks/${textTask}`);
   check(
     result.status === 200 &&

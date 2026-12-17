@@ -159,6 +159,25 @@ const createTextRankingTask = ({ h, React, ui }) => {
     return { title, meta };
   }
 
+  function fieldChoicesForItems(items) {
+    const detected = new Set();
+    for (const item of Array.isArray(items) ? items : []) {
+      const parsed = parseItem(item);
+      for (const field of QUERY_FIELDS) {
+        if (parsed[field.key] !== '') detected.add(field.key);
+      }
+      if (detected.size === QUERY_FIELDS.length) break;
+    }
+    if (detected.size === 0) return null;
+    const toChoice = (field) => ({ value: field.key, labelKey: field.labelKey });
+    return {
+      queryFields: QUERY_FIELDS.filter((field) => detected.has(field.key)).map(toChoice),
+      listFields: LIST_FIELDS.filter((field) => field.key === 'candidateCount' || detected.has(field.key)).map(
+        toChoice,
+      ),
+    };
+  }
+
   function emptyBuckets() {
     const output = {};
     for (const bucket of BUCKETS) output[bucket.id] = [];
@@ -493,6 +512,7 @@ const createTextRankingTask = ({ h, React, ui }) => {
       },
     ],
     itemView: (item, index, options, t) => listView(item, index, options, t),
+    fieldChoices: fieldChoicesForItems,
     messages: {
       zh: {
         'task.webRanking.title': '网页排序',
