@@ -98,7 +98,7 @@ export function createJobManager({
     return new Map(list.map((asset) => [asset.id, asset]));
   }
 
-  async function findReusableKeyframe(projectId, shotId, fingerprint) {
+  async function findReusableKeyframe(projectId, shotId, fingerprint, scheme = 'resolved-v1') {
     let records = [];
     try {
       records = await store.listShotGenerations(projectId, shotId);
@@ -108,6 +108,9 @@ export function createJobManager({
     const candidates = [];
     for (const record of records) {
       if (record.kind !== 'keyframe') continue;
+      // M1.6: only reuse a keyframe produced by the same fingerprint scheme;
+      // legacy (revision-fingerprint) keyframes are never reused by new jobs.
+      if ((record.fingerprintScheme || 'legacy') !== scheme) continue;
       if (!fingerprint || record.inputFingerprint !== fingerprint) continue;
       const file = record.files.find((entry) => entry.kind === 'image');
       if (!file) continue;
@@ -207,6 +210,10 @@ export function createJobManager({
         mode,
         active: true,
         inputFingerprint: compiled.inputFingerprint,
+        // New compilations carry `resolved-v1`; a job snapshot queued before
+        // M1.6 has no scheme and its fingerprint is the legacy revision one, so
+        // finish it as a legacy record (M1.6 §6.5 in-flight compatibility).
+        fingerprintScheme: compiled.fingerprintScheme || 'legacy',
         provider: 'minimax',
         model,
         params,
@@ -641,7 +648,12 @@ export function createJobManager({
       let stage = mode === 'keyframe' ? 'keyframe' : 'video';
       let keyframeGenerationId = null;
       if (mode === 'keyframe') {
-        const reusable = await findReusableKeyframe(job.projectId, job.shotId, compiled.inputFingerprint);
+        const reusable = await findReusableKeyframe(
+          job.projectId,
+          job.shotId,
+          compiled.inputFingerprint,
+          compiled.fingerprintScheme || 'resolved-v1',
+        );
         if (reusable) {
           stage = 'video';
           keyframeGenerationId = reusable.id;

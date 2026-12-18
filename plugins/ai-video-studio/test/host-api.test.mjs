@@ -1836,6 +1836,1003 @@ test('durations plan: explicit shotIds define target/index order, fixed shots ar
   });
 });
 
+/* ── M1.6: tags, named configs, reference sets, assetVariants ───────── */
+
+test('tags: normalization, case-insensitive directory (incl. archived), global removal and validation', async () => {
+  await withApiApp(async ({ api, host }) => {
+    const a = await createSimpleAsset(api, 'character', '角色甲');
+    const b = await createSimpleAsset(api, 'scene', '场景乙');
+    const c = await createSimpleAsset(api, 'prop', '道具丙');
+    const d = await createSimpleAsset(api, 'other', '旧数据丁');
+    // PATCH normalization: trim, collapse whitespace, drop empties, case-insensitive dedupe (first casing wins).
+    let patched = await api('PATCH', `/assets/${a.id}`, {
+      json: { baseRevision: a.revision, tags: [' 主角 ', 'Main', 'main', '雨夜   天台', '', '   '] },
+    });
+    assert.equal(patched.status, 200, patched.text);
+    assert.deepEqual(patched.data.asset.tags, ['主角', 'Main', '雨夜 天台']);
+    assert.equal(patched.data.asset.revision, 2);
+    const bPatch = await api('PATCH', `/assets/${b.id}`, { json: { baseRevision: b.revision, tags: ['main', '雨夜'] } });
+    assert.equal(bPatch.status, 200, bPatch.text);
+    const cPatch = await api('PATCH', `/assets/${c.id}`, {
+      json: { baseRevision: c.revision, tags: ['MAIN', '  雨夜  '], status: 'archived' },
+    });
+    assert.equal(cPatch.status, 200, cPatch.text);
+    assert.deepEqual(cPatch.data.asset.tags, ['MAIN', '雨夜']);
+    assert.equal(cPatch.data.asset.status, 'archived');
+    // Legacy raw asset: unnormalized tags stay untouched on disk until saved.
+    const dRaw = await host.store.readAsset(d.id);
+    await host.store.writeAsset({ ...dRaw, tags: ['  Legacy  Tag ', 'MAIN', 'main'] });
+
+    // Directory: all assets (archived included), case-insensitive merge, count = assets containing the tag.
+    let directory = await api('GET', '/tags');
+    assert.equal(directory.status, 200, directory.text);
+    const countOf = (name) => directory.data.tags.find((entry) => entry.name === name)?.count;
+    // 'main' variants: A=Main, B=main, C=MAIN, D=MAIN+main (once in D) → 4 assets.
+    // Display spelling: MAIN appears twice (C, D), main twice (B, D), Main once → tie → code-point smaller 'MAIN'.
+    assert.equal(countOf('MAIN'), 4, JSON.stringify(directory.data.tags));
+    assert.equal(countOf('雨夜'), 2);
+    assert.equal(countOf('雨夜 天台'), 1);
+    assert.equal(countOf('主角'), 1);
+    assert.equal(countOf('Legacy Tag'), 1);
+    assert.ok(!countOf('main') && !countOf('Main'), 'case variants merge into one directory entry');
+    // Sorting: count desc, then name asc (zh locale, same comparator as the service).
+    for (let index = 1; index < directory.data.tags.length; index += 1) {
+      const previous = directory.data.tags[index - 1];
+      const current = directory.data.tags[index];
+      assert.ok(
+        previous.count > current.count ||
+          (previous.count === current.count && previous.name.localeCompare(current.name, 'zh-Hans-CN') <= 0),
+      );
+    }
+
+    // Global removal is case-insensitive; other tags keep their stored spelling.
+    const beforeRevisions = {};
+    for (const assetId of [a.id, b.id, c.id, d.id]) {
+      beforeRevisions[assetId] = (await host.store.readAsset(assetId)).revision;
+    }
+    const removed = await api('POST', '/tags/remove', { json: { name: 'mAiN' } });
+    assert.equal(removed.status, 200, removed.text);
+    assert.equal(removed.data.removedFrom, 4);
+    assert.equal(removed.data.tag, 'MAIN');
+    assert.equal(removed.data.assets.length, 4, 'response carries the full updated asset view list');
+    const byId = new Map(removed.data.assets.map((asset) => [asset.id, asset]));
+    assert.deepEqual(byId.get(a.id).tags, ['主角', '雨夜 天台']);
+    assert.deepEqual(byId.get(b.id).tags, ['雨夜']);
+    assert.deepEqual(byId.get(c.id).tags, ['雨夜']);
+    assert.deepEqual(byId.get(d.id).tags, ['  Legacy  Tag '], 'other tags keep their stored spelling');
+    assert.equal(byId.get(a.id).revision, beforeRevisions[a.id] + 1);
+    assert.equal(byId.get(b.id).revision, beforeRevisions[b.id] + 1);
+    assert.equal(byId.get(c.id).revision, beforeRevisions[c.id] + 1);
+    assert.equal(byId.get(d.id).revision, beforeRevisions[d.id] + 1);
+    assert.equal(byId.get(c.id).status, 'archived');
+    assert.equal((await api('GET', '/assets')).data.assets.length, 4, 'assets are never deleted by tag removal');
+    for (const asset of removed.data.assets) {
+      assert.ok(Array.isArray(asset.variants));
+      assert.ok(Array.isArray(asset.defaultReferenceImageMediaIds));
+      assert.equal(typeof asset.defaultReferenceImageMediaIdsManual, 'boolean');
+      assert.equal(typeof asset.variantUsage, 'object');
+    }
+    directory = await api('GET', '/tags');
+    const after = new Map(directory.data.tags.map((entry) => [entry.name, entry.count]));
+    assert.ok(!after.has('MAIN') && !after.has('main') && !after.has('Main'));
+    assert.equal(after.get('雨夜'), 2);
+    assert.equal(after.get('Legacy Tag'), 1);
+    assert.equal(after.get('雨夜 天台'), 1);
+    assert.equal(after.get('主角'), 1);
+
+    // Unmatched removal is idempotent: 200, removedFrom 0, no revision bumps.
+    const beforeUnmatched = (await api('GET', '/assets')).data.assets.map((asset) => [asset.id, asset.revision]);
+    const unmatched = await api('POST', '/tags/remove', { json: { name: '  不存在的标签  ' } });
+    assert.equal(unmatched.status, 200, unmatched.text);
+    assert.equal(unmatched.data.removedFrom, 0);
+    assert.equal(unmatched.data.tag, '不存在的标签');
+    assert.deepEqual((await api('GET', '/assets')).data.assets.map((asset) => [asset.id, asset.revision]), beforeUnmatched);
+
+    // Validation and routing.
+    for (const body of [{}, { name: '  ' }, { name: 5 }, { name: 'x'.repeat(81) }, []]) {
+      // eslint-disable-next-line no-await-in-loop
+      const bad = await api('POST', '/tags/remove', { json: body });
+      assert.equal(bad.status, 400, `${JSON.stringify(body)} → ${bad.text}`);
+    }
+    assert.equal((await api('GET', '/tags/remove')).status, 405);
+    assert.equal((await api('POST', '/tags')).status, 405);
+    assert.equal((await api('DELETE', '/tags')).status, 405);
+
+    // Tag limits on asset PATCH.
+    const aRev = byId.get(a.id).revision;
+    const tooLong = await api('PATCH', `/assets/${a.id}`, { json: { baseRevision: aRev, tags: ['y'.repeat(81)] } });
+    assert.equal(tooLong.status, 400, tooLong.text);
+    assert.ok(tooLong.data.error.message.includes('tag'));
+    const tooMany = await api('PATCH', `/assets/${a.id}`, {
+      json: { baseRevision: aRev, tags: Array.from({ length: 101 }, (_, index) => `t${index}`) },
+    });
+    assert.equal(tooMany.status, 400, tooMany.text);
+    assert.ok(tooMany.data.error.message.includes('tags'));
+  });
+});
+
+test('assets: named variant CRUD, ids, validation, auto-fill and facet reconciliation', async () => {
+  await withApiApp(async ({ api, host }) => {
+    const { asset, media } = await createAssetWithImages(api, { kind: 'character', name: '林夏', images: 3 });
+    const [m0, m1, m2] = media.map((item) => item.id);
+    // Fresh view: empty variants, empty variantUsage, default refs fall back to the primary image.
+    assert.deepEqual(asset.variants, []);
+    assert.deepEqual(asset.variantUsage, {});
+    assert.deepEqual(asset.defaultReferenceImageMediaIds, [m0]);
+    assert.equal(asset.defaultReferenceImageMediaIdsManual, false);
+    let rev = asset.revision;
+
+    // Create with a client-generated id; name normalized; duplicate refs deduped; order kept;
+    // unknown facetValues keys dropped; missing facet keys filled with defaults.
+    const rainPayload = {
+      id: 'var_rain00000001',
+      name: ' 雨夜  红雨衣 ',
+      description: '红色雨衣',
+      facetValues: { costume: '红色雨衣', unknownKey: '丢弃' },
+      referenceImageMediaIds: [m1, m0, m1],
+    };
+    let patched = await api('PATCH', `/assets/${asset.id}`, { json: { baseRevision: rev, variants: [rainPayload] } });
+    assert.equal(patched.status, 200, patched.text);
+    rev = patched.data.asset.revision;
+    let variants = patched.data.asset.variants;
+    assert.equal(variants.length, 1);
+    assert.equal(variants[0].id, 'var_rain00000001');
+    assert.equal(variants[0].name, '雨夜 红雨衣');
+    assert.equal(variants[0].description, '红色雨衣');
+    assert.deepEqual(variants[0].referenceImageMediaIds, [m1, m0]);
+    assert.equal(variants[0].facetValues.costume, '红色雨衣');
+    assert.ok(!('unknownKey' in variants[0].facetValues), 'unknown facet keys are never stored');
+    assert.equal(variants[0].facetValues.appearance, '', 'missing facet keys are auto-filled with the default value');
+    assert.deepEqual(patched.data.asset.variantUsage, { var_rain00000001: { projects: 0, shots: 0 } });
+    assert.deepEqual(patched.data.asset.defaultReferenceImageMediaIds, [m0], 'editing variants does not fix the default set');
+    assert.equal(patched.data.asset.defaultReferenceImageMediaIdsManual, false);
+    // Raw storage: referenceImageMediaIds only stored when explicit.
+    let raw = await host.store.readAsset(asset.id);
+    assert.deepEqual(raw.variants[0].referenceImageMediaIds, [m1, m0]);
+    assert.ok(!('defaultReferenceImageMediaIds' in raw), 'default reference set stays absent (fallback) until manually fixed');
+
+    // Fallback variant (no referenceImageMediaIds) → effective = default effective; explicit [] → none.
+    const fallbackPayload = { id: 'var_fallback0001', name: '回退配置', description: '回退描述', facetValues: { appearance: '黑色长发' } };
+    const nonePayload = { id: 'var_none00000001', name: '无自动参考', description: '无参考', facetValues: {}, referenceImageMediaIds: [] };
+    patched = await api('PATCH', `/assets/${asset.id}`, {
+      json: { baseRevision: rev, variants: [rainPayload, fallbackPayload, nonePayload] },
+    });
+    assert.equal(patched.status, 200, patched.text);
+    rev = patched.data.asset.revision;
+    variants = patched.data.asset.variants;
+    assert.deepEqual(variants.map((variant) => variant.id), ['var_rain00000001', 'var_fallback0001', 'var_none00000001'], 'array order preserved');
+    assert.deepEqual(variants[1].referenceImageMediaIds, [m0], 'missing variant refs fall back to the default effective set');
+    assert.deepEqual(variants[2].referenceImageMediaIds, [], 'explicit [] means no automatic references');
+    assert.deepEqual(patched.data.asset.variantUsage, {
+      var_rain00000001: { projects: 0, shots: 0 },
+      var_fallback0001: { projects: 0, shots: 0 },
+      var_none00000001: { projects: 0, shots: 0 },
+    });
+    raw = await host.store.readAsset(asset.id);
+    assert.ok(!('referenceImageMediaIds' in raw.variants[1]), 'omitted variant refs stay absent (fallback)');
+    assert.deepEqual(raw.variants[2].referenceImageMediaIds, []);
+
+    // Missing id → server allocates a valid `var_` id for compatibility.
+    const serverAssigned = { name: '服务端分配', facetValues: {} };
+    patched = await api('PATCH', `/assets/${asset.id}`, {
+      json: { baseRevision: rev, variants: [rainPayload, fallbackPayload, nonePayload, serverAssigned] },
+    });
+    assert.equal(patched.status, 200, patched.text);
+    rev = patched.data.asset.revision;
+    const generatedId = patched.data.asset.variants[3].id;
+    assert.match(generatedId, /^var_[A-Za-z0-9_-]{1,80}$/);
+    assert.equal(patched.data.asset.variants[3].name, '服务端分配');
+    const generatedPayload = { id: generatedId, name: '服务端分配', description: '', facetValues: {} };
+
+    // Invalid submissions → 400, no write (base revision and variants unchanged).
+    const badVariants = [
+      'not-an-array',
+      {},
+    ];
+    for (const bad of badVariants) {
+      // eslint-disable-next-line no-await-in-loop
+      const response = await api('PATCH', `/assets/${asset.id}`, { json: { baseRevision: rev, variants: bad } });
+      assert.equal(response.status, 400, `${JSON.stringify(bad)} → ${response.text}`);
+    }
+    const invalidItems = [
+      [{ ...rainPayload }, { ...rainPayload }], // duplicate id in the submitted array
+      [{ ...rainPayload, id: 'default' }],
+      [{ ...rainPayload, id: 'rain-no-prefix' }],
+      [{ ...rainPayload, id: 'var_bad!' }],
+      [{ ...rainPayload, id: 'var_' + 'x'.repeat(81) }],
+      [{ ...rainPayload, name: '' }],
+      [{ ...rainPayload, name: '   ' }],
+      [{ ...rainPayload, name: 5 }],
+      [{ ...rainPayload, name: 'x'.repeat(81) }],
+      [{ ...rainPayload, name: '默认' }],
+      [{ ...rainPayload, name: 'Default' }],
+      [{ id: 'var_a0000000001', name: 'Main' }, { id: 'var_a0000000002', name: 'main' }],
+      [{ ...rainPayload, name: '雨夜 红雨衣' }, { id: 'var_otherdup01', name: '雨夜   红雨衣' }],
+      [{ ...rainPayload, description: 5 }],
+      [{ ...rainPayload, description: 'd'.repeat(10001) }],
+      [{ ...rainPayload, facetValues: [] }],
+      [{ ...rainPayload, facetValues: 'x' }],
+      [{ ...rainPayload, facetValues: { costume: 5 } }],
+      [{ ...rainPayload, facetValues: { costume: 'c'.repeat(2001) } }],
+      [{ ...rainPayload, referenceImageMediaIds: 'x' }],
+      [{ ...rainPayload, referenceImageMediaIds: ['med_not_exists'] }],
+    ];
+    for (const variantsInput of invalidItems) {
+      // eslint-disable-next-line no-await-in-loop
+      const response = await api('PATCH', `/assets/${asset.id}`, { json: { baseRevision: rev, variants: variantsInput } });
+      assert.equal(response.status, 400, `${JSON.stringify(variantsInput).slice(0, 120)} → ${response.text}`);
+    }
+    // Foreign media id and audio media are rejected as reference images.
+    const other = await createAssetWithImages(api, { kind: 'scene', name: '另一资产', images: 1 });
+    const foreignMediaId = other.media[0].id;
+    const audioUpload = await uploadMedia(api, asset.id, { mediaKind: 'audio', filename: 'voice.mp3', bytes: F.validMp3(), role: '参考音' });
+    assert.equal(audioUpload.status, 201, audioUpload.text);
+    const audioId = audioUpload.data.media.id;
+    rev = audioUpload.data.asset.revision;
+    for (const referenceIds of [[foreignMediaId], [audioId]]) {
+      // eslint-disable-next-line no-await-in-loop
+      const response = await api('PATCH', `/assets/${asset.id}`, {
+        json: { baseRevision: rev, variants: [{ ...rainPayload, referenceImageMediaIds: referenceIds }] },
+      });
+      assert.equal(response.status, 400, `${JSON.stringify(referenceIds)} → ${response.text}`);
+    }
+    // More than 20 variants → 400.
+    const many = Array.from({ length: 21 }, (_, index) => ({ id: `var_many${String(index).padStart(8, '0')}`, name: `配置${index}`, facetValues: {} }));
+    const tooMany = await api('PATCH', `/assets/${asset.id}`, { json: { baseRevision: rev, variants: many } });
+    assert.equal(tooMany.status, 400, tooMany.text);
+    raw = await host.store.readAsset(asset.id);
+    assert.equal(raw.revision, rev, 'failed validation never writes');
+    assert.equal(raw.variants.length, 4);
+
+    // Unknown facetValues keys are ignored, not rejected (valid save).
+    patched = await api('PATCH', `/assets/${asset.id}`, {
+      json: { baseRevision: rev, variants: [{ ...rainPayload, facetValues: { costume: '红色雨衣', bogus: 'x' } }, fallbackPayload, nonePayload, generatedPayload] },
+    });
+    assert.equal(patched.status, 200, patched.text);
+    rev = patched.data.asset.revision;
+    assert.ok(!('bogus' in patched.data.asset.variants[0].facetValues));
+
+    // Facet table changes reconcile every stored variant (even without sending variants):
+    // removed keys drop, new keys get defaults, remaining keys keep their values.
+    const newFacets = [
+      { key: 'costume', label: '穿着', value: '蓝色风衣' },
+      { key: 'mood', label: '情绪', value: '平静' },
+    ];
+    patched = await api('PATCH', `/assets/${asset.id}`, { json: { baseRevision: rev, facets: newFacets } });
+    assert.equal(patched.status, 200, patched.text);
+    rev = patched.data.asset.revision;
+    const byId = new Map(patched.data.asset.variants.map((variant) => [variant.id, variant]));
+    // rain kept its explicit costume value; the new key got the default; old keys are gone.
+    assert.deepEqual(byId.get('var_rain00000001').facetValues, { costume: '红色雨衣', mood: '平静' });
+    assert.deepEqual(byId.get('var_fallback0001').facetValues, { costume: '', mood: '平静' });
+    assert.deepEqual(byId.get('var_none00000001').facetValues, { costume: '', mood: '平静' });
+    assert.deepEqual(byId.get('var_rain00000001').referenceImageMediaIds, [m1, m0], 'reference sets survive facet-only edits');
+    assert.deepEqual(byId.get('var_fallback0001').referenceImageMediaIds, [m0]);
+    assert.deepEqual(byId.get('var_none00000001').referenceImageMediaIds, []);
+    assert.deepEqual(patched.data.asset.facets, newFacets);
+    raw = await host.store.readAsset(asset.id);
+    assert.deepEqual(raw.variants[0].facetValues, { costume: '红色雨衣', mood: '平静' });
+    assert.ok(!('referenceImageMediaIds' in raw.variants[1]), 'fallback variants remain fallback across facet edits');
+
+    // Label-only change: shared label updates, values untouched.
+    const relabeled = [{ key: 'costume', label: '服装', value: '蓝色风衣' }, { key: 'mood', label: '情绪', value: '平静' }];
+    patched = await api('PATCH', `/assets/${asset.id}`, { json: { baseRevision: rev, facets: relabeled } });
+    assert.equal(patched.status, 200, patched.text);
+    rev = patched.data.asset.revision;
+    assert.deepEqual(patched.data.asset.variants.find((v) => v.id === 'var_rain00000001').facetValues, { costume: '红色雨衣', mood: '平静' });
+
+    // Key rename = delete old + add new: costume value is dropped, the new key takes the default.
+    patched = await api('PATCH', `/assets/${asset.id}`, {
+      json: {
+        baseRevision: rev,
+        facets: [{ key: 'outfit', label: '服装', value: '默认服装' }, { key: 'mood', label: '情绪', value: '平静' }],
+      },
+    });
+    assert.equal(patched.status, 200, patched.text);
+    rev = patched.data.asset.revision;
+    assert.deepEqual(patched.data.asset.variants.find((v) => v.id === 'var_rain00000001').facetValues, { outfit: '默认服装', mood: '平静' });
+
+    // Removing an unreferenced variant is allowed; variants payload replaces the array.
+    patched = await api('PATCH', `/assets/${asset.id}`, {
+      json: {
+        baseRevision: rev,
+        variants: [{
+          id: 'var_rain00000001',
+          name: '雨夜 红雨衣',
+          description: '红色雨衣',
+          facetValues: { outfit: '红色雨衣', mood: '紧张' },
+          referenceImageMediaIds: [m1, m0],
+        }],
+      },
+    });
+    assert.equal(patched.status, 200, patched.text);
+    rev = patched.data.asset.revision;
+    assert.deepEqual(patched.data.asset.variants.map((variant) => variant.id), ['var_rain00000001']);
+    assert.deepEqual(patched.data.asset.variantUsage, { var_rain00000001: { projects: 0, shots: 0 } });
+
+    // POST /assets also accepts the new optional fields (no media yet → empty ref sets only).
+    const createdWithConfigs = await api('POST', '/assets', {
+      json: {
+        kind: 'character',
+        name: '带配置的新资产',
+        tags: ['  新 标签  ', 'NEW', 'new'],
+        defaultReferenceImageMediaIds: [],
+        variants: [{
+          id: 'var_create000001',
+          name: '初始配置',
+          description: '初始描述',
+          facetValues: { costume: '红色' },
+          referenceImageMediaIds: [],
+        }],
+      },
+    });
+    assert.equal(createdWithConfigs.status, 201, createdWithConfigs.text);
+    const createdAsset = createdWithConfigs.data.asset;
+    assert.deepEqual(createdAsset.tags, ['新 标签', 'NEW']);
+    assert.equal(createdAsset.defaultReferenceImageMediaIdsManual, true);
+    assert.deepEqual(createdAsset.defaultReferenceImageMediaIds, []);
+    assert.equal(createdAsset.variants.length, 1);
+    assert.equal(createdAsset.variants[0].id, 'var_create000001');
+    assert.equal(createdAsset.variants[0].facetValues.costume, '红色');
+    assert.deepEqual(createdAsset.variantUsage, { var_create000001: { projects: 0, shots: 0 } });
+    const createdBadRefs = await api('POST', '/assets', {
+      json: {
+        kind: 'character',
+        name: '坏参考',
+        variants: [{ id: 'var_create000002', name: '无图配置', referenceImageMediaIds: ['med_missing'] }],
+      },
+    });
+    assert.equal(createdBadRefs.status, 400, createdBadRefs.text);
+    const createdBadDefaultRefs = await api('POST', '/assets', {
+      json: { kind: 'character', name: '坏默认参考', defaultReferenceImageMediaIds: ['med_missing'] },
+    });
+    assert.equal(createdBadDefaultRefs.status, 400, createdBadDefaultRefs.text);
+
+    // Stale baseRevision → 409 with the current view (new fields included), no write.
+    const conflict = await api('PATCH', `/assets/${asset.id}`, { json: { baseRevision: rev - 1, tags: ['x'] } });
+    assert.equal(conflict.status, 409, conflict.text);
+    assert.equal(conflict.data.error.code, 'revision-conflict');
+    assert.equal(conflict.data.error.details.currentRevision, rev);
+    assert.equal(conflict.data.error.details.current.id, asset.id);
+    assert.ok(Array.isArray(conflict.data.error.details.current.variants));
+    assert.ok('defaultReferenceImageMediaIdsManual' in conflict.data.error.details.current);
+    assert.ok('variantUsage' in conflict.data.error.details.current);
+    raw = await host.store.readAsset(asset.id);
+    assert.equal(raw.revision, rev);
+    // Keep media refs referenced so no unused-variable confusion in future edits.
+    assert.ok(m2);
+  });
+});
+
+test('assets: variantUsage and deletion protection (409 variant-in-use, atomic, baseRevision not consumed)', async () => {
+  await withApiApp(async ({ api, host }) => {
+    const { asset, media } = await createAssetWithImages(api, { kind: 'character', name: '林夏', images: 2 });
+    const [m0, m1] = media.map((item) => item.id);
+    const rainPayload = { id: 'var_rain00000001', name: '雨夜红雨衣', description: '红色雨衣', facetValues: {}, referenceImageMediaIds: [m1] };
+    const otherPayload = { id: 'var_other0000001', name: '常服', description: '蓝色风衣', facetValues: {}, referenceImageMediaIds: [m0] };
+    const unusedPayload = { id: 'var_unused000001', name: '未选配置', description: '未选', facetValues: {}, referenceImageMediaIds: [] };
+    let patched = await api('PATCH', `/assets/${asset.id}`, {
+      json: { baseRevision: asset.revision, variants: [rainPayload, otherPayload, unusedPayload] },
+    });
+    assert.equal(patched.status, 200, patched.text);
+    const rev = patched.data.asset.revision;
+
+    // Two projects / three shots reference the variants.
+    const p1 = await createProjectWithShots(
+      api,
+      [
+        simpleShot({ id: 'sht_v1', characterIds: [asset.id], assetVariants: { [asset.id]: 'var_rain00000001' } }),
+        simpleShot({ id: 'sht_v2', characterIds: [asset.id], assetVariants: { [asset.id]: 'var_rain00000001' } }),
+      ],
+      { title: '项目一' },
+    );
+    const p2 = await createProjectWithShots(
+      api,
+      [simpleShot({ id: 'sht_v3', characterIds: [asset.id], assetVariants: { [asset.id]: 'var_other0000001' } })],
+      { title: '项目二' },
+    );
+    const view = await api('GET', `/assets/${asset.id}`);
+    assert.equal(view.status, 200, view.text);
+    assert.deepEqual(view.data.asset.variantUsage, {
+      var_rain00000001: { projects: 1, shots: 2 },
+      var_other0000001: { projects: 1, shots: 1 },
+      var_unused000001: { projects: 0, shots: 0 },
+    });
+    assert.equal(view.data.asset.usage.length, 2);
+    assert.equal(view.data.asset.usage.find((entry) => entry.projectId === p1.pid).shotIds.length, 2);
+    const list = await api('GET', '/assets');
+    assert.deepEqual(list.data.assets.find((entry) => entry.id === asset.id).variantUsage, view.data.asset.variantUsage);
+
+    // Removing a referenced variant → 409; whole save rejected, nothing written.
+    const baseBefore = await host.store.readAsset(asset.id);
+    const blocked = await api('PATCH', `/assets/${asset.id}`, {
+      json: { baseRevision: rev, variants: [otherPayload, unusedPayload] },
+    });
+    assert.equal(blocked.status, 409, blocked.text);
+    assert.equal(blocked.data.error.code, 'variant-in-use');
+    assert.equal(blocked.data.error.details.assetId, asset.id);
+    assert.equal(blocked.data.error.details.assetName, '林夏');
+    assert.deepEqual(blocked.data.error.details.variants.map((entry) => [entry.variantId, entry.variantName, entry.projects, entry.shots, entry.projectIds, entry.shotIds]), [
+      ['var_rain00000001', '雨夜红雨衣', 1, 2, [p1.pid], ['sht_v1', 'sht_v2']],
+    ]);
+    assert.ok(blocked.data.error.message.includes('雨夜红雨衣') && blocked.data.error.message.includes('2 个镜头'));
+    let raw = await host.store.readAsset(asset.id);
+    assert.equal(raw.revision, baseBefore.revision);
+    assert.deepEqual(raw.variants.map((variant) => variant.id), ['var_rain00000001', 'var_other0000001', 'var_unused000001']);
+    // Removing both referenced variants reports both and still writes nothing.
+    const both = await api('PATCH', `/assets/${asset.id}`, { json: { baseRevision: rev, variants: [] } });
+    assert.equal(both.status, 409, both.text);
+    assert.deepEqual(both.data.error.details.variants.map((entry) => entry.variantId).sort(), ['var_other0000001', 'var_rain00000001']);
+    // Unreferenced variant can be removed immediately at the same baseRevision.
+    patched = await api('PATCH', `/assets/${asset.id}`, {
+      json: { baseRevision: rev, variants: [rainPayload, otherPayload] },
+    });
+    assert.equal(patched.status, 200, patched.text);
+    assert.deepEqual(patched.data.asset.variants.map((variant) => variant.id), ['var_rain00000001', 'var_other0000001']);
+    const revAfterUnusedDelete = patched.data.asset.revision;
+
+    // Unselect in project 1 (baseRevision 2) → rain usage becomes 0; deletion then succeeds
+    // even with the old asset baseRevision (the failed 409 did not consume it).
+    const p1State = (await api('GET', `/projects/${p1.pid}`)).data;
+    const cleared = p1State.project.shots.map((shot) => {
+      const copy = { ...shot, assetVariants: {} };
+      return copy;
+    });
+    const p1Patch = await api('PATCH', `/projects/${p1.pid}`, { json: { baseRevision: p1State.project.revision, shots: cleared } });
+    assert.equal(p1Patch.status, 200, p1Patch.text);
+    assert.deepEqual(p1Patch.data.project.shots.map((shot) => shot.assetVariants), [{}, {}]);
+    const afterClear = (await api('GET', `/assets/${asset.id}`)).data.asset;
+    assert.deepEqual(afterClear.variantUsage, {
+      var_rain00000001: { projects: 0, shots: 0 },
+      var_other0000001: { projects: 1, shots: 1 },
+    });
+    const deleteRain = await api('PATCH', `/assets/${asset.id}`, {
+      json: { baseRevision: revAfterUnusedDelete, variants: [otherPayload] },
+    });
+    assert.equal(deleteRain.status, 200, deleteRain.text);
+    assert.equal(deleteRain.data.asset.revision, revAfterUnusedDelete + 1, 'one revision for the unused-variant delete, one for this save');
+    assert.deepEqual(deleteRain.data.asset.variants.map((variant) => variant.id), ['var_other0000001']);
+    assert.deepEqual(deleteRain.data.asset.variantUsage, { var_other0000001: { projects: 1, shots: 1 } });
+    assert.ok(!deleteRain.data.asset.variants.some((variant) => variant.id === 'var_rain00000001'));
+    // The most recent unused delete is reflected in raw storage too.
+    raw = await host.store.readAsset(asset.id);
+    assert.ok(!raw.variants.some((variant) => variant.id === 'var_unused000001'));
+    assert.equal(revAfterUnusedDelete, rev + 1);
+
+    // The other variant is still referenced by project 2 → 409 until unselected there.
+    const blockedOther = await api('PATCH', `/assets/${asset.id}`, { json: { baseRevision: deleteRain.data.asset.revision, variants: [] } });
+    assert.equal(blockedOther.status, 409, blockedOther.text);
+    assert.deepEqual(blockedOther.data.error.details.variants.map((entry) => [entry.variantId, entry.projects, entry.shots, entry.projectIds, entry.shotIds]), [
+      ['var_other0000001', 1, 1, [p2.pid], ['sht_v3']],
+    ]);
+    const p2State = (await api('GET', `/projects/${p2.pid}`)).data;
+    const p2Patch = await api('PATCH', `/projects/${p2.pid}`, {
+      json: { baseRevision: p2State.project.revision, shots: p2State.project.shots.map((shot) => ({ ...shot, assetVariants: {} })) },
+    });
+    assert.equal(p2Patch.status, 200, p2Patch.text);
+    const deleteOther = await api('PATCH', `/assets/${asset.id}`, { json: { baseRevision: deleteRain.data.asset.revision, variants: [] } });
+    assert.equal(deleteOther.status, 200, deleteOther.text);
+    assert.deepEqual(deleteOther.data.asset.variants, []);
+    assert.deepEqual(deleteOther.data.asset.variantUsage, {});
+    // Asset deletion protection itself is unchanged: shots still bind the asset, so it is not deletable.
+    const assetDelete = await api('DELETE', `/assets/${asset.id}`);
+    assert.equal(assetDelete.status, 409, assetDelete.text);
+    assert.equal(assetDelete.data.error.code, 'asset-in-use');
+  });
+});
+
+test('assets: default reference set manual/fallback, uploads, primary and media-delete cleanup', async () => {
+  await withApiApp(async ({ api, host }) => {
+    // 1) Fresh asset: no images → effective [] and not manually fixed.
+    const char = await createSimpleAsset(api, 'character', '林夏');
+    assert.deepEqual(char.defaultReferenceImageMediaIds, []);
+    assert.equal(char.defaultReferenceImageMediaIdsManual, false);
+    // First image (primary) becomes the effective default through the legacy fallback.
+    let up = await uploadMedia(api, char.id, { filename: 'a.png', role: 'A', primary: true });
+    assert.equal(up.status, 201, up.text);
+    const a = up.data.media.id;
+    let rev = up.data.asset.revision;
+    assert.deepEqual(up.data.asset.defaultReferenceImageMediaIds, [a]);
+    assert.equal(up.data.asset.defaultReferenceImageMediaIdsManual, false);
+    // A second non-primary upload does not change the fallback.
+    up = await uploadMedia(api, char.id, { filename: 'b.png', role: 'B' });
+    const b = up.data.media.id;
+    rev = up.data.asset.revision;
+    assert.deepEqual(up.data.asset.defaultReferenceImageMediaIds, [a]);
+    // Tag/description edits keep auto-follow and do NOT fix the default reference set.
+    let patched = await api('PATCH', `/assets/${char.id}`, { json: { baseRevision: rev, tags: ['主角'], description: '改描述' } });
+    assert.equal(patched.status, 200, patched.text);
+    rev = patched.data.asset.revision;
+    assert.equal(patched.data.asset.defaultReferenceImageMediaIdsManual, false);
+    assert.deepEqual(patched.data.asset.defaultReferenceImageMediaIds, [a]);
+    let raw = await host.store.readAsset(char.id);
+    assert.ok(!('defaultReferenceImageMediaIds' in raw), 'tag/description edits do not fix the default references');
+
+    // 2) Manual fixation: array → manual (dedupe + order kept); [] → explicit none; null → back to fallback.
+    patched = await api('PATCH', `/assets/${char.id}`, { json: { baseRevision: rev, defaultReferenceImageMediaIds: [b, a, b] } });
+    assert.equal(patched.status, 200, patched.text);
+    rev = patched.data.asset.revision;
+    assert.equal(patched.data.asset.defaultReferenceImageMediaIdsManual, true);
+    assert.deepEqual(patched.data.asset.defaultReferenceImageMediaIds, [b, a]);
+    raw = await host.store.readAsset(char.id);
+    assert.deepEqual(raw.defaultReferenceImageMediaIds, [b, a]);
+    // A new upload does not join a manually fixed set.
+    up = await uploadMedia(api, char.id, { filename: 'c.png', role: 'C' });
+    const c = up.data.media.id;
+    rev = up.data.asset.revision;
+    assert.equal(up.data.asset.defaultReferenceImageMediaIdsManual, true);
+    assert.deepEqual(up.data.asset.defaultReferenceImageMediaIds, [b, a]);
+    // Explicit [] (none) is preserved as manual.
+    patched = await api('PATCH', `/assets/${char.id}`, { json: { baseRevision: rev, defaultReferenceImageMediaIds: [] } });
+    assert.equal(patched.status, 200, patched.text);
+    rev = patched.data.asset.revision;
+    assert.equal(patched.data.asset.defaultReferenceImageMediaIdsManual, true);
+    assert.deepEqual(patched.data.asset.defaultReferenceImageMediaIds, []);
+    raw = await host.store.readAsset(char.id);
+    assert.deepEqual(raw.defaultReferenceImageMediaIds, []);
+    // null clears the manual fixation → fallback to the legacy primary image.
+    patched = await api('PATCH', `/assets/${char.id}`, { json: { baseRevision: rev, defaultReferenceImageMediaIds: null } });
+    assert.equal(patched.status, 200, patched.text);
+    rev = patched.data.asset.revision;
+    assert.equal(patched.data.asset.defaultReferenceImageMediaIdsManual, false);
+    assert.deepEqual(patched.data.asset.defaultReferenceImageMediaIds, [a]);
+    raw = await host.store.readAsset(char.id);
+    assert.ok(!('defaultReferenceImageMediaIds' in raw), 'null deletes the stored manual set');
+
+    // 3) Primary change drives the fallback only when not manually fixed.
+    let mediaPatch = await api('PATCH', `/assets/${char.id}/media/${b}`, { json: { baseRevision: rev, primary: true } });
+    assert.equal(mediaPatch.status, 200, mediaPatch.text);
+    rev = mediaPatch.data.asset.revision;
+    assert.equal(mediaPatch.data.asset.defaultReferenceImageMediaIdsManual, false);
+    assert.deepEqual(mediaPatch.data.asset.defaultReferenceImageMediaIds, [b]);
+    patched = await api('PATCH', `/assets/${char.id}`, { json: { baseRevision: rev, defaultReferenceImageMediaIds: [a, b] } });
+    rev = patched.data.asset.revision;
+    mediaPatch = await api('PATCH', `/assets/${char.id}/media/${c}`, { json: { baseRevision: rev, primary: true } });
+    rev = mediaPatch.data.asset.revision;
+    assert.equal(mediaPatch.data.asset.defaultReferenceImageMediaIdsManual, true);
+    assert.deepEqual(mediaPatch.data.asset.defaultReferenceImageMediaIds, [a, b], 'manual set ignores primary changes');
+
+    // Invalid sets → 400, no write.
+    for (const value of ['x', [123], ['med_missing']]) {
+      // eslint-disable-next-line no-await-in-loop
+      const bad = await api('PATCH', `/assets/${char.id}`, { json: { baseRevision: rev, defaultReferenceImageMediaIds: value } });
+      assert.equal(bad.status, 400, `${JSON.stringify(value)} → ${bad.text}`);
+    }
+    up = await uploadMedia(api, char.id, { mediaKind: 'audio', filename: 'voice.mp3', bytes: F.validMp3(), role: '参考音' });
+    assert.equal(up.status, 201, up.text);
+    rev = up.data.asset.revision;
+    const audioId = up.data.media.id;
+    const audioRef = await api('PATCH', `/assets/${char.id}`, { json: { baseRevision: rev, defaultReferenceImageMediaIds: [audioId] } });
+    assert.equal(audioRef.status, 400, audioRef.text);
+    const other = await createAssetWithImages(api, { kind: 'scene', name: '别处', images: 1 });
+    const foreignRef = await api('PATCH', `/assets/${char.id}`, { json: { baseRevision: rev, defaultReferenceImageMediaIds: [other.media[0].id] } });
+    assert.equal(foreignRef.status, 400, foreignRef.text);
+    raw = await host.store.readAsset(char.id);
+    assert.equal(raw.revision, rev, 'invalid reference sets never write');
+
+    // 4) Media delete cleans manual default + variant arrays; absent fields stay fallback.
+    const variantA = { id: 'var_clean0000001', name: '甲', description: 'A', facetValues: {}, referenceImageMediaIds: [b, c] };
+    const variantB = { id: 'var_clean0000002', name: '乙', description: 'B', facetValues: {} }; // fallback
+    const variantC = { id: 'var_clean0000003', name: '丙', description: 'C', facetValues: {}, referenceImageMediaIds: [] };
+    patched = await api('PATCH', `/assets/${char.id}`, {
+      json: { baseRevision: rev, defaultReferenceImageMediaIds: [a, b], variants: [variantA, variantB, variantC] },
+    });
+    assert.equal(patched.status, 200, patched.text);
+    rev = patched.data.asset.revision;
+    mediaPatch = await api('PATCH', `/assets/${char.id}/media/${b}`, { json: { baseRevision: rev, primary: true } });
+    rev = mediaPatch.data.asset.revision;
+    const deleted = await api('DELETE', `/assets/${char.id}/media/${b}`);
+    assert.equal(deleted.status, 200, deleted.text);
+    raw = await host.store.readAsset(char.id);
+    assert.deepEqual(raw.defaultReferenceImageMediaIds, [a]);
+    assert.deepEqual(raw.variants.find((variant) => variant.id === 'var_clean0000001').referenceImageMediaIds, [c]);
+    assert.ok(!('referenceImageMediaIds' in raw.variants.find((variant) => variant.id === 'var_clean0000002')));
+    assert.deepEqual(raw.variants.find((variant) => variant.id === 'var_clean0000003').referenceImageMediaIds, []);
+    const dv = deleted.data.asset;
+    assert.equal(dv.defaultReferenceImageMediaIdsManual, true);
+    assert.deepEqual(dv.defaultReferenceImageMediaIds, [a]);
+    const dBy = new Map(dv.variants.map((variant) => [variant.id, variant]));
+    assert.deepEqual(dBy.get('var_clean0000001').referenceImageMediaIds, [c]);
+    assert.deepEqual(dBy.get('var_clean0000002').referenceImageMediaIds, [a], 'fallback variant follows the cleaned default set');
+    assert.deepEqual(dBy.get('var_clean0000003').referenceImageMediaIds, []);
+    assert.equal(dv.media.some((item) => item.id === b), false);
+    assert.equal(dv.media.find((item) => item.id === a).primary, true, 'legacy primary fallback is reassigned on delete');
+
+    // 5) Unfixed default asset follows primary reassignment on delete.
+    const fallbackAsset = await createSimpleAsset(api, 'character', '回退资产');
+    const f1Up = await uploadMedia(api, fallbackAsset.id, { filename: 'f1.png', role: 'F1', primary: true });
+    const f1 = f1Up.data.media.id;
+    const f2Up = await uploadMedia(api, fallbackAsset.id, { filename: 'f2.png', role: 'F2' });
+    const f2 = f2Up.data.media.id;
+    let fRev = f2Up.data.asset.revision;
+    const fPatch = await api('PATCH', `/assets/${fallbackAsset.id}`, { json: { baseRevision: fRev, variants: [variantB] } });
+    fRev = fPatch.data.asset.revision;
+    const fDel = await api('DELETE', `/assets/${fallbackAsset.id}/media/${f1}`);
+    assert.equal(fDel.status, 200, fDel.text);
+    assert.equal(fDel.data.asset.defaultReferenceImageMediaIdsManual, false);
+    assert.deepEqual(fDel.data.asset.defaultReferenceImageMediaIds, [f2], 'unfixed default follows the new primary after delete');
+    assert.deepEqual(fDel.data.asset.variants[0].referenceImageMediaIds, [f2]);
+
+    // 6) Explicit [] stays [] after deleting its last image (default and variant).
+    const noneAsset = await createSimpleAsset(api, 'character', '无参考资产');
+    const nUp = await uploadMedia(api, noneAsset.id, { filename: 'n.png', role: 'N', primary: true });
+    const nId = nUp.data.media.id;
+    let nRev = nUp.data.asset.revision;
+    const nPatch = await api('PATCH', `/assets/${noneAsset.id}`, {
+      json: {
+        baseRevision: nRev,
+        defaultReferenceImageMediaIds: [],
+        variants: [{ id: 'var_noneclean001', name: '无参考', description: '', facetValues: {}, referenceImageMediaIds: [nId] }],
+      },
+    });
+    assert.equal(nPatch.status, 200, nPatch.text);
+    nRev = nPatch.data.asset.revision;
+    const nDel = await api('DELETE', `/assets/${noneAsset.id}/media/${nId}`);
+    assert.equal(nDel.status, 200, nDel.text);
+    assert.equal(nDel.data.asset.defaultReferenceImageMediaIdsManual, true);
+    assert.deepEqual(nDel.data.asset.defaultReferenceImageMediaIds, []);
+    assert.deepEqual(nDel.data.asset.variants[0].referenceImageMediaIds, []);
+    const nRaw = await host.store.readAsset(noneAsset.id);
+    assert.deepEqual(nRaw.defaultReferenceImageMediaIds, []);
+    assert.deepEqual(nRaw.variants[0].referenceImageMediaIds, []);
+
+    // 7) Effective view arrays only include existing images (corrupt/legacy stored arrays are filtered in the view).
+    const dirty = await createSimpleAsset(api, 'character', '脏数据');
+    const dUp = await uploadMedia(api, dirty.id, { filename: 'd.png', role: 'D', primary: true });
+    const dId = dUp.data.media.id;
+    const dRaw = await host.store.readAsset(dirty.id);
+    dRaw.defaultReferenceImageMediaIds = [dId, 'med_gone', dId];
+    dRaw.variants = [{
+      id: 'var_dirty0000001',
+      name: '脏配置',
+      description: '',
+      facetValues: {},
+      referenceImageMediaIds: ['med_gone', dId, dId],
+    }];
+    await host.store.writeAsset(dRaw);
+    const dirtyView = (await api('GET', `/assets/${dirty.id}`)).data.asset;
+    assert.equal(dirtyView.defaultReferenceImageMediaIdsManual, true);
+    assert.deepEqual(dirtyView.defaultReferenceImageMediaIds, [dId], 'stored manual set is filtered to existing images, order kept');
+    assert.deepEqual(dirtyView.variants[0].referenceImageMediaIds, [dId], 'explicit variant set is filtered/deduped to existing images');
+  });
+});
+
+test('shots: assetVariants validation/cleanup, prompt-preview metadata, and legacy data compatibility', async () => {
+  await withApiApp(async ({ api, host }) => {
+    const { asset: char, media: charMedia } = await createAssetWithImages(api, {
+      kind: 'character',
+      name: '林夏',
+      images: 2,
+      description: '默认描述：蓝色风衣。',
+    });
+    const [m0, m1] = charMedia.map((item) => item.id);
+    const rainPayload = {
+      id: 'var_rain00000001',
+      name: '雨夜红雨衣',
+      description: '林夏穿红色雨衣。',
+      facetValues: { costume: '红色雨衣' },
+      referenceImageMediaIds: [m1],
+    };
+    const samePayload = {
+      id: 'var_same00000001',
+      name: '同内容配置',
+      description: char.description,
+      facetValues: {}, // all facet values stay at their defaults, matching the default config
+      referenceImageMediaIds: [m0],
+    };
+    let patched = await api('PATCH', `/assets/${char.id}`, { json: { baseRevision: char.revision, variants: [rainPayload, samePayload] } });
+    assert.equal(patched.status, 200, patched.text);
+    const { asset: char2, media: char2Media } = await createAssetWithImages(api, { kind: 'character', name: '配角', images: 1 });
+    const c2 = await api('PATCH', `/assets/${char2.id}`, {
+      json: { baseRevision: char2.revision, variants: [{ id: 'var_otherchar001', name: '另一套', description: '', facetValues: {} }] },
+    });
+    assert.equal(c2.status, 200, c2.text);
+
+    const { pid } = await createProjectWithShots(api, [simpleShot({ id: 'sht_av0', characterIds: [char.id] })]);
+    let state = (await api('GET', `/projects/${pid}`)).data;
+    assert.deepEqual(state.project.shots[0].assetVariants, {}, 'new shots default to no non-default selections');
+    const baseShot = state.project.shots[0];
+    let rev = state.project.revision;
+
+    // Valid selection: unbound keys are cleaned; binding order determines key order;
+    // 'default'/''/null values are omitted.
+    let shotA = {
+      ...baseShot,
+      id: 'sht_av1',
+      characterIds: [char2.id, char.id],
+      assetVariants: { [char.id]: 'var_rain00000001', ast_unbound: 'var_whatever', [char2.id]: 'var_otherchar001' },
+    };
+    let patch = await api('PATCH', `/projects/${pid}`, { json: { baseRevision: rev, shots: [shotA] } });
+    assert.equal(patch.status, 200, patch.text);
+    rev = patch.data.project.revision;
+    assert.deepEqual(patch.data.project.shots[0].assetVariants, { [char2.id]: 'var_otherchar001', [char.id]: 'var_rain00000001' });
+    assert.deepEqual(Object.keys(patch.data.project.shots[0].assetVariants), [char2.id, char.id], 'keys follow binding order');
+
+    // Default markers clear the entry; unbound keys with arbitrary values are ignored.
+    shotA = { ...shotA, assetVariants: { [char.id]: 'default', [char2.id]: '', ast_unbound: 5 } };
+    patch = await api('PATCH', `/projects/${pid}`, { json: { baseRevision: rev, shots: [shotA] } });
+    assert.equal(patch.status, 200, patch.text);
+    rev = patch.data.project.revision;
+    assert.deepEqual(patch.data.project.shots[0].assetVariants, {});
+    shotA = { ...shotA, assetVariants: { [char.id]: null } };
+    patch = await api('PATCH', `/projects/${pid}`, { json: { baseRevision: rev, shots: [shotA] } });
+    assert.equal(patch.status, 200, patch.text);
+    rev = patch.data.project.revision;
+    assert.deepEqual(patch.data.project.shots[0].assetVariants, {});
+
+    // Invalid selections → 400 and no project change.
+    for (const assetVariants of [
+      { [char.id]: 'var_missing0000' },
+      { [char.id]: 'var_otherchar001' }, // another asset's variant id
+      { [char.id]: 5 },
+      [],
+      'x',
+    ]) {
+      // eslint-disable-next-line no-await-in-loop
+      const bad = await api('PATCH', `/projects/${pid}`, { json: { baseRevision: rev, shots: [{ ...shotA, assetVariants }] } });
+      assert.equal(bad.status, 400, `${JSON.stringify(assetVariants)} → ${bad.text}`);
+      assert.equal(bad.data.error.code, 'bad-request');
+    }
+    assert.equal((await api('GET', `/projects/${pid}`)).data.project.revision, rev);
+
+    // Set a valid selection for preview checks.
+    shotA = { ...shotA, assetVariants: { [char.id]: 'var_rain00000001' } };
+    patch = await api('PATCH', `/projects/${pid}`, { json: { baseRevision: rev, shots: [shotA] } });
+    assert.equal(patch.status, 200, patch.text);
+    rev = patch.data.project.revision;
+    assert.deepEqual(patch.data.project.shots[0].assetVariants, { [char.id]: 'var_rain00000001' });
+
+    // Prompt preview: top-level + compiled metadata; resolved L2/references; config name absent from prompts.
+    const rainPreview = await api('POST', `/projects/${pid}/shots/sht_av1/prompt-preview`, { json: {} });
+    assert.equal(rainPreview.status, 200, rainPreview.text);
+    assert.deepEqual(rainPreview.data.assetSelections, rainPreview.data.compiled.assetSelections);
+    const selections = rainPreview.data.assetSelections;
+    assert.equal(selections.length, 2);
+    assert.deepEqual(selections.map((entry) => [entry.assetId, entry.slot, entry.variantId, entry.variantName, entry.isDefault]), [
+      [char2.id, 'character', null, '默认', true],
+      [char.id, 'character', 'var_rain00000001', '雨夜红雨衣', false],
+    ]);
+    const rainSelection = selections[1];
+    assert.equal(rainSelection.assetName, '林夏');
+    assert.equal(rainSelection.assetKind, 'character');
+    assert.equal(rainSelection.description, '林夏穿红色雨衣。');
+    assert.equal(rainSelection.facets.find((facet) => facet.key === 'costume').value, '红色雨衣');
+    assert.deepEqual(rainSelection.referenceImageMediaIds, [m1]);
+    assert.ok(rainPreview.data.compiled.prompts.image.includes('林夏穿红色雨衣。'));
+    assert.ok(rainPreview.data.compiled.prompts.image.includes('服装：红色雨衣'));
+    assert.ok(!rainPreview.data.compiled.prompts.image.includes(char.description), 'default description is replaced');
+    assert.ok(!rainPreview.data.compiled.prompts.image.includes('雨夜红雨衣'), 'config name is metadata only');
+    assert.ok(!rainPreview.data.compiled.prompts.video.includes('雨夜红雨衣'));
+    // Auto references: char2 default primary + char rain's explicit set (m1), binding order.
+    assert.deepEqual(rainPreview.data.compiled.references.map((ref) => ref.mediaId), [char2Media[0].id, m1]);
+    assert.equal(rainPreview.data.validator.canGenerate, true, JSON.stringify(rainPreview.data.validator.errors));
+    assert.equal(rainPreview.data.compiled.fingerprintScheme, 'resolved-v1');
+
+    // Switching to a config with identical resolved content → same prompt/fingerprint as default.
+    const samePatch = await api('PATCH', `/projects/${pid}`, {
+      json: { baseRevision: rev, shots: [{ ...shotA, assetVariants: { [char.id]: 'var_same00000001' } }] },
+    });
+    assert.equal(samePatch.status, 200, samePatch.text);
+    const samePreview = await api('POST', `/projects/${pid}/shots/sht_av1/prompt-preview`, { json: {} });
+    assert.equal(samePreview.status, 200, samePreview.text);
+    assert.equal(samePreview.data.assetSelections.find((entry) => entry.assetId === char.id).variantId, 'var_same00000001');
+    const noSelectPatch = await api('PATCH', `/projects/${pid}`, {
+      json: { baseRevision: samePatch.data.project.revision, shots: [{ ...shotA, assetVariants: {} }] },
+    });
+    assert.equal(noSelectPatch.status, 200, noSelectPatch.text);
+    const defaultPreview = await api('POST', `/projects/${pid}/shots/sht_av1/prompt-preview`, { json: {} });
+    assert.equal(defaultPreview.status, 200, defaultPreview.text);
+    assert.deepEqual(samePreview.data.compiled.prompts, defaultPreview.data.compiled.prompts);
+    assert.equal(samePreview.data.compiled.inputFingerprint, defaultPreview.data.compiled.inputFingerprint);
+    assert.deepEqual(defaultPreview.data.assetSelections.map((entry) => [entry.variantId, entry.isDefault]), [[null, true], [null, true]]);
+    assert.deepEqual(defaultPreview.data.compiled.references.map((ref) => ref.mediaId), [char2Media[0].id, m0]);
+    assert.notEqual(rainPreview.data.compiled.inputFingerprint, defaultPreview.data.compiled.inputFingerprint);
+
+    // Omitted assetVariants on an existing shot preserves the current selection; null clears it.
+    const selPatch = await api('PATCH', `/projects/${pid}`, {
+      json: { baseRevision: noSelectPatch.data.project.revision, shots: [{ ...shotA, assetVariants: { [char.id]: 'var_rain00000001' } }] },
+    });
+    assert.equal(selPatch.status, 200, selPatch.text);
+    const shotWithoutField = { ...selPatch.data.project.shots[0] };
+    delete shotWithoutField.assetVariants;
+    const preservePatch = await api('PATCH', `/projects/${pid}`, {
+      json: { baseRevision: selPatch.data.project.revision, shots: [{ ...shotWithoutField, description: '改描述保留配置' }] },
+    });
+    assert.equal(preservePatch.status, 200, preservePatch.text);
+    assert.deepEqual(preservePatch.data.project.shots[0].assetVariants, { [char.id]: 'var_rain00000001' });
+    const clearPatch = await api('PATCH', `/projects/${pid}`, {
+      json: { baseRevision: preservePatch.data.project.revision, shots: [{ ...preservePatch.data.project.shots[0], assetVariants: null }] },
+    });
+    assert.equal(clearPatch.status, 200, clearPatch.text);
+    assert.deepEqual(clearPatch.data.project.shots[0].assetVariants, {});
+    rev = clearPatch.data.project.revision;
+
+    // Legacy / corrupt project data: missing assetVariants reads as {}; stale variant ids fall back
+    // with a warning in preview and are cleaned on the next save.
+    const currentProject = (await host.store.readProject(pid));
+    const legacyShots = currentProject.shots.map((shot) => {
+      const copy = { ...shot };
+      delete copy.assetVariants;
+      return copy;
+    });
+    await host.store.writeProject({ ...currentProject, shots: legacyShots });
+    state = (await api('GET', `/projects/${pid}`)).data;
+    assert.deepEqual(state.project.shots.map((shot) => shot.assetVariants), [{}]);
+    const legacyPreview = await api('POST', `/projects/${pid}/shots/sht_av1/prompt-preview`, { json: {} });
+    assert.equal(legacyPreview.status, 200, legacyPreview.text);
+    assert.deepEqual(legacyPreview.data.assetSelections.map((entry) => [entry.variantId, entry.isDefault]), [[null, true], [null, true]]);
+    // Corrupt in-disk selection (vanished variant): read keeps it; preview falls back + warns; PATCH cleans it.
+    const corruptProject = await host.store.readProject(pid);
+    corruptProject.shots[0].assetVariants = { [char.id]: 'var_vanished000' };
+    await host.store.writeProject(corruptProject);
+    const corruptState = (await api('GET', `/projects/${pid}`)).data;
+    assert.deepEqual(corruptState.project.shots[0].assetVariants, { [char.id]: 'var_vanished000' });
+    const corruptPreview = await api('POST', `/projects/${pid}/shots/sht_av1/prompt-preview`, { json: {} });
+    assert.equal(corruptPreview.status, 200, corruptPreview.text);
+    assert.ok(corruptPreview.data.compiled.warnings.some((warning) => warning.code === 'variant-missing'));
+    assert.deepEqual(corruptPreview.data.assetSelections.map((entry) => [entry.variantId, entry.isDefault]), [[null, true], [null, true]]);
+    const corruptShot = corruptState.project.shots[0];
+    delete corruptShot.assetVariants;
+    const cleanedPatch = await api('PATCH', `/projects/${pid}`, {
+      json: { baseRevision: corruptState.project.revision, shots: [corruptShot] },
+    });
+    assert.equal(cleanedPatch.status, 200, cleanedPatch.text);
+    assert.deepEqual(cleanedPatch.data.project.shots[0].assetVariants, {});
+
+    // Legacy asset: no variants/default refs on disk → view and preview fall back to primary images.
+    const legacyAssetCreate = await createSimpleAsset(api, 'character', '旧资产');
+    const legacyUpload = await uploadMedia(api, legacyAssetCreate.id, { filename: 'legacy.png', role: '旧图', primary: true });
+    const legacyMediaId = legacyUpload.data.media.id;
+    const rawLegacy = await host.store.readAsset(legacyAssetCreate.id);
+    delete rawLegacy.variants;
+    delete rawLegacy.defaultReferenceImageMediaIds;
+    await host.store.writeAsset(rawLegacy);
+    const legacyAssetView = (await api('GET', `/assets/${legacyAssetCreate.id}`)).data.asset;
+    assert.deepEqual(legacyAssetView.variants, []);
+    assert.deepEqual(legacyAssetView.variantUsage, {});
+    assert.equal(legacyAssetView.defaultReferenceImageMediaIdsManual, false);
+    assert.deepEqual(legacyAssetView.defaultReferenceImageMediaIds, [legacyMediaId]);
+    const legacyAssetPatch = await api('PATCH', `/assets/${legacyAssetCreate.id}`, {
+      json: { baseRevision: legacyAssetView.revision, tags: ['旧标签'] },
+    });
+    assert.equal(legacyAssetPatch.status, 200, legacyAssetPatch.text);
+    assert.deepEqual(legacyAssetPatch.data.asset.variants, []);
+    assert.equal(legacyAssetPatch.data.asset.defaultReferenceImageMediaIdsManual, false);
+    assert.deepEqual(legacyAssetPatch.data.asset.defaultReferenceImageMediaIds, [legacyMediaId]);
+    const legacyAssetRaw = await host.store.readAsset(legacyAssetCreate.id);
+    assert.ok(!('defaultReferenceImageMediaIds' in legacyAssetRaw), 'saving tags does not fix the fallback references');
+  });
+});
+
+test('durations plan: creative-layer input uses the selected variant config and never the config name', async () => {
+  const plan = { plans: [{ index: 1, durationSec: 8, reason: '对白较长' }] };
+  await withLlmApp({ responses: [JSON.stringify(plan)] }, async ({ api, llmFake }) => {
+    const { asset: char, media } = await createAssetWithImages(api, {
+      kind: 'character',
+      name: '林夏',
+      images: 2,
+      description: '默认描述。',
+    });
+    const [m0, m1] = media.map((item) => item.id);
+    const patched = await api('PATCH', `/assets/${char.id}`, {
+      json: {
+        baseRevision: char.revision,
+        variants: [{
+          id: 'var_rain00000001',
+          name: '雨夜红雨衣',
+          description: '红色雨衣描述。',
+          facetValues: { costume: '红色雨衣' },
+          referenceImageMediaIds: [m1],
+        }],
+      },
+    });
+    assert.equal(patched.status, 200, patched.text);
+    const { pid } = await createProjectWithShots(api, [
+      simpleShot({
+        id: 'sht_plan_var',
+        characterIds: [char.id],
+        durationMode: 'auto',
+        plannedDurationSec: 6,
+        assetVariants: { [char.id]: 'var_rain00000001' },
+      }),
+    ]);
+    const response = await api('POST', `/projects/${pid}/durations/plan`, { json: { shotIds: ['sht_plan_var'] } });
+    assert.equal(response.status, 200, response.text);
+    assert.equal(llmFake.calls.length, 1);
+    const prompt = llmFake.calls[0].messages[0].content[0].text;
+    assert.ok(prompt.includes('红色雨衣描述。'), 'selected variant description is used');
+    assert.ok(prompt.includes('服装：红色雨衣'), 'selected variant facet values are used');
+    assert.ok(prompt.includes('参考图 1：角色「林夏」— 参考2（说明2）'), 'selected variant reference set is used');
+    assert.ok(!prompt.includes('默认描述。'), 'default description is not mixed in');
+    assert.ok(!prompt.includes('雨夜红雨衣'), 'config name is metadata only');
+    assert.ok(!prompt.includes('[输出规格]'));
+    assert.ok(!prompt.includes('目标时长'));
+    assert.equal(response.data.plan[0].durationSec, 8);
+    assert.equal(response.data.project.shots[0].plannedDurationSec, 8);
+    assert.deepEqual(response.data.project.shots[0].assetVariants, { [char.id]: 'var_rain00000001' });
+    assert.ok(m0);
+  });
+});
+
+test('assets: default-facet auto-fill for a new config uses the shared facet default values', async () => {
+  await withApiApp(async ({ api }) => {
+    const created = await api('POST', '/assets', {
+      json: {
+        kind: 'character',
+        name: '默认值资产',
+        facets: [
+          { key: 'costume', label: '服装', value: '蓝色风衣' },
+          { key: 'mood', label: '情绪', value: '' },
+        ],
+      },
+    });
+    assert.equal(created.status, 201, created.text);
+    const asset = created.data.asset;
+    const patched = await api('PATCH', `/assets/${asset.id}`, {
+      json: {
+        baseRevision: asset.revision,
+        variants: [
+          { id: 'var_defaults00001', name: '空值配置', facetValues: {} },
+          { id: 'var_defaults00002', name: '部分配置', facetValues: { mood: '紧张' } },
+        ],
+      },
+    });
+    assert.equal(patched.status, 200, patched.text);
+    const byId = new Map(patched.data.asset.variants.map((variant) => [variant.id, variant]));
+    // The asset kind's default facets are appended on create, so every config
+    // carries the full shared facet key set (custom defaults + kind defaults).
+    assert.equal(byId.get('var_defaults00001').facetValues.costume, '蓝色风衣');
+    assert.equal(byId.get('var_defaults00001').facetValues.mood, '');
+    assert.equal(byId.get('var_defaults00001').facetValues.appearance, '', 'kind-default facets are auto-filled too');
+    assert.equal(byId.get('var_defaults00002').facetValues.costume, '蓝色风衣');
+    assert.equal(byId.get('var_defaults00002').facetValues.mood, '紧张');
+    assert.equal(byId.get('var_defaults00002').facetValues.voice, '');
+  });
+});
+
+test('assets: variant deletion and shot selection are serialized under the workspace lock', async () => {
+  await withApiApp(async ({ api }) => {
+    const { asset } = await createAssetWithImages(api, { kind: 'character', name: '竞态角色', images: 1 });
+    const variantId = 'var_race00000001';
+    let patched = await api('PATCH', `/assets/${asset.id}`, {
+      json: { baseRevision: asset.revision, variants: [{ id: variantId, name: '竞态配置', description: '', facetValues: {}, referenceImageMediaIds: [] }] },
+    });
+    assert.equal(patched.status, 200, patched.text);
+    const assetRev = patched.data.asset.revision;
+    const { pid, project, shot } = await createProjectWithShots(api, [simpleShot({ id: 'sht_race_variant', characterIds: [asset.id] })]);
+    assert.equal(project.revision, 2);
+    // Fire the variant deletion and the shot selection concurrently. The store
+    // mutex must serialize them; only two consistent outcomes are possible.
+    const [assetPatch, projectPatch] = await Promise.all([
+      api('PATCH', `/assets/${asset.id}`, { json: { baseRevision: assetRev, variants: [] } }),
+      api('PATCH', `/projects/${pid}`, {
+        json: {
+          baseRevision: project.revision,
+          shots: [{ ...shot, assetVariants: { [asset.id]: variantId } }],
+        },
+      }),
+    ]);
+    const finalAsset = (await api('GET', `/assets/${asset.id}`)).data.asset;
+    const finalProject = (await api('GET', `/projects/${pid}`)).data.project;
+    const variantExists = finalAsset.variants.some((variant) => variant.id === variantId);
+    const selected = finalProject.shots[0].assetVariants[asset.id] === variantId;
+    if (variantExists) {
+      // Project save committed first → deletion was rejected with 409; no dangling.
+      assert.equal(projectPatch.status, 200, projectPatch.text);
+      assert.equal(assetPatch.status, 409, assetPatch.text);
+      assert.equal(assetPatch.data.error.code, 'variant-in-use');
+      assert.equal(selected, true);
+      assert.equal(finalAsset.variantUsage[variantId].shots, 1);
+    } else {
+      // Variant deletion committed first → the subsequent shot save was rejected (400); no dangling.
+      assert.equal(assetPatch.status, 200, assetPatch.text);
+      assert.equal(projectPatch.status, 400, projectPatch.text);
+      assert.equal(selected, false);
+      assert.deepEqual(finalProject.shots[0].assetVariants, {});
+    }
+  });
+});
+
 /* ── routing, the optional requestRejection hook, and input safety ───── */
 
 test('api: optional requestRejection hook, unknown routes, methods, bad JSON, and oversized bodies', async () => {

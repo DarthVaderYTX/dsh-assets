@@ -613,6 +613,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
           phase: 'ready',
           compiled: result && result.compiled ? result.compiled : {},
           validator: result && result.validator ? result.validator : { canGenerate: false, errors: [], warnings: [] },
+          assetSelections: result && Array.isArray(result.assetSelections) ? result.assetSelections : [],
           error: '',
         };
         setPreview(next);
@@ -647,9 +648,15 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
       if (!mountedRef.current) return;
       const compiled = result && result.compiled ? result.compiled : {};
       const validator = result && result.validator ? result.validator : { canGenerate: false, errors: [], warnings: [] };
+      const assetSelections =
+        result && Array.isArray(result.assetSelections)
+          ? result.assetSelections
+          : compiled && Array.isArray(compiled.assetSelections)
+            ? compiled.assetSelections
+            : [];
       previewSeqRef.current += 1;
-      setPreview({ shotId, phase: 'ready', compiled, validator, error: '' });
-      setPromptModal({ shotId, compiled, validator });
+      setPreview({ shotId, phase: 'ready', compiled, validator, assetSelections, error: '' });
+      setPromptModal({ shotId, compiled, validator, assetSelections });
     } catch (error) {
       if (!mountedRef.current) return;
       const message = formatApiError(error);
@@ -1744,6 +1751,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   const backupAvailable = Boolean(backup && backup.available);
   const selectedActionError = actionError && actionError.shotId === selectedShotId ? actionError.message : '';
   const promptShotIndex = promptModal ? shots.findIndex((shot) => shot.id === promptModal.shotId) : -1;
+  const promptShot = promptShotIndex >= 0 ? shots[promptShotIndex] : null;
   // Auto-duration estimation locks all edit interactions (the plan response is
   // merged as a full ProjectState, so in-flight edits could otherwise be lost).
   const planBusy = Boolean(planning);
@@ -2204,6 +2212,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
           t,
           data: promptModal,
           shotIndex: promptShotIndex >= 0 ? promptShotIndex : undefined,
+          selections: promptShot ? shotAssetSelections(promptShot, assetsById) : [],
           onClose: () => setPromptModal(null),
         })
       : null,

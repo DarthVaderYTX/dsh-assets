@@ -17,7 +17,7 @@ function PanelSection({ title, hint, actions, children }) {
   );
 }
 
-function AssetBindingField({ t, label, hint, ids, assetsById, onPick, onRemove, onMove, pickLabel, emptyText, reorder = false, locked = false }) {
+function AssetBindingField({ t, label, hint, ids, assetsById, onPick, onRemove, onMove, pickLabel, emptyText, reorder = false, locked = false, assetVariants, onVariantChange }) {
   const entries = (Array.isArray(ids) ? ids : []).map((id) => ({ id, asset: assetsById[id] || null }));
   return h(
     'div',
@@ -41,6 +41,24 @@ function AssetBindingField({ t, label, hint, ids, assetsById, onPick, onRemove, 
               asset ? h(AssetThumb, { asset, size: 'xs' }) : null,
               h('span', { className: 'avs-binding-name', title: asset ? asset.name : entry.id }, asset ? asset.name || t('unknownAsset') : t('unknownAsset')),
               archived ? h('span', { className: 'avs-chip-tag' }, t('assetStatusArchived')) : null,
+              asset && assetVariantList(asset).length
+                ? h(
+                    'select',
+                    {
+                      className: 'avs-select avs-binding-variant',
+                      value: (assetVariants && assetVariants[entry.id]) || '',
+                      'aria-label': tr(t, 'variantSelectAria', { name: asset.name || entry.id }),
+                      title: t('variantSelectTitle'),
+                      disabled: Boolean(locked),
+                      'data-variant-select': entry.id,
+                      onChange: (event) => {
+                        if (!locked) onVariantChange(entry.id, event.target.value);
+                      },
+                    },
+                    h('option', { value: '' }, t('variantDefault')),
+                    assetVariantList(asset).map((variant) => h('option', { key: variant.id, value: variant.id }, variant.name || variant.id)),
+                  )
+                : null,
               reorder && entries.length > 1
                 ? h(
                     'span',
@@ -103,6 +121,7 @@ function AssetPickerModal({ t, title, kinds, multiple, selectedIds, assets, onCl
   }, [assets]);
   const [activeKind, setActiveKind] = useState(kindList[0]);
   const [query, setQuery] = useState('');
+  const [selectedTags, setSelectedTags] = useState([]);
   const [selection, setSelection] = useState(() =>
     (Array.isArray(selectedIds) ? selectedIds : []).filter((id) => Boolean(assetMap[id])),
   );
@@ -112,11 +131,18 @@ function AssetPickerModal({ t, title, kinds, multiple, selectedIds, assets, onCl
 
   const isSelectable = (asset) => Boolean(asset && kindList.indexOf(asset.kind) !== -1 && asset.status !== 'archived');
   const selectable = useMemo(() => (Array.isArray(assets) ? assets : []).filter(isSelectable), [assets, kindKey]);
+  const tagCatalog = useMemo(() => tagCatalogFromAssets(selectable), [selectable]);
+  const selectedTagKeys = useMemo(() => selectedTags.map((entry) => tagKey(entry)), [selectedTags]);
   const pinned = selection.map((id) => assetMap[id]).filter((asset) => asset && !isSelectable(asset));
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return selectable
       .filter((asset) => (kindList.length > 1 ? asset.kind === activeKind : true))
+      .filter((asset) => {
+        if (!selectedTagKeys.length) return true;
+        const keys = new Set(normalizeTagList(asset.tags).map((tag) => tagKey(tag)));
+        return selectedTagKeys.every((key) => keys.has(key));
+      })
       .filter((asset) => {
         if (!needle) return true;
         const haystack = [asset.name || '', ...(asset.aliases || []), asset.summary || '', ...(asset.tags || [])].join('\n').toLowerCase();
@@ -128,7 +154,17 @@ function AssetPickerModal({ t, title, kinds, multiple, selectedIds, assets, onCl
         if (rankA !== rankB) return rankA - rankB;
         return String(a.name || '').localeCompare(String(b.name || ''));
       });
-  }, [selectable, activeKind, query, kindKey]);
+  }, [selectable, activeKind, query, kindKey, selectedTagKeys]);
+
+  const toggleTag = (name) => {
+    const key = tagKey(name);
+    setSelectedTags((previous) => (previous.some((entry) => tagKey(entry) === key) ? previous.filter((entry) => tagKey(entry) !== key) : previous.concat([name])));
+  };
+  const pickerFiltersActive = Boolean(query.trim()) || selectedTags.length > 0;
+  const clearPickerFilters = () => {
+    setQuery('');
+    setSelectedTags([]);
+  };
 
   const toggle = (asset) => {
     const id = asset.id;
@@ -255,6 +291,20 @@ function AssetPickerModal({ t, title, kinds, multiple, selectedIds, assets, onCl
           ),
         )
       : null,
+    tagCatalog.length || selectedTags.length || pickerFiltersActive
+      ? h(
+          'div',
+          { className: 'avs-picker-tagbar' },
+          h(TagFilterBar, {
+            t,
+            catalog: tagCatalog,
+            selected: selectedTags,
+            onToggle: toggleTag,
+            onClear: () => setSelectedTags([]),
+          }),
+          pickerFiltersActive ? h(Btn, { size: 'sm', variant: 'ghost', icon: 'close', onClick: clearPickerFilters }, t('clearFilters')) : null,
+        )
+      : null,
     h(
       'div',
       { className: 'avs-picker-list', role: 'list' },
@@ -279,10 +329,11 @@ function AssetPickerModal({ t, title, kinds, multiple, selectedIds, assets, onCl
                 { className: 'avs-picker-copy' },
                 h('strong', null, asset.name || t('unknownAsset')),
                 h('span', { className: 'avs-picker-meta' }, assetKindLabel(t, asset.kind), asset.status === 'draft' ? ' · ' + t('assetStatusDraft') : '', asset.summary ? ' · ' + asset.summary : ''),
+                assetTagChips(t, asset.tags, 3),
               ),
             );
           })
-        : h('div', { className: 'avs-picker-empty' }, query.trim() ? t('pickerNoMatch') : t('pickerEmpty')),
+        : h('div', { className: 'avs-picker-empty' }, query.trim() || selectedTags.length ? t('pickerNoMatch') : t('pickerEmpty')),
     ),
     onCreateDraft
       ? h(
@@ -320,7 +371,7 @@ function AssetPickerModal({ t, title, kinds, multiple, selectedIds, assets, onCl
   );
 }
 
-function PromptPreviewModal({ t, data, shotIndex, onClose }) {
+function PromptPreviewModal({ t, data, shotIndex, selections, onClose }) {
   const compiled = data && data.compiled ? data.compiled : {};
   const validator = data && data.validator ? data.validator : { canGenerate: false, errors: [], warnings: [] };
   const warnings = [];
@@ -336,6 +387,24 @@ function PromptPreviewModal({ t, data, shotIndex, onClose }) {
   const imagePrompt = prompts.image || '';
   const videoPrompt = prompts.video || '';
   const errors = Array.isArray(validator.errors) ? validator.errors : [];
+  const rawSelections =
+    data && Array.isArray(data.assetSelections) && data.assetSelections.length
+      ? data.assetSelections
+      : Array.isArray(selections)
+        ? selections
+        : [];
+  const configSelections = rawSelections
+    .filter((entry) => entry && typeof entry === 'object')
+    .map((entry, index) => {
+      const assetId = entry.assetId || entry.id || 'asset_' + index;
+      const isDefault = entry.isDefault === true || !entry.variantId || entry.variantId === 'default';
+      return {
+        key: assetId + ':' + index,
+        assetName: entry.assetName || entry.name || assetId,
+        isDefault,
+        variantName: isDefault ? t('variantDefault') : entry.variantName || entry.name || entry.variantId || t('variantDefault'),
+      };
+    });
   return h(
     Modal,
     {
@@ -369,6 +438,26 @@ function PromptPreviewModal({ t, data, shotIndex, onClose }) {
           h('div', null, h('strong', null, t('warningsTitle')), h('ul', null, warnings.map((entry, index) => h('li', { key: index }, entry)))),
         )
       : null,
+    h(
+      'div',
+      { className: 'avs-prompt-section' },
+      h('h3', null, t('promptAssetConfigsTitle')),
+      configSelections.length
+        ? h(
+            'ul',
+            { className: 'avs-prompt-config-list' },
+            configSelections.map((entry) =>
+              h(
+                'li',
+                { key: entry.key, className: 'avs-prompt-config-item', 'data-asset-config': entry.assetName },
+                h('span', { className: 'avs-prompt-config-asset' }, entry.assetName),
+                h(Badge, { tone: entry.isDefault ? 'idle' : 'brand' }, entry.variantName),
+              ),
+            ),
+          )
+        : h('p', { className: 'avs-hint' }, t('promptAssetConfigsEmpty')),
+      h('p', { className: 'avs-hint' }, t('promptAssetConfigsHint')),
+    ),
     h(
       'div',
       { className: 'avs-prompt-section' },
@@ -580,7 +669,22 @@ function ShotPanel({
   const latestJob = latestJobForShot(jobs, shotId);
   const failedJob = !activeJob && latestJob && (latestJob.status === 'failed' || latestJob.status === 'cancelled') ? latestJob : null;
   const fingerprint = previewForShot && previewForShot.phase === 'ready' && previewForShot.compiled ? previewForShot.compiled.inputFingerprint : null;
-  const isStale = (generation) => Boolean(generation.stale) || Boolean(fingerprint && generation.inputFingerprint && generation.inputFingerprint !== fingerprint);
+  // Host computes stale with the right fingerprint scheme (resolved-v1 for new
+  // records, legacy revision comparison for old ones); only fall back to the
+  // local comparison when a mock/older payload has no boolean stale flag.
+  const isStale = (generation) => {
+    if (generation && typeof generation.stale === 'boolean') return generation.stale;
+    return Boolean(fingerprint && generation && generation.inputFingerprint && generation.inputFingerprint !== fingerprint);
+  };
+  const assetVariants = shot.assetVariants && typeof shot.assetVariants === 'object' && !Array.isArray(shot.assetVariants) ? shot.assetVariants : {};
+  const setAssetVariant = (assetId, variantId) => {
+    if (locked) return;
+    const next = Object.assign({}, assetVariants);
+    if (variantId) next[assetId] = variantId;
+    else delete next[assetId];
+    onPatchShot(shotId, { assetVariants: next }, { history: true });
+  };
+  const namedSelections = shotAssetSelections(shot, assetsById).filter((entry) => !entry.isDefault && entry.variantName);
   const durationMode = shotDurationMode(shot);
   const activeJobsForShot = (Array.isArray(jobs) ? jobs : []).filter((job) => job && job.shotId === shotId && isActiveJob(job));
   const deleteInfoFor = (generation) => {
@@ -1201,6 +1305,8 @@ function ShotPanel({
       h(AssetBindingField, {
         t,
         locked: Boolean(locked),
+        assetVariants,
+        onVariantChange: setAssetVariant,
         label: t('fieldCharacters'),
         ids: shot.characterIds || [],
         assetsById,
@@ -1222,6 +1328,8 @@ function ShotPanel({
       h(AssetBindingField, {
         t,
         locked: Boolean(locked),
+        assetVariants,
+        onVariantChange: setAssetVariant,
         label: t('fieldScene'),
         ids: shot.sceneId ? [shot.sceneId] : [],
         assetsById,
@@ -1239,6 +1347,8 @@ function ShotPanel({
       h(AssetBindingField, {
         t,
         locked: Boolean(locked),
+        assetVariants,
+        onVariantChange: setAssetVariant,
         label: t('fieldProps'),
         ids: shot.propIds || [],
         assetsById,
@@ -1259,6 +1369,8 @@ function ShotPanel({
       h(AssetBindingField, {
         t,
         locked: Boolean(locked),
+        assetVariants,
+        onVariantChange: setAssetVariant,
         label: t('fieldExtras'),
         ids: shot.extraAssetIds || [],
         assetsById,
@@ -1339,13 +1451,24 @@ function ShotPanel({
                 h(
                   'span',
                   { className: 'avs-ref-copy' },
-                  h('span', { className: 'avs-ref-name' }, option.assetName || t('unknownAsset'), option.primary ? h('span', { className: 'avs-primary-tag', title: t('primaryReference') }, h(Glyph, { name: 'star', size: 10 }), t('primaryReference')) : null),
+                  h('span', { className: 'avs-ref-name' }, option.assetName || t('unknownAsset')),
                   h('span', { className: 'avs-ref-sub' }, [assetKindLabel(t, option.assetKind), option.role || t('referenceNoRole'), option.caption || ''].filter(Boolean).join(' · ')),
                 ),
               ),
             ),
           )
         : h('div', { className: 'avs-hint' }, t('refNoImages')),
+      referenceState.mode === 'auto'
+        ? h(
+            'p',
+            { className: 'avs-hint avs-ref-auto-note' },
+            t('refAutoNote'),
+            namedSelections.length
+              ? ' ' + tr(t, 'refAutoConfigsNote', { list: namedSelections.map((entry) => entry.assetName + ' → ' + entry.variantName).join(t('listSeparator')) })
+              : null,
+          )
+        : null,
+      referenceState.mode === 'custom' ? h('p', { className: 'avs-hint avs-ref-custom-note' }, t('refCustomNote')) : null,
       referenceState.mode === 'none' ? h('p', { className: 'avs-hint avs-ref-none-note' }, t('refNoneNote')) : null,
       legacyKeyframeOnlyNote && referenceState.ids.length ? h('p', { className: 'avs-hint avs-ref-warn' }, t('legacyKeyframeRefNote')) : null,
       refLimit > 0 && referenceState.ids.length > refLimit

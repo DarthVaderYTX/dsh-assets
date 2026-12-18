@@ -267,6 +267,8 @@ test('breakdown plan: existing matching, candidate drafts, shot mappings, speake
   assert.equal(shot1.generationMode, 'keyframe');
   assert.equal(shot1.durationMode, 'auto', 'AI breakdown produces auto-duration shots (M1.5)');
   assert.equal(shot2.durationMode, 'auto');
+  assert.deepEqual(shot1.assetVariants, {}, 'AI breakdown uses the default config for every asset (M1.6)');
+  assert.deepEqual(shot2.assetVariants, {});
   assert.deepEqual(shot1.extraAssetIds, []);
   assert.equal(shot1.referenceMediaIds, null);
   assert.equal(shot1.createdAt, '2026-02-02T08:00:00.000Z');
@@ -443,6 +445,7 @@ test('breakdown API: success replaces shots, backs up old shots, creates drafts,
     assert.ok(state.project.shots.every((shot) => shot.id !== 'sht_old_shot'));
     assert.ok(state.project.shots.every((shot) => /^sht_/.test(shot.id)));
     assert.ok(state.project.shots.every((shot) => shot.durationMode === 'auto'), 'breakdown shots default to auto duration');
+    assert.ok(state.project.shots.every((shot) => JSON.stringify(shot.assetVariants) === '{}'), 'breakdown shots use default configs');
     assert.ok(state.project.style.includes('冷色电影感'), 'style filled when project style was empty');
     assert.equal(state.project.aspectRatio, '16:9');
     assert.equal(state.project.defaultDurationSec, 6);
@@ -772,6 +775,93 @@ test('restore API: cleans vanished asset/media references and preserves shot IDs
     const none = await api('POST', `/projects/${fresh.data.project.id}/restore-storyboard`, { json: {} });
     assert.equal(none.status, 404, none.text);
     assert.equal(none.data.error.code, 'no-backup');
+  });
+});
+
+test('restore: assetVariants are preserved when valid and dangling selections are cleaned', async () => {
+  await withApp(async ({ host, api }) => {
+    const char = (await host.createAsset({ kind: 'character', name: '林夏' })).asset;
+    const variantPatch = await host.patchAsset(char.id, {
+      baseRevision: char.revision,
+      variants: [{ id: 'var_rain00000001', name: '雨夜红雨衣', description: '红色雨衣', facetValues: {}, referenceImageMediaIds: [] }],
+    });
+    assert.equal(variantPatch.asset.variants.length, 1);
+    const prop = (await host.createAsset({ kind: 'prop', name: '旧信' })).asset;
+    const { pid } = await createProjectWithShots(api, [
+      simpleShot({ id: 'sht_restore_v', characterIds: [char.id], propIds: [prop.id] }),
+    ]);
+    const backupShots = [
+      {
+        id: 'sht_bk_v1',
+        title: '有效选择',
+        description: '描述一',
+        camera: '',
+        plannedDurationSec: 6,
+        durationMode: 'fixed',
+        characterIds: [char.id],
+        propIds: [prop.id],
+        extraAssetIds: [],
+        // var_rain is valid for char; var_missing is dangling for prop; ast_unbound is not bound.
+        assetVariants: { [char.id]: 'var_rain00000001', [prop.id]: 'var_missing000', ast_unbound: 'var_x' },
+        dialogue: [],
+        generationMode: 'keyframe',
+        referenceMediaIds: null,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+      {
+        // Legacy backup shot without assetVariants → reads as default configs.
+        id: 'sht_bk_v2',
+        title: '旧数据',
+        description: '描述二',
+        camera: '',
+        plannedDurationSec: 6,
+        characterIds: [char.id],
+        propIds: [],
+        extraAssetIds: [],
+        dialogue: [],
+        generationMode: 'keyframe',
+        referenceMediaIds: null,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+      {
+        // Selection whose variant no longer exists → dropped silently on restore.
+        id: 'sht_bk_v3',
+        title: '被删配置',
+        description: '描述三',
+        camera: '',
+        plannedDurationSec: 6,
+        characterIds: [char.id],
+        propIds: [],
+        extraAssetIds: [],
+        assetVariants: { [char.id]: 'var_deleted0000' },
+        dialogue: [],
+        generationMode: 'keyframe',
+        referenceMediaIds: null,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+    ];
+    await host.store.writeBackup(pid, backupShots, new Date('2026-02-01T00:00:00.000Z'));
+    const restored = await api('POST', `/projects/${pid}/restore-storyboard`, { json: {} });
+    assert.equal(restored.status, 200, restored.text);
+    const shots = restored.data.project.shots;
+    assert.equal(shots.length, 3);
+    assert.deepEqual(shots[0].assetVariants, { [char.id]: 'var_rain00000001' });
+    assert.deepEqual(Object.keys(shots[0].assetVariants), [char.id], 'unbound and dangling keys are cleaned; binding order kept');
+    assert.deepEqual(shots[1].assetVariants, {}, 'legacy backup shots default to the default config');
+    assert.deepEqual(shots[2].assetVariants, {}, 'a selection whose variant disappeared is dropped on restore');
+    // The restored valid selection is honored by the compiler/preview.
+    const preview = await api('POST', `/projects/${pid}/shots/sht_bk_v1/prompt-preview`, { json: {} });
+    assert.equal(preview.status, 200, preview.text);
+    assert.equal(preview.data.assetSelections.find((entry) => entry.assetId === char.id).variantId, 'var_rain00000001');
+    assert.ok(!preview.data.compiled.warnings.some((warning) => warning.code === 'variant-missing'));
+    // Restore writes assetVariants for every shot; a later plain save keeps them.
+    for (const shot of shots) {
+      assert.equal(typeof shot.assetVariants, 'object');
+      assert.ok(!Array.isArray(shot.assetVariants));
+    }
   });
 });
 

@@ -415,6 +415,7 @@ export function buildBreakdownPlan({ value, project, assets, settings, now = () 
       characterIds,
       propIds,
       extraAssetIds: [],
+      assetVariants: {},
       dialogue,
       generationMode: 'keyframe',
       durationMode: 'auto',

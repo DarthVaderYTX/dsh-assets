@@ -457,10 +457,222 @@ function assetImageList(asset) {
   return asset.media.filter((media) => media && media.kind === 'image');
 }
 
+/* ── M1.6 tags / named variants / configurable reference sets ─────────── */
+const AVS_MAX_ASSET_TAGS = 100;
+const AVS_MAX_TAG_LENGTH = 80;
+const AVS_MAX_VARIANTS = 20;
+const AVS_MAX_VARIANT_NAME = 80;
+const AVS_MAX_VARIANT_DESCRIPTION = 10000;
+
+function normalizeTagName(raw) {
+  return String(raw == null ? '' : raw)
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
+function tagKey(name) {
+  return normalizeTagName(name).toLowerCase();
+}
+
+/** Trim/collapse whitespace, drop empties/overlong, dedupe case-insensitively (first spelling wins). */
+function normalizeTagList(list) {
+  const out = [];
+  const seen = new Set();
+  for (const raw of Array.isArray(list) ? list : []) {
+    const name = normalizeTagName(raw);
+    if (!name || name.length > AVS_MAX_TAG_LENGTH) continue;
+    const key = tagKey(name);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(name);
+    if (out.length >= AVS_MAX_ASSET_TAGS) break;
+  }
+  return out;
+}
+
+/** Derive a tag catalog from assets (count = number of assets carrying the tag, case-insensitive). */
+function tagCatalogFromAssets(assets) {
+  const map = new Map();
+  for (const asset of Array.isArray(assets) ? assets : []) {
+    const seen = new Set();
+    for (const tag of normalizeTagList(asset && asset.tags)) {
+      const key = tagKey(tag);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (!map.has(key)) map.set(key, { name: tag, count: 0 });
+      map.get(key).count += 1;
+    }
+  }
+  return Array.from(map.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+function normalizeTagCatalog(list) {
+  const map = new Map();
+  for (const entry of Array.isArray(list) ? list : []) {
+    const name = normalizeTagName(entry && (entry.name || entry.tag));
+    if (!name) continue;
+    const key = tagKey(name);
+    const count = Number.isFinite(Number(entry.count)) ? Number(entry.count) : 0;
+    if (!map.has(key)) map.set(key, { name, count: 0 });
+    map.get(key).count = Math.max(map.get(key).count, count);
+  }
+  return Array.from(map.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+function assetImageIds(asset) {
+  return assetImageList(asset)
+    .filter((media) => media && media.id)
+    .map((media) => media.id);
+}
+
+/** Only IDs that exist in the asset's shared image pool, deduped, original order kept. */
+function filterAssetImageIds(asset, ids) {
+  const known = new Set(assetImageIds(asset));
+  const out = [];
+  const seen = new Set();
+  for (const id of Array.isArray(ids) ? ids : []) {
+    if (known.has(id) && !seen.has(id)) {
+      seen.add(id);
+      out.push(id);
+    }
+  }
+  return out;
+}
+
+/** Legacy fallback for old assets: images marked primary (M1.5 semantics). */
+function legacyPrimaryReferenceIds(asset) {
+  return assetImageList(asset)
+    .filter((media) => media && media.id && media.primary)
+    .map((media) => media.id);
+}
+
+/**
+ * Effective default-config reference set. An explicit array (including []) is
+ * authoritative; a missing field falls back to the legacy primary images.
+ */
+function effectiveDefaultReferenceImageMediaIds(asset) {
+  if (asset && Array.isArray(asset.defaultReferenceImageMediaIds)) return filterAssetImageIds(asset, asset.defaultReferenceImageMediaIds);
+  return legacyPrimaryReferenceIds(asset);
+}
+
+/**
+ * Effective named-variant reference set. An explicit array (including []) is
+ * authoritative; a missing field falls back to the default config's effective set.
+ */
+function effectiveVariantReferenceImageMediaIds(asset, variant) {
+  if (variant && Array.isArray(variant.referenceImageMediaIds)) return filterAssetImageIds(asset, variant.referenceImageMediaIds);
+  return effectiveDefaultReferenceImageMediaIds(asset);
+}
+
+function assetVariantList(asset) {
+  if (!asset || !Array.isArray(asset.variants)) return [];
+  return asset.variants.filter((variant) => variant && typeof variant === 'object' && typeof variant.id === 'string' && variant.id);
+}
+
+function findAssetVariant(asset, variantId) {
+  if (!variantId || variantId === 'default') return null;
+  return assetVariantList(asset).find((variant) => variant.id === variantId) || null;
+}
+
+/** Resolve the full creative config (description/facets/auto refs) for a bound asset. */
+function resolveAssetConfig(asset, variantId) {
+  const source = asset || {};
+  const facets = Array.isArray(source.facets) ? source.facets : [];
+  const variant = findAssetVariant(source, variantId);
+  if (!variant) {
+    return {
+      isDefault: true,
+      variantId: null,
+      name: '',
+      description: source.description || '',
+      facets: facets.map((facet) => ({ key: facet.key, label: facet.label || '', value: facet.value || '' })),
+      referenceImageMediaIds: effectiveDefaultReferenceImageMediaIds(source),
+    };
+  }
+  const values = variant.facetValues && typeof variant.facetValues === 'object' ? variant.facetValues : {};
+  return {
+    isDefault: false,
+    variantId: variant.id,
+    name: variant.name || '',
+    description: variant.description || '',
+    facets: facets.map((facet) => ({
+      key: facet.key,
+      label: facet.label || '',
+      value: values[facet.key] !== undefined ? values[facet.key] : facet.value || '',
+    })),
+    referenceImageMediaIds: effectiveVariantReferenceImageMediaIds(source, variant),
+  };
+}
+
+/** Client-side stable ID for a new named variant (server validates/persists it). */
+function newVariantId() {
+  let body = '';
+  for (let index = 0; index < 12; index += 1) body += Math.floor(Math.random() * 16).toString(16);
+  return 'var_' + body;
+}
+
+/** Keep only mappings for bound assets whose named variant still exists. */
+function normalizeShotAssetVariants(shot, assetsById) {
+  const map = assetsById || {};
+  const bound = new Set(boundAssetsInOrder(shot, map).map((entry) => entry.asset.id));
+  const raw = shot && shot.assetVariants;
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const assetId of Object.keys(raw)) {
+    if (!bound.has(assetId)) continue;
+    const variant = findAssetVariant(map[assetId], raw[assetId]);
+    if (variant) out[assetId] = variant.id;
+  }
+  return out;
+}
+
+/**
+ * Flexible usage lookup for the editor's delete protection/usage display.
+ * Accepts `{ [id]: n }`, `{ [id]: { shots, projects } }`, or an array of
+ * `{ variantId, shots, projects }`; returns zeroes when unknown.
+ */
+function variantUsageInfo(asset, variantId) {
+  const usage = asset && asset.variantUsage;
+  let entry;
+  if (Array.isArray(usage)) entry = usage.find((item) => item && (item.variantId === variantId || item.id === variantId));
+  else if (usage && typeof usage === 'object') entry = usage[variantId];
+  if (typeof entry === 'number') return { shots: entry, projects: 0 };
+  if (entry && typeof entry === 'object') {
+    let shots = [entry.shots, entry.shotCount, entry.count, entry.refs].find((value) => Number.isFinite(Number(value)));
+    shots = shots === undefined ? 0 : Number(shots);
+    let projects = [entry.projects, entry.projectCount].find((value) => Number.isFinite(Number(value)));
+    if (projects === undefined && Array.isArray(entry.projectIds)) projects = entry.projectIds.length;
+    projects = projects === undefined ? 0 : Number(projects);
+    return { shots, projects };
+  }
+  return { shots: 0, projects: 0 };
+}
+
+/** Client-side fallback metadata for prompt preview when the response omits selections. */
+function shotAssetSelections(shot, assetsById) {
+  const map = assetsById || {};
+  const raw = shot && shot.assetVariants && typeof shot.assetVariants === 'object' && !Array.isArray(shot.assetVariants) ? shot.assetVariants : {};
+  const out = [];
+  const seen = new Set();
+  for (const entry of boundAssetsInOrder(shot, map)) {
+    if (seen.has(entry.asset.id)) continue;
+    seen.add(entry.asset.id);
+    const config = resolveAssetConfig(entry.asset, raw[entry.asset.id]);
+    out.push({ assetId: entry.asset.id, assetName: entry.asset.name || '', variantId: config.variantId, variantName: config.name, isDefault: config.isDefault });
+  }
+  return out;
+}
+
 function assetCover(asset) {
-  if (!asset || !Array.isArray(asset.media)) return null;
-  const images = asset.media.filter((media) => media && media.kind === 'image' && media.url);
+  if (!asset) return null;
+  const images = assetImageList(asset).filter((media) => media && media.url);
   if (!images.length) return null;
+  const byId = new Map(images.map((media) => [media.id, media]));
+  // Prefer the default config's effective reference set first image; fall back
+  // to the legacy primary image and then the first image.
+  for (const id of effectiveDefaultReferenceImageMediaIds(asset)) {
+    if (byId.has(id)) return byId.get(id);
+  }
   return images.find((media) => media.primary) || images[0];
 }
 
@@ -518,20 +730,33 @@ function boundReferenceOptions(shot, assetsById) {
 }
 
 function autoReferenceIds(shot, assetsById) {
-  return boundReferenceOptions(shot, assetsById)
-    .filter((option) => option.primary)
-    .map((option) => option.mediaId);
+  const map = assetsById || {};
+  const raw = shot && shot.assetVariants && typeof shot.assetVariants === 'object' && !Array.isArray(shot.assetVariants) ? shot.assetVariants : {};
+  const out = [];
+  const seenAssets = new Set();
+  const seenMedia = new Set();
+  for (const entry of boundAssetsInOrder(shot, map)) {
+    if (seenAssets.has(entry.asset.id)) continue;
+    seenAssets.add(entry.asset.id);
+    const config = resolveAssetConfig(entry.asset, raw[entry.asset.id]);
+    for (const mediaId of config.referenceImageMediaIds) {
+      if (seenMedia.has(mediaId)) continue;
+      seenMedia.add(mediaId);
+      out.push(mediaId);
+    }
+  }
+  return out;
 }
 
 /**
  * Effective reference selection:
- *   null  -> auto (primary image of every bound asset, in binding order)
+ *   null  -> auto (selected config's reference set per bound asset, in binding order)
  *   []    -> explicitly no reference images
  *   array -> explicit order, filtered to still-bound image media
  */
 function effectiveReferenceIds(shot, assetsById) {
   const options = boundReferenceOptions(shot, assetsById);
-  const auto = options.filter((option) => option.primary).map((option) => option.mediaId);
+  const auto = autoReferenceIds(shot, assetsById);
   if (shot && (shot.referenceMediaIds === null || shot.referenceMediaIds === undefined)) {
     return { mode: 'auto', ids: auto };
   }
@@ -552,7 +777,7 @@ function effectiveReferenceIds(shot, assetsById) {
 /** New referenceMediaIds after toggling one image; collapses back to null when it equals auto. */
 function toggleReferenceId(shot, assetsById, mediaId) {
   const options = boundReferenceOptions(shot, assetsById);
-  const auto = options.filter((option) => option.primary).map((option) => option.mediaId);
+  const auto = autoReferenceIds(shot, assetsById);
   const current = effectiveReferenceIds(shot, assetsById).ids;
   const nextSet = new Set(current);
   if (nextSet.has(mediaId)) nextSet.delete(mediaId);
@@ -567,7 +792,7 @@ function toggleReferenceId(shot, assetsById, mediaId) {
 function allReferenceIds(shot, assetsById) {
   const options = boundReferenceOptions(shot, assetsById);
   const all = options.map((option) => option.mediaId);
-  const auto = options.filter((option) => option.primary).map((option) => option.mediaId);
+  const auto = autoReferenceIds(shot, assetsById);
   return auto.length > 0 && arraysEqual(all, auto) ? null : all;
 }
 
@@ -582,9 +807,14 @@ function sanitizeShotBindings(shot, assetsById) {
   const map = assetsById || {};
   const options = boundReferenceOptions(shot, map);
   const known = new Set(options.map((option) => option.mediaId));
-  const auto = options.filter((option) => option.primary).map((option) => option.mediaId);
-  let refs = shot.referenceMediaIds;
   let changed = false;
+  // M1.6: drop assetVariants entries for unbound assets or removed variants.
+  const rawVariants = shot.assetVariants;
+  const variants = normalizeShotAssetVariants(shot, map);
+  if (rawVariants !== undefined && rawVariants !== null) {
+    if (typeof rawVariants !== 'object' || Array.isArray(rawVariants) || JSON.stringify(rawVariants) !== JSON.stringify(variants)) changed = true;
+  }
+  let refs = shot.referenceMediaIds;
   if (Array.isArray(refs)) {
     const filtered = [];
     const seen = new Set();
@@ -595,11 +825,12 @@ function sanitizeShotBindings(shot, assetsById) {
       }
     }
     if (!arraysEqual(filtered, refs)) changed = true;
-    // Keep an explicit "no references" selection ([]) when auto has no primary
-    // images; otherwise it would silently turn back into "auto" and later pick
-    // up a newly added primary image.
-    refs = auto.length > 0 && arraysEqual(filtered, auto) ? null : filtered;
-    if (!arraysEqual(refs, shot.referenceMediaIds)) changed = true;
+    // Never fold an explicit selection back into auto here: the explicit list may
+    // match the current auto set only by coincidence (e.g. after a config switch
+    // whose auto set happens to equal a select-all), and future config switches
+    // must not rewrite it. Collapsing is a user action and stays in
+    // toggleReferenceId / allReferenceIds / restore-auto only.
+    refs = filtered;
   }
   const chars = new Set(shot.characterIds || []);
   const dialogue = (Array.isArray(shot.dialogue) ? shot.dialogue : []).map((entry) => {
@@ -610,7 +841,7 @@ function sanitizeShotBindings(shot, assetsById) {
     return entry;
   });
   if (!changed) return shot;
-  return Object.assign({}, shot, { referenceMediaIds: refs, dialogue });
+  return Object.assign({}, shot, { referenceMediaIds: refs, dialogue, assetVariants: variants });
 }
 
 /* ── shot operations ─────────────────────────────────────────────────── */
@@ -637,6 +868,7 @@ function newShot(durationSec) {
     dialogue: [],
     generationMode: 'keyframe',
     referenceMediaIds: null,
+    assetVariants: {},
     durationMode: 'fixed',
     createdAt: now,
     updatedAt: now,

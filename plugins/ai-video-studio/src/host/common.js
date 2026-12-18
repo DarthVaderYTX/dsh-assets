@@ -12,6 +12,7 @@ export const PROVIDER_ID = 'minimax';
 export const SHOT_ID_PREFIX = 'sht';
 export const JOB_ID_PREFIX = 'job';
 export const DIALOGUE_ID_PREFIX = 'dlg';
+export const VARIANT_ID_PREFIX = 'var';
 
 export const ID_PATTERNS = {
   prj: /^prj_[A-Za-z0-9_-]{1,80}$/,
@@ -21,6 +22,7 @@ export const ID_PATTERNS = {
   gen: /^gen_[A-Za-z0-9_-]{1,80}$/,
   job: /^job_[A-Za-z0-9_-]{1,80}$/,
   dlg: /^dlg_[A-Za-z0-9_-]{1,80}$/,
+  var: /^var_[A-Za-z0-9_-]{1,80}$/,
 };
 
 export const ID_LABELS = {
@@ -31,6 +33,7 @@ export const ID_LABELS = {
   gen: '生成记录 ID',
   job: '任务 ID',
   dlg: '台词 ID',
+  var: '配置 ID',
 };
 
 export const ASPECT_RATIOS = ['16:9', '9:16', '1:1'];
@@ -44,6 +47,11 @@ export const GENERATION_MODES = ['keyframe', 'direct'];
 /** Shot duration mode (M1.5): `auto` re-estimates before generation; `fixed` keeps the user value. */
 export const DURATION_MODES = ['auto', 'fixed'];
 export const DEFAULT_DURATION_MODE = 'fixed';
+/** M1.6: default-config identity and fingerprint schemes. */
+export const DEFAULT_CONFIG_ID = 'default';
+export const DEFAULT_CONFIG_NAME = '默认';
+export const RESOLVED_FINGERPRINT_SCHEME = 'resolved-v1';
+export const LEGACY_FINGERPRINT_SCHEME = 'legacy';
 export const JOB_STATUSES = ['queued', 'running', 'succeeded', 'failed', 'cancelled'];
 export const JOB_STAGES = ['keyframe', 'video', 'done'];
 export const ACTIVE_JOB_STATUSES = ['queued', 'running'];
@@ -141,6 +149,9 @@ export const LIMITS = Object.freeze({
   assetFacetKey: 200,
   assetFacetLabel: 2000,
   assetFacetValue: 2000,
+  assetVariants: 20,
+  variantName: 80,
+  variantDescription: 10000,
   mediaRole: 200,
   mediaCaption: 1000,
   breakdownShots: 100,

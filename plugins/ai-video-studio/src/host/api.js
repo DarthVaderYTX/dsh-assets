@@ -319,6 +319,24 @@ export function createApiHandler(host) {
       throw new ApiError(404, 'not-found', '未知的 AI 视频工坊接口。');
     }
 
+    /* ── tags (M1.6) ──────────────────────────────────────────────────── */
+    if (a === 'tags') {
+      if (segments.length === 1) {
+        if (method === 'GET') {
+          sendJson(res, 200, await host.listTags());
+          return;
+        }
+        throw methodNotAllowed();
+      }
+      if (segments.length === 2 && b === 'remove') {
+        if (method !== 'POST') throw methodNotAllowed();
+        const body = await readJsonBody(req);
+        sendJson(res, 200, await host.removeTag(body));
+        return;
+      }
+      throw new ApiError(404, 'not-found', '未知的 AI 视频工坊接口。');
+    }
+
     /* ── assets ───────────────────────────────────────────────────────── */
     if (a === 'assets') {
       if (segments.length === 1) {

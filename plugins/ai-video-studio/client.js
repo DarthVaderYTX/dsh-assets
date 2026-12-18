@@ -555,9 +555,9 @@ const MESSAGES = {
     moveDownLabel: '下移 {name}',
     removeBindingLabel: '移除 {name}',
     referenceSectionTitle: '参考图',
-    referenceSectionHint: '默认自动取本镜绑定资产的主参考图；可逐张勾选/取消，或明确不使用参考图。',
-    refModeAuto: '自动：各绑定资产主参考图',
-    refModeCustom: '自定义选择',
+    referenceSectionHint: '自动模式按各绑定资产所选配置的参考图集（可多张）解析；显式选择可覆盖任意绑定资产图片，且切换配置不会改写它。',
+    refModeAuto: '自动：按配置参考图集',
+    refModeCustom: '显式选择（不随配置变化）',
     refModeNone: '不使用参考图',
     refCountLabel: '已选 {n} 张',
     refLimitLabel: '上限 {n} 张',
@@ -749,10 +749,10 @@ const MESSAGES = {
     assetDescription: '详细描述',
     assetDescriptionPlaceholder: '外貌、服装、性格、材质、环境等可复用设定（会进入提示词）',
     assetTags: '标签',
-    assetTagsHint: '用逗号分隔，用于搜索。',
+    assetTagsHint: '标签用于资产库/选择器筛选与搜索，不进入提示词；Enter 或逗号添加，× 移除，大小写不重复。',
     assetTagsPlaceholder: '例如：主角, 雨夜, 悬疑',
     assetFacets: '分类字段',
-    assetFacetsHint: '每个字段会以「字段名：内容」进入提示词；内容为空时不会进入提示词。最多 30 项。',
+    assetFacetsHint: '属性表由所有配置共享：字段名与默认值在默认配置编辑，命名配置可分别填写各自的值；修改标签会同步所有配置；内容为空时不进入提示词。最多 30 项。',
     facetCount: '{n} / {max} 项',
     assetFacetsEmpty: '暂无字段；可添加自定义字段或补全默认字段。',
     addFacet: '添加字段',
@@ -796,11 +796,12 @@ const MESSAGES = {
     deleteMedia: '删除',
     confirmDeleteMedia: '确认删除',
     mediaDeletedToast: '参考素材已删除',
+    mediaDeletedFromConfigsToast: '参考素材已删除；已从配置参考图集「{configs}」中移除',
     expandImage: '查看大图',
     collapseImage: '收起大图',
     audioPreviewHint: '可试听；M1 仅保存与试听，不参与生成',
     mediaNoUrl: '素材地址不可用，请刷新后重试。',
-    primaryHint: '每类素材最多一个主参考；镜头默认自动取各绑定资产的主参考图（每类一张）。',
+    primaryHint: '旧版图片主参考仅作为兼容回退（自动参考图由「配置」区的多选参考图集管理）；音频主参考仍可设置。',
     assetUsageSectionTitle: '引用情况',
     assetUsageSectionHint: '被引用的资产不能删除；归档不影响已有引用。',
     assetUsageEmpty: '当前没有任何项目分镜引用该资产。',
@@ -915,6 +916,91 @@ const MESSAGES = {
     pluginVersionLabel: '插件版本',
     credentialRefLabel: '凭据引用',
     engineProviderLabel: '生成供应商',
+
+    /* M1.6 tags */
+    tagFilterLabel: '标签筛选',
+    clearTagFilter: '清空标签',
+    tagFilterEmpty: '还没有标签；可在资产编辑器中添加。',
+    manageTags: '管理标签',
+    tagManagerTitle: '管理标签',
+    tagManagerSubtitle: '标签用于资产库与选择器筛选；删除标签会从所有资产中移除该标签，不会删除资产。',
+    tagManagerCount: '{n} 个资产',
+    tagManagerEmpty: '暂无标签。',
+    tagDeleteAria: '删除标签 {name}',
+    tagDeleteTitle: '删除标签「{name}」？',
+    tagDeleteMessage: '将从 {n} 个资产中移除标签「{name}」；资产本身不会删除，其他标签保留。',
+    tagDeleteHint: '此操作不可撤销；若之后仍需要该标签，可重新添加。',
+    tagDeleteConfirm: '删除标签',
+    tagDeleteFailedGeneric: '删除标签失败',
+    tagRemovedToast: '已从 {n} 个资产移除标签「{name}」',
+    assetTagRemoveAria: '移除标签 {name}',
+    assetTagsAddPlaceholder: '输入标签后按 Enter 或逗号添加',
+    assetTagsLimitHint: '{n}/{max} 个标签（每个 ≤80 字符）',
+    assetTagTooLong: '单个标签最多 80 字符。',
+    assetTagLimit: '每个资产最多 100 个标签。',
+    tagSuggestionsLabel: '已有标签：',
+
+    /* M1.6 named configurations */
+    assetConfigSectionTitle: '配置',
+    assetConfigSectionHint: '默认配置 + 命名配置；分镜可为每个绑定资产选择配置。每个配置有自己的描述、属性值与自动参考图集（可多选）。',
+    variantDefault: '默认',
+    variantTabsAria: '资产配置',
+    variantNew: '新建配置',
+    variantNewHint: '新建一个配置，复制默认配置的描述、属性值、描述与有效参考图集',
+    variantCopy: '复制',
+    variantCopyHint: '复制当前选中的配置（默认或命名配置）',
+    variantRename: '重命名',
+    variantRenameHint: '重命名当前命名配置',
+    variantDelete: '删除配置',
+    variantDeleteHint: '删除当前未引用的命名配置（需保存资产后生效）',
+    variantDeleteDefaultHint: '默认配置不可删除。',
+    variantDeleteInUseHint: '被 {projects} 个项目的 {shots} 个镜头引用，先在分镜中改选默认或其他配置后再删除。',
+    variantAutoName: '配置 {n}',
+    variantCopyName: '{name} 副本',
+    variantDefaultHint: '默认配置用于未选择命名配置的分镜；不可删除。',
+    variantUnused: '未被分镜引用',
+    variantUsageLabel: '被 {projects} 个项目的 {shots} 个镜头引用',
+    variantUsageBadge: '引用镜头数',
+    variantDeleteTitle: '删除配置？',
+    variantDeleteMessage: '将从资产草稿中删除配置「{name}」及其描述、属性值与参考图集；保存资产后生效。',
+    variantDeleteDraftHint: '尚未保存；保存资产后该配置才会真正删除。',
+    variantDeleteConfirm: '删除配置',
+    variantName: '配置名称',
+    variantNameHint: '≤80 字符；资产内不区分大小写唯一；“默认”/“default”为保留名称。',
+    variantNamePlaceholder: '例如：雨夜红雨衣',
+    variantDescription: '配置描述',
+    variantDescriptionPlaceholder: '该配置的完整描述（覆盖默认描述）；会进入提示词 L2。',
+    variantRenameTitle: '重命名配置',
+    variantRenameSave: '保存名称',
+    variantNameRequired: '请填写配置名称。',
+    variantNameTooLong: '配置名称最多 80 字符。',
+    variantNameReserved: '“默认”/“default”为保留名称，请换一个。',
+    variantNameDuplicate: '配置名称「{name}」已存在（不区分大小写）。',
+    variantLimit: '每个资产最多 20 个配置。',
+    variantIdInvalid: '配置 ID 非法，请重新创建该配置。',
+    variantIdDuplicate: '配置 ID 重复，请重新创建该配置。',
+    variantDescriptionTooLong: '配置描述最多 10000 字符。',
+    configRefsTitle: '自动参考图（可多选）',
+    configRefsCount: '已选 {n} 张',
+    configRefsManual: '已固定',
+    configRefsFollow: '跟随主参考',
+    configRefsRestoreFollow: '恢复跟随主参考',
+    configRefsFollowHint: '当前跟随资产主参考（旧 primary 回退，生效 {n} 张）。修改下方选择后会固定为显式参考图集；仅改标签/描述不会固定。',
+    configRefsManualHint: '当前已固定为显式参考图集；自动参考模式下按此顺序使用。',
+    configRefsVariantHint: '该命名配置的显式参考图集；自动参考模式下按此顺序使用，切换配置会改变自动参考图集。',
+    configRefsNoImages: '该资产还没有图片；请先在媒体区上传图片。',
+    configRefsItemAria: '参考图 {name}',
+    configRefsOrderHint: '勾选顺序即自动参考顺序',
+    variantSelectAria: '{name} 的配置',
+    variantSelectTitle: '该资产在分镜中使用的配置',
+
+    /* M1.6 references + prompt config metadata */
+    refAutoNote: '自动：按各绑定资产所选配置的参考图集（可多张）解析并去重；切换配置会自动更新。',
+    refAutoConfigsNote: '当前命名配置：{list}',
+    refCustomNote: '显式选择：不随配置切换变化；可覆盖任意绑定资产图片。',
+    promptAssetConfigsTitle: '资产配置选择',
+    promptAssetConfigsHint: '配置名仅用于界面标识，不会写入提示词正文；下方资产层与参考图是解析后的实际输入。',
+    promptAssetConfigsEmpty: '未绑定资产。',
   },
   en: {
     panel: 'AI video',
@@ -1264,9 +1350,9 @@ const MESSAGES = {
     moveDownLabel: 'Move {name} down',
     removeBindingLabel: 'Remove {name}',
     referenceSectionTitle: 'Reference images',
-    referenceSectionHint: 'By default the primary image of each bound asset is used; tick or untick images, or explicitly use none.',
-    refModeAuto: 'Auto: primary image per bound asset',
-    refModeCustom: 'Custom selection',
+    referenceSectionHint: 'Auto resolves each bound asset’s selected configuration reference set (multiple images); an explicit selection can override any bound asset image and is not rewritten when the configuration changes.',
+    refModeAuto: 'Auto: configuration reference sets',
+    refModeCustom: 'Explicit selection (independent of config)',
     refModeNone: 'No reference images',
     refCountLabel: '{n} selected',
     refLimitLabel: 'Limit {n}',
@@ -1452,10 +1538,10 @@ const MESSAGES = {
     assetDescription: 'Detailed description',
     assetDescriptionPlaceholder: 'Reusable appearance, costume, personality, material, environment, etc. (enters prompts)',
     assetTags: 'Tags',
-    assetTagsHint: 'Comma-separated, used for search.',
+    assetTagsHint: 'Tags are used for library/picker filtering and search, never in prompts; press Enter or comma to add, × to remove, case-insensitive duplicates are ignored.',
     assetTagsPlaceholder: 'e.g. lead, rainy night, mystery',
     assetFacets: 'Facets',
-    assetFacetsHint: 'Each facet enters the prompt as “Label: value”; empty values are skipped. Up to 30.',
+    assetFacetsHint: 'The property table is shared: edit labels and the default values on the default configuration, and per-config values on named configurations; label edits synchronise all configurations; empty values are skipped. Up to 30.',
     facetCount: '{n} / {max}',
     assetFacetsEmpty: 'No facets yet; add custom facets or fill in the defaults.',
     addFacet: 'Add facet',
@@ -1499,11 +1585,12 @@ const MESSAGES = {
     deleteMedia: 'Delete',
     confirmDeleteMedia: 'Confirm delete',
     mediaDeletedToast: 'Reference media deleted',
+    mediaDeletedFromConfigsToast: 'Reference media deleted; removed from configuration reference sets: {configs}',
     expandImage: 'View full image',
     collapseImage: 'Collapse image',
     audioPreviewHint: 'Audition only; not sent to generation in M1',
     mediaNoUrl: 'The media URL is unavailable; refresh and try again.',
-    primaryHint: 'At most one primary per media kind; shots automatically take each bound asset’s primary image (one per asset).',
+    primaryHint: 'Legacy image primary is only a compatibility fallback (auto reference images are managed by the multi-select reference set in “Configurations”); audio primary remains available.',
     assetUsageSectionTitle: 'Usage',
     assetUsageSectionHint: 'Referenced assets cannot be deleted; archiving does not affect existing references.',
     assetUsageEmpty: 'No project shot references this asset yet.',
@@ -1617,6 +1704,91 @@ const MESSAGES = {
     pluginVersionLabel: 'Plugin version',
     credentialRefLabel: 'Credential ref',
     engineProviderLabel: 'Generation provider',
+
+    /* M1.6 tags */
+    tagFilterLabel: 'Filter by tags',
+    clearTagFilter: 'Clear tags',
+    tagFilterEmpty: 'No tags yet; add them in the asset editor.',
+    manageTags: 'Manage tags',
+    tagManagerTitle: 'Manage tags',
+    tagManagerSubtitle: 'Tags power library and picker filtering. Deleting a tag removes it from every asset; assets themselves are never deleted.',
+    tagManagerCount: '{n} assets',
+    tagManagerEmpty: 'No tags yet.',
+    tagDeleteAria: 'Delete tag {name}',
+    tagDeleteTitle: 'Delete tag “{name}”?',
+    tagDeleteMessage: 'This removes “{name}” from {n} assets; the assets and their other tags stay intact.',
+    tagDeleteHint: 'This cannot be undone; re-add the tag later if needed.',
+    tagDeleteConfirm: 'Delete tag',
+    tagDeleteFailedGeneric: 'Could not delete the tag',
+    tagRemovedToast: 'Removed “{name}” from {n} assets',
+    assetTagRemoveAria: 'Remove tag {name}',
+    assetTagsAddPlaceholder: 'Type a tag and press Enter or comma',
+    assetTagsLimitHint: '{n}/{max} tags (each ≤80 characters)',
+    assetTagTooLong: 'Each tag can be at most 80 characters.',
+    assetTagLimit: 'An asset can have at most 100 tags.',
+    tagSuggestionsLabel: 'Existing tags:',
+
+    /* M1.6 named configurations */
+    assetConfigSectionTitle: 'Configurations',
+    assetConfigSectionHint: 'Default configuration + named configurations; a shot can pick a configuration per bound asset. Each configuration owns its description, facet values, and multi-select auto reference set.',
+    variantDefault: 'Default',
+    variantTabsAria: 'Asset configurations',
+    variantNew: 'New configuration',
+    variantNewHint: 'Create a configuration copied from the default description, facet values, and effective reference set',
+    variantCopy: 'Duplicate',
+    variantCopyHint: 'Duplicate the active configuration (default or named)',
+    variantRename: 'Rename',
+    variantRenameHint: 'Rename the active named configuration',
+    variantDelete: 'Delete configuration',
+    variantDeleteHint: 'Delete the active unreferenced named configuration (takes effect when the asset is saved)',
+    variantDeleteDefaultHint: 'The default configuration cannot be deleted.',
+    variantDeleteInUseHint: 'Used by {shots} shots in {projects} projects; switch those shots to the default or another configuration first.',
+    variantAutoName: 'Configuration {n}',
+    variantCopyName: '{name} copy',
+    variantDefaultHint: 'The default configuration is used by shots without a named selection and cannot be deleted.',
+    variantUnused: 'Not referenced by any shot',
+    variantUsageLabel: 'Used by {shots} shots in {projects} projects',
+    variantUsageBadge: 'Referenced shots',
+    variantDeleteTitle: 'Delete configuration?',
+    variantDeleteMessage: 'Removes “{name}” and its description, facet values, and reference set from the asset draft; it takes effect after saving the asset.',
+    variantDeleteDraftHint: 'Not saved yet; the configuration is only deleted from the asset once you save.',
+    variantDeleteConfirm: 'Delete configuration',
+    variantName: 'Configuration name',
+    variantNameHint: '≤80 chars; unique within the asset (case-insensitive); “默认”/“default” are reserved.',
+    variantNamePlaceholder: 'e.g. Rainy-night red raincoat',
+    variantDescription: 'Configuration description',
+    variantDescriptionPlaceholder: 'Full description for this configuration (overrides the default); enters prompt L2.',
+    variantRenameTitle: 'Rename configuration',
+    variantRenameSave: 'Save name',
+    variantNameRequired: 'Enter a configuration name.',
+    variantNameTooLong: 'Configuration names can be at most 80 characters.',
+    variantNameReserved: '“默认”/“default” are reserved names; pick another.',
+    variantNameDuplicate: 'Configuration name “{name}” already exists (case-insensitive).',
+    variantLimit: 'An asset can have at most 20 configurations.',
+    variantIdInvalid: 'Invalid configuration ID; please recreate this configuration.',
+    variantIdDuplicate: 'Duplicate configuration ID; please recreate this configuration.',
+    variantDescriptionTooLong: 'Configuration descriptions can be at most 10000 characters.',
+    configRefsTitle: 'Auto reference images (multi-select)',
+    configRefsCount: '{n} selected',
+    configRefsManual: 'Fixed',
+    configRefsFollow: 'Following primary',
+    configRefsRestoreFollow: 'Follow primary again',
+    configRefsFollowHint: 'Currently following the asset’s legacy primary image(s) ({n} effective). Changing the selection below fixes an explicit reference set; editing only tags/descriptions does not fix it.',
+    configRefsManualHint: 'Fixed to an explicit reference set; used in this order in auto reference mode.',
+    configRefsVariantHint: 'Explicit reference set for this named configuration; used in this order in auto reference mode, and changes when the configuration is selected.',
+    configRefsNoImages: 'This asset has no images yet; upload some in the media section first.',
+    configRefsItemAria: 'Reference image {name}',
+    configRefsOrderHint: 'Selection order is the auto reference order',
+    variantSelectAria: 'Configuration for {name}',
+    variantSelectTitle: 'Configuration used by this asset in the shot',
+
+    /* M1.6 references + prompt config metadata */
+    refAutoNote: 'Auto: resolves each bound asset’s selected configuration reference set (multiple images) in order and dedupes; switching configurations updates it.',
+    refAutoConfigsNote: 'Named configurations in use: {list}',
+    refCustomNote: 'Explicit selection: independent of configuration changes; can include any image of any bound asset.',
+    promptAssetConfigsTitle: 'Asset configuration selections',
+    promptAssetConfigsHint: 'Configuration names are UI metadata only and never enter the prompt body; the asset layer and references below are the resolved input.',
+    promptAssetConfigsEmpty: 'No bound assets.',
   },
 };
 
@@ -2325,6 +2497,63 @@ body[data-ds-dark-theme] .avs-root {
 .avs-asset-thumb.is-kind-style { color: #7c5cff; background: color-mix(in srgb, #7c5cff 10%, var(--dsw-alias-bg-layer-2)); }
 .avs-asset-thumb.is-kind-other { color: var(--dsw-alias-label-secondary); }
 
+/* ── M1.6 tags, configurations & prompt metadata ── */
+.avs-asset-tags { display: flex; flex-wrap: wrap; gap: 3px; min-width: 0; }
+.avs-asset-tag { font-size: 9.5px; line-height: 1.6; padding: 0 5px; border-radius: 3px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, transparent); color: var(--dsw-alias-brand-primary); max-width: 82px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.avs-asset-tag.is-more { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); }
+.avs-tagbar-row { padding: 0 0 8px; }
+.avs-tagfilter { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.avs-tagfilter-label { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; color: var(--dsw-alias-label-secondary); white-space: nowrap; }
+.avs-tagfilter-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.avs-tagfilter-chip { appearance: none; display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 999px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font-size: 10.5px; cursor: pointer; font-family: inherit; }
+.avs-tagfilter-chip:hover { border-color: var(--dsw-alias-border-l2); }
+.avs-tagfilter-chip.is-active { border-color: var(--dsw-alias-brand-primary); background: var(--avs-brand-soft); color: var(--dsw-alias-brand-primary); font-weight: 600; }
+.avs-tagfilter-count { font-size: 9.5px; color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; }
+.avs-tagfilter-chip.is-active .avs-tagfilter-count { color: inherit; }
+.avs-tag-editor { display: flex; flex-direction: column; gap: 6px; }
+.avs-tag-chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 5px 6px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--dsw-alias-bg-base); min-height: 34px; }
+.avs-tag-chip { display: inline-flex; align-items: center; gap: 3px; padding: 2px 4px 2px 7px; border-radius: 999px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 9%, transparent); color: var(--dsw-alias-brand-primary); font-size: 10.5px; max-width: 180px; }
+.avs-tag-chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.avs-tag-remove { appearance: none; border: 0; background: transparent; color: inherit; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; cursor: pointer; padding: 0; }
+.avs-tag-remove:hover { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent); }
+.avs-tag-input { flex: 1 1 120px; min-width: 100px; border: 0; outline: none; background: transparent; color: inherit; font-size: 11.5px; padding: 3px 2px; font-family: inherit; }
+.avs-tag-suggestions { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.avs-tag-suggestion { appearance: none; display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px; border: 1px dashed var(--dsw-alias-border-l2); border-radius: 999px; background: transparent; color: var(--dsw-alias-label-secondary); font-size: 10.5px; cursor: pointer; font-family: inherit; }
+.avs-tag-suggestion:hover { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); }
+.avs-tag-suggestion-count { font-size: 9px; opacity: .7; }
+.avs-tag-notice { color: var(--dsw-alias-state-warn-primary); }
+.avs-tagmanager-list { display: flex; flex-direction: column; gap: 4px; }
+.avs-tagmanager-row { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 7px; background: var(--dsw-alias-bg-base); }
+.avs-tagmanager-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 550; }
+.avs-picker-tagbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 7px; }
+.avs-variant-tabs { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; margin-bottom: 7px; }
+.avs-variant-tab { appearance: none; display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 7px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-secondary); font-size: 11px; cursor: pointer; font-family: inherit; }
+.avs-variant-tab:hover { border-color: var(--dsw-alias-border-l2); color: var(--dsw-alias-label-primary); }
+.avs-variant-tab.is-active { border-color: var(--dsw-alias-brand-primary); background: var(--avs-brand-soft); color: var(--dsw-alias-brand-primary); font-weight: 600; }
+.avs-variant-tab-usage { display: inline-flex; align-items: center; justify-content: center; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 999px; background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 16%, transparent); color: var(--dsw-alias-state-warn-primary); font-size: 9px; font-weight: 700; }
+.avs-variant-toolbar { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-bottom: 7px; }
+.avs-variant-toolbar .avs-btn { padding: 3px 5px; font-size: 10.5px; }
+.avs-variant-usage { margin-left: auto; }
+.avs-config-refs { margin-top: 9px; padding: 8px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 9px; background: var(--dsw-alias-bg-base); display: flex; flex-direction: column; gap: 5px; }
+.avs-config-refs-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.avs-config-refs-head strong { font-size: 11.5px; font-weight: 600; }
+.avs-config-refs-head .avs-btn { margin-left: auto; }
+.avs-config-ref-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px; }
+.avs-config-ref { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 7px; background: var(--dsw-alias-bg-layer-1); cursor: pointer; min-width: 0; }
+.avs-config-ref.is-checked { border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 40%, var(--dsw-alias-border-l1)); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 5%, var(--dsw-alias-bg-base)); }
+.avs-config-ref input { margin: 0; flex: 0 0 auto; accent-color: var(--dsw-alias-brand-primary); }
+.avs-config-ref-thumb { width: 34px; height: 26px; border-radius: 4px; object-fit: cover; flex: 0 0 auto; background: var(--dsw-alias-bg-layer-2); display: flex; align-items: center; justify-content: center; color: var(--dsw-alias-label-secondary); }
+.avs-config-ref-copy { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.avs-config-ref-name { font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.avs-config-ref-copy .avs-hint { font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.avs-config-ref-order { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; background: var(--dsw-alias-brand-primary); color: #fff; font-size: 9px; font-weight: 700; }
+.avs-config-refs-empty { padding: 2px 0; }
+.avs-binding-variant { height: 22px; font-size: 10px; padding: 0 4px; max-width: 118px; flex: 0 1 auto; }
+.avs-prompt-config-list { list-style: none; margin: 0 0 4px; padding: 0; display: flex; flex-wrap: wrap; gap: 5px; }
+.avs-prompt-config-item { display: inline-flex; align-items: center; gap: 5px; padding: 3px 7px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 7px; background: var(--dsw-alias-bg-base); font-size: 11px; }
+.avs-prompt-config-asset { font-weight: 600; }
+.avs-ref-auto-note, .avs-ref-custom-note { margin-top: 5px; }
+
 /* ── animation ── */
 @keyframes avs-spin { to { transform: rotate(360deg); } }
 @keyframes avs-indeterminate { 0% { transform: translateX(-110%); } 100% { transform: translateX(300%); } }
@@ -2454,6 +2683,8 @@ const api = {
   cancelJob: (jobId) => apiSend('POST', '/jobs/' + enc(jobId) + '/cancel', {}),
   retryJob: (jobId) => apiSend('POST', '/jobs/' + enc(jobId) + '/retry', {}),
   assets: () => apiGet('/assets'),
+  tags: () => apiGet('/tags'),
+  removeTag: (name) => apiSend('POST', '/tags/remove', { name }),
   asset: (id) => apiGet('/assets/' + enc(id)),
   createAsset: (body) => apiSend('POST', '/assets', body),
   updateAsset: (id, body) => apiSend('PATCH', '/assets/' + enc(id), body),
@@ -2939,10 +3170,222 @@ function assetImageList(asset) {
   return asset.media.filter((media) => media && media.kind === 'image');
 }
 
+/* ── M1.6 tags / named variants / configurable reference sets ─────────── */
+const AVS_MAX_ASSET_TAGS = 100;
+const AVS_MAX_TAG_LENGTH = 80;
+const AVS_MAX_VARIANTS = 20;
+const AVS_MAX_VARIANT_NAME = 80;
+const AVS_MAX_VARIANT_DESCRIPTION = 10000;
+
+function normalizeTagName(raw) {
+  return String(raw == null ? '' : raw)
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
+function tagKey(name) {
+  return normalizeTagName(name).toLowerCase();
+}
+
+/** Trim/collapse whitespace, drop empties/overlong, dedupe case-insensitively (first spelling wins). */
+function normalizeTagList(list) {
+  const out = [];
+  const seen = new Set();
+  for (const raw of Array.isArray(list) ? list : []) {
+    const name = normalizeTagName(raw);
+    if (!name || name.length > AVS_MAX_TAG_LENGTH) continue;
+    const key = tagKey(name);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(name);
+    if (out.length >= AVS_MAX_ASSET_TAGS) break;
+  }
+  return out;
+}
+
+/** Derive a tag catalog from assets (count = number of assets carrying the tag, case-insensitive). */
+function tagCatalogFromAssets(assets) {
+  const map = new Map();
+  for (const asset of Array.isArray(assets) ? assets : []) {
+    const seen = new Set();
+    for (const tag of normalizeTagList(asset && asset.tags)) {
+      const key = tagKey(tag);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (!map.has(key)) map.set(key, { name: tag, count: 0 });
+      map.get(key).count += 1;
+    }
+  }
+  return Array.from(map.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+function normalizeTagCatalog(list) {
+  const map = new Map();
+  for (const entry of Array.isArray(list) ? list : []) {
+    const name = normalizeTagName(entry && (entry.name || entry.tag));
+    if (!name) continue;
+    const key = tagKey(name);
+    const count = Number.isFinite(Number(entry.count)) ? Number(entry.count) : 0;
+    if (!map.has(key)) map.set(key, { name, count: 0 });
+    map.get(key).count = Math.max(map.get(key).count, count);
+  }
+  return Array.from(map.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+function assetImageIds(asset) {
+  return assetImageList(asset)
+    .filter((media) => media && media.id)
+    .map((media) => media.id);
+}
+
+/** Only IDs that exist in the asset's shared image pool, deduped, original order kept. */
+function filterAssetImageIds(asset, ids) {
+  const known = new Set(assetImageIds(asset));
+  const out = [];
+  const seen = new Set();
+  for (const id of Array.isArray(ids) ? ids : []) {
+    if (known.has(id) && !seen.has(id)) {
+      seen.add(id);
+      out.push(id);
+    }
+  }
+  return out;
+}
+
+/** Legacy fallback for old assets: images marked primary (M1.5 semantics). */
+function legacyPrimaryReferenceIds(asset) {
+  return assetImageList(asset)
+    .filter((media) => media && media.id && media.primary)
+    .map((media) => media.id);
+}
+
+/**
+ * Effective default-config reference set. An explicit array (including []) is
+ * authoritative; a missing field falls back to the legacy primary images.
+ */
+function effectiveDefaultReferenceImageMediaIds(asset) {
+  if (asset && Array.isArray(asset.defaultReferenceImageMediaIds)) return filterAssetImageIds(asset, asset.defaultReferenceImageMediaIds);
+  return legacyPrimaryReferenceIds(asset);
+}
+
+/**
+ * Effective named-variant reference set. An explicit array (including []) is
+ * authoritative; a missing field falls back to the default config's effective set.
+ */
+function effectiveVariantReferenceImageMediaIds(asset, variant) {
+  if (variant && Array.isArray(variant.referenceImageMediaIds)) return filterAssetImageIds(asset, variant.referenceImageMediaIds);
+  return effectiveDefaultReferenceImageMediaIds(asset);
+}
+
+function assetVariantList(asset) {
+  if (!asset || !Array.isArray(asset.variants)) return [];
+  return asset.variants.filter((variant) => variant && typeof variant === 'object' && typeof variant.id === 'string' && variant.id);
+}
+
+function findAssetVariant(asset, variantId) {
+  if (!variantId || variantId === 'default') return null;
+  return assetVariantList(asset).find((variant) => variant.id === variantId) || null;
+}
+
+/** Resolve the full creative config (description/facets/auto refs) for a bound asset. */
+function resolveAssetConfig(asset, variantId) {
+  const source = asset || {};
+  const facets = Array.isArray(source.facets) ? source.facets : [];
+  const variant = findAssetVariant(source, variantId);
+  if (!variant) {
+    return {
+      isDefault: true,
+      variantId: null,
+      name: '',
+      description: source.description || '',
+      facets: facets.map((facet) => ({ key: facet.key, label: facet.label || '', value: facet.value || '' })),
+      referenceImageMediaIds: effectiveDefaultReferenceImageMediaIds(source),
+    };
+  }
+  const values = variant.facetValues && typeof variant.facetValues === 'object' ? variant.facetValues : {};
+  return {
+    isDefault: false,
+    variantId: variant.id,
+    name: variant.name || '',
+    description: variant.description || '',
+    facets: facets.map((facet) => ({
+      key: facet.key,
+      label: facet.label || '',
+      value: values[facet.key] !== undefined ? values[facet.key] : facet.value || '',
+    })),
+    referenceImageMediaIds: effectiveVariantReferenceImageMediaIds(source, variant),
+  };
+}
+
+/** Client-side stable ID for a new named variant (server validates/persists it). */
+function newVariantId() {
+  let body = '';
+  for (let index = 0; index < 12; index += 1) body += Math.floor(Math.random() * 16).toString(16);
+  return 'var_' + body;
+}
+
+/** Keep only mappings for bound assets whose named variant still exists. */
+function normalizeShotAssetVariants(shot, assetsById) {
+  const map = assetsById || {};
+  const bound = new Set(boundAssetsInOrder(shot, map).map((entry) => entry.asset.id));
+  const raw = shot && shot.assetVariants;
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const assetId of Object.keys(raw)) {
+    if (!bound.has(assetId)) continue;
+    const variant = findAssetVariant(map[assetId], raw[assetId]);
+    if (variant) out[assetId] = variant.id;
+  }
+  return out;
+}
+
+/**
+ * Flexible usage lookup for the editor's delete protection/usage display.
+ * Accepts `{ [id]: n }`, `{ [id]: { shots, projects } }`, or an array of
+ * `{ variantId, shots, projects }`; returns zeroes when unknown.
+ */
+function variantUsageInfo(asset, variantId) {
+  const usage = asset && asset.variantUsage;
+  let entry;
+  if (Array.isArray(usage)) entry = usage.find((item) => item && (item.variantId === variantId || item.id === variantId));
+  else if (usage && typeof usage === 'object') entry = usage[variantId];
+  if (typeof entry === 'number') return { shots: entry, projects: 0 };
+  if (entry && typeof entry === 'object') {
+    let shots = [entry.shots, entry.shotCount, entry.count, entry.refs].find((value) => Number.isFinite(Number(value)));
+    shots = shots === undefined ? 0 : Number(shots);
+    let projects = [entry.projects, entry.projectCount].find((value) => Number.isFinite(Number(value)));
+    if (projects === undefined && Array.isArray(entry.projectIds)) projects = entry.projectIds.length;
+    projects = projects === undefined ? 0 : Number(projects);
+    return { shots, projects };
+  }
+  return { shots: 0, projects: 0 };
+}
+
+/** Client-side fallback metadata for prompt preview when the response omits selections. */
+function shotAssetSelections(shot, assetsById) {
+  const map = assetsById || {};
+  const raw = shot && shot.assetVariants && typeof shot.assetVariants === 'object' && !Array.isArray(shot.assetVariants) ? shot.assetVariants : {};
+  const out = [];
+  const seen = new Set();
+  for (const entry of boundAssetsInOrder(shot, map)) {
+    if (seen.has(entry.asset.id)) continue;
+    seen.add(entry.asset.id);
+    const config = resolveAssetConfig(entry.asset, raw[entry.asset.id]);
+    out.push({ assetId: entry.asset.id, assetName: entry.asset.name || '', variantId: config.variantId, variantName: config.name, isDefault: config.isDefault });
+  }
+  return out;
+}
+
 function assetCover(asset) {
-  if (!asset || !Array.isArray(asset.media)) return null;
-  const images = asset.media.filter((media) => media && media.kind === 'image' && media.url);
+  if (!asset) return null;
+  const images = assetImageList(asset).filter((media) => media && media.url);
   if (!images.length) return null;
+  const byId = new Map(images.map((media) => [media.id, media]));
+  // Prefer the default config's effective reference set first image; fall back
+  // to the legacy primary image and then the first image.
+  for (const id of effectiveDefaultReferenceImageMediaIds(asset)) {
+    if (byId.has(id)) return byId.get(id);
+  }
   return images.find((media) => media.primary) || images[0];
 }
 
@@ -3000,20 +3443,33 @@ function boundReferenceOptions(shot, assetsById) {
 }
 
 function autoReferenceIds(shot, assetsById) {
-  return boundReferenceOptions(shot, assetsById)
-    .filter((option) => option.primary)
-    .map((option) => option.mediaId);
+  const map = assetsById || {};
+  const raw = shot && shot.assetVariants && typeof shot.assetVariants === 'object' && !Array.isArray(shot.assetVariants) ? shot.assetVariants : {};
+  const out = [];
+  const seenAssets = new Set();
+  const seenMedia = new Set();
+  for (const entry of boundAssetsInOrder(shot, map)) {
+    if (seenAssets.has(entry.asset.id)) continue;
+    seenAssets.add(entry.asset.id);
+    const config = resolveAssetConfig(entry.asset, raw[entry.asset.id]);
+    for (const mediaId of config.referenceImageMediaIds) {
+      if (seenMedia.has(mediaId)) continue;
+      seenMedia.add(mediaId);
+      out.push(mediaId);
+    }
+  }
+  return out;
 }
 
 /**
  * Effective reference selection:
- *   null  -> auto (primary image of every bound asset, in binding order)
+ *   null  -> auto (selected config's reference set per bound asset, in binding order)
  *   []    -> explicitly no reference images
  *   array -> explicit order, filtered to still-bound image media
  */
 function effectiveReferenceIds(shot, assetsById) {
   const options = boundReferenceOptions(shot, assetsById);
-  const auto = options.filter((option) => option.primary).map((option) => option.mediaId);
+  const auto = autoReferenceIds(shot, assetsById);
   if (shot && (shot.referenceMediaIds === null || shot.referenceMediaIds === undefined)) {
     return { mode: 'auto', ids: auto };
   }
@@ -3034,7 +3490,7 @@ function effectiveReferenceIds(shot, assetsById) {
 /** New referenceMediaIds after toggling one image; collapses back to null when it equals auto. */
 function toggleReferenceId(shot, assetsById, mediaId) {
   const options = boundReferenceOptions(shot, assetsById);
-  const auto = options.filter((option) => option.primary).map((option) => option.mediaId);
+  const auto = autoReferenceIds(shot, assetsById);
   const current = effectiveReferenceIds(shot, assetsById).ids;
   const nextSet = new Set(current);
   if (nextSet.has(mediaId)) nextSet.delete(mediaId);
@@ -3049,7 +3505,7 @@ function toggleReferenceId(shot, assetsById, mediaId) {
 function allReferenceIds(shot, assetsById) {
   const options = boundReferenceOptions(shot, assetsById);
   const all = options.map((option) => option.mediaId);
-  const auto = options.filter((option) => option.primary).map((option) => option.mediaId);
+  const auto = autoReferenceIds(shot, assetsById);
   return auto.length > 0 && arraysEqual(all, auto) ? null : all;
 }
 
@@ -3064,9 +3520,14 @@ function sanitizeShotBindings(shot, assetsById) {
   const map = assetsById || {};
   const options = boundReferenceOptions(shot, map);
   const known = new Set(options.map((option) => option.mediaId));
-  const auto = options.filter((option) => option.primary).map((option) => option.mediaId);
-  let refs = shot.referenceMediaIds;
   let changed = false;
+  // M1.6: drop assetVariants entries for unbound assets or removed variants.
+  const rawVariants = shot.assetVariants;
+  const variants = normalizeShotAssetVariants(shot, map);
+  if (rawVariants !== undefined && rawVariants !== null) {
+    if (typeof rawVariants !== 'object' || Array.isArray(rawVariants) || JSON.stringify(rawVariants) !== JSON.stringify(variants)) changed = true;
+  }
+  let refs = shot.referenceMediaIds;
   if (Array.isArray(refs)) {
     const filtered = [];
     const seen = new Set();
@@ -3077,11 +3538,12 @@ function sanitizeShotBindings(shot, assetsById) {
       }
     }
     if (!arraysEqual(filtered, refs)) changed = true;
-    // Keep an explicit "no references" selection ([]) when auto has no primary
-    // images; otherwise it would silently turn back into "auto" and later pick
-    // up a newly added primary image.
-    refs = auto.length > 0 && arraysEqual(filtered, auto) ? null : filtered;
-    if (!arraysEqual(refs, shot.referenceMediaIds)) changed = true;
+    // Never fold an explicit selection back into auto here: the explicit list may
+    // match the current auto set only by coincidence (e.g. after a config switch
+    // whose auto set happens to equal a select-all), and future config switches
+    // must not rewrite it. Collapsing is a user action and stays in
+    // toggleReferenceId / allReferenceIds / restore-auto only.
+    refs = filtered;
   }
   const chars = new Set(shot.characterIds || []);
   const dialogue = (Array.isArray(shot.dialogue) ? shot.dialogue : []).map((entry) => {
@@ -3092,7 +3554,7 @@ function sanitizeShotBindings(shot, assetsById) {
     return entry;
   });
   if (!changed) return shot;
-  return Object.assign({}, shot, { referenceMediaIds: refs, dialogue });
+  return Object.assign({}, shot, { referenceMediaIds: refs, dialogue, assetVariants: variants });
 }
 
 /* ── shot operations ─────────────────────────────────────────────────── */
@@ -3119,6 +3581,7 @@ function newShot(durationSec) {
     dialogue: [],
     generationMode: 'keyframe',
     referenceMediaIds: null,
+    assetVariants: {},
     durationMode: 'fixed',
     createdAt: now,
     updatedAt: now,
@@ -3714,6 +4177,43 @@ function ConfirmDialog({ title, message, confirmLabel, cancelLabel, danger = fal
     },
     error ? h('div', { className: 'avs-form-error', role: 'alert' }, h(Glyph, { name: 'warning', size: 14 }), error) : null,
     h('div', { className: 'avs-confirm-copy' }, message),
+  );
+}
+
+/** Reusable tag filter bar (AND multi-select): used by the asset library and the shot asset picker. */
+function TagFilterBar({ t, catalog, selected, onToggle, onClear, onManage }) {
+  const list = Array.isArray(catalog) ? catalog : [];
+  const selectedKeys = new Set((Array.isArray(selected) ? selected : []).map((entry) => tagKey(entry)));
+  if (!list.length && !selectedKeys.size && !onManage) return null;
+  return h(
+    'div',
+    { className: 'avs-tagfilter', role: 'group', 'aria-label': t('tagFilterLabel') },
+    h('span', { className: 'avs-tagfilter-label' }, h(Glyph, { name: 'layers', size: 13 }), t('tagFilterLabel')),
+    h(
+      'div',
+      { className: 'avs-tagfilter-chips' },
+      list.length
+        ? list.map((entry) => {
+        const key = tagKey(entry.name);
+        const active = selectedKeys.has(key);
+        return h(
+          'button',
+          {
+            key,
+            type: 'button',
+            className: 'avs-tagfilter-chip' + (active ? ' is-active' : ''),
+            'aria-pressed': active ? 'true' : 'false',
+            'data-tag-key': key,
+            onClick: () => onToggle(entry.name),
+          },
+          entry.name,
+          h('span', { className: 'avs-tagfilter-count' }, entry.count),
+        );
+          })
+        : h('span', { className: 'avs-hint' }, t('tagFilterEmpty')),
+    ),
+    selectedKeys.size && onClear ? h(Btn, { size: 'sm', variant: 'ghost', icon: 'close', onClick: onClear }, t('clearTagFilter')) : null,
+    onManage ? h(Btn, { size: 'sm', variant: 'ghost', icon: 'folder', onClick: onManage }, t('manageTags')) : null,
   );
 }
 
@@ -4692,7 +5192,7 @@ function PanelSection({ title, hint, actions, children }) {
   );
 }
 
-function AssetBindingField({ t, label, hint, ids, assetsById, onPick, onRemove, onMove, pickLabel, emptyText, reorder = false, locked = false }) {
+function AssetBindingField({ t, label, hint, ids, assetsById, onPick, onRemove, onMove, pickLabel, emptyText, reorder = false, locked = false, assetVariants, onVariantChange }) {
   const entries = (Array.isArray(ids) ? ids : []).map((id) => ({ id, asset: assetsById[id] || null }));
   return h(
     'div',
@@ -4716,6 +5216,24 @@ function AssetBindingField({ t, label, hint, ids, assetsById, onPick, onRemove, 
               asset ? h(AssetThumb, { asset, size: 'xs' }) : null,
               h('span', { className: 'avs-binding-name', title: asset ? asset.name : entry.id }, asset ? asset.name || t('unknownAsset') : t('unknownAsset')),
               archived ? h('span', { className: 'avs-chip-tag' }, t('assetStatusArchived')) : null,
+              asset && assetVariantList(asset).length
+                ? h(
+                    'select',
+                    {
+                      className: 'avs-select avs-binding-variant',
+                      value: (assetVariants && assetVariants[entry.id]) || '',
+                      'aria-label': tr(t, 'variantSelectAria', { name: asset.name || entry.id }),
+                      title: t('variantSelectTitle'),
+                      disabled: Boolean(locked),
+                      'data-variant-select': entry.id,
+                      onChange: (event) => {
+                        if (!locked) onVariantChange(entry.id, event.target.value);
+                      },
+                    },
+                    h('option', { value: '' }, t('variantDefault')),
+                    assetVariantList(asset).map((variant) => h('option', { key: variant.id, value: variant.id }, variant.name || variant.id)),
+                  )
+                : null,
               reorder && entries.length > 1
                 ? h(
                     'span',
@@ -4778,6 +5296,7 @@ function AssetPickerModal({ t, title, kinds, multiple, selectedIds, assets, onCl
   }, [assets]);
   const [activeKind, setActiveKind] = useState(kindList[0]);
   const [query, setQuery] = useState('');
+  const [selectedTags, setSelectedTags] = useState([]);
   const [selection, setSelection] = useState(() =>
     (Array.isArray(selectedIds) ? selectedIds : []).filter((id) => Boolean(assetMap[id])),
   );
@@ -4787,11 +5306,18 @@ function AssetPickerModal({ t, title, kinds, multiple, selectedIds, assets, onCl
 
   const isSelectable = (asset) => Boolean(asset && kindList.indexOf(asset.kind) !== -1 && asset.status !== 'archived');
   const selectable = useMemo(() => (Array.isArray(assets) ? assets : []).filter(isSelectable), [assets, kindKey]);
+  const tagCatalog = useMemo(() => tagCatalogFromAssets(selectable), [selectable]);
+  const selectedTagKeys = useMemo(() => selectedTags.map((entry) => tagKey(entry)), [selectedTags]);
   const pinned = selection.map((id) => assetMap[id]).filter((asset) => asset && !isSelectable(asset));
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return selectable
       .filter((asset) => (kindList.length > 1 ? asset.kind === activeKind : true))
+      .filter((asset) => {
+        if (!selectedTagKeys.length) return true;
+        const keys = new Set(normalizeTagList(asset.tags).map((tag) => tagKey(tag)));
+        return selectedTagKeys.every((key) => keys.has(key));
+      })
       .filter((asset) => {
         if (!needle) return true;
         const haystack = [asset.name || '', ...(asset.aliases || []), asset.summary || '', ...(asset.tags || [])].join('\n').toLowerCase();
@@ -4803,7 +5329,17 @@ function AssetPickerModal({ t, title, kinds, multiple, selectedIds, assets, onCl
         if (rankA !== rankB) return rankA - rankB;
         return String(a.name || '').localeCompare(String(b.name || ''));
       });
-  }, [selectable, activeKind, query, kindKey]);
+  }, [selectable, activeKind, query, kindKey, selectedTagKeys]);
+
+  const toggleTag = (name) => {
+    const key = tagKey(name);
+    setSelectedTags((previous) => (previous.some((entry) => tagKey(entry) === key) ? previous.filter((entry) => tagKey(entry) !== key) : previous.concat([name])));
+  };
+  const pickerFiltersActive = Boolean(query.trim()) || selectedTags.length > 0;
+  const clearPickerFilters = () => {
+    setQuery('');
+    setSelectedTags([]);
+  };
 
   const toggle = (asset) => {
     const id = asset.id;
@@ -4930,6 +5466,20 @@ function AssetPickerModal({ t, title, kinds, multiple, selectedIds, assets, onCl
           ),
         )
       : null,
+    tagCatalog.length || selectedTags.length || pickerFiltersActive
+      ? h(
+          'div',
+          { className: 'avs-picker-tagbar' },
+          h(TagFilterBar, {
+            t,
+            catalog: tagCatalog,
+            selected: selectedTags,
+            onToggle: toggleTag,
+            onClear: () => setSelectedTags([]),
+          }),
+          pickerFiltersActive ? h(Btn, { size: 'sm', variant: 'ghost', icon: 'close', onClick: clearPickerFilters }, t('clearFilters')) : null,
+        )
+      : null,
     h(
       'div',
       { className: 'avs-picker-list', role: 'list' },
@@ -4954,10 +5504,11 @@ function AssetPickerModal({ t, title, kinds, multiple, selectedIds, assets, onCl
                 { className: 'avs-picker-copy' },
                 h('strong', null, asset.name || t('unknownAsset')),
                 h('span', { className: 'avs-picker-meta' }, assetKindLabel(t, asset.kind), asset.status === 'draft' ? ' · ' + t('assetStatusDraft') : '', asset.summary ? ' · ' + asset.summary : ''),
+                assetTagChips(t, asset.tags, 3),
               ),
             );
           })
-        : h('div', { className: 'avs-picker-empty' }, query.trim() ? t('pickerNoMatch') : t('pickerEmpty')),
+        : h('div', { className: 'avs-picker-empty' }, query.trim() || selectedTags.length ? t('pickerNoMatch') : t('pickerEmpty')),
     ),
     onCreateDraft
       ? h(
@@ -4995,7 +5546,7 @@ function AssetPickerModal({ t, title, kinds, multiple, selectedIds, assets, onCl
   );
 }
 
-function PromptPreviewModal({ t, data, shotIndex, onClose }) {
+function PromptPreviewModal({ t, data, shotIndex, selections, onClose }) {
   const compiled = data && data.compiled ? data.compiled : {};
   const validator = data && data.validator ? data.validator : { canGenerate: false, errors: [], warnings: [] };
   const warnings = [];
@@ -5011,6 +5562,24 @@ function PromptPreviewModal({ t, data, shotIndex, onClose }) {
   const imagePrompt = prompts.image || '';
   const videoPrompt = prompts.video || '';
   const errors = Array.isArray(validator.errors) ? validator.errors : [];
+  const rawSelections =
+    data && Array.isArray(data.assetSelections) && data.assetSelections.length
+      ? data.assetSelections
+      : Array.isArray(selections)
+        ? selections
+        : [];
+  const configSelections = rawSelections
+    .filter((entry) => entry && typeof entry === 'object')
+    .map((entry, index) => {
+      const assetId = entry.assetId || entry.id || 'asset_' + index;
+      const isDefault = entry.isDefault === true || !entry.variantId || entry.variantId === 'default';
+      return {
+        key: assetId + ':' + index,
+        assetName: entry.assetName || entry.name || assetId,
+        isDefault,
+        variantName: isDefault ? t('variantDefault') : entry.variantName || entry.name || entry.variantId || t('variantDefault'),
+      };
+    });
   return h(
     Modal,
     {
@@ -5044,6 +5613,26 @@ function PromptPreviewModal({ t, data, shotIndex, onClose }) {
           h('div', null, h('strong', null, t('warningsTitle')), h('ul', null, warnings.map((entry, index) => h('li', { key: index }, entry)))),
         )
       : null,
+    h(
+      'div',
+      { className: 'avs-prompt-section' },
+      h('h3', null, t('promptAssetConfigsTitle')),
+      configSelections.length
+        ? h(
+            'ul',
+            { className: 'avs-prompt-config-list' },
+            configSelections.map((entry) =>
+              h(
+                'li',
+                { key: entry.key, className: 'avs-prompt-config-item', 'data-asset-config': entry.assetName },
+                h('span', { className: 'avs-prompt-config-asset' }, entry.assetName),
+                h(Badge, { tone: entry.isDefault ? 'idle' : 'brand' }, entry.variantName),
+              ),
+            ),
+          )
+        : h('p', { className: 'avs-hint' }, t('promptAssetConfigsEmpty')),
+      h('p', { className: 'avs-hint' }, t('promptAssetConfigsHint')),
+    ),
     h(
       'div',
       { className: 'avs-prompt-section' },
@@ -5255,7 +5844,22 @@ function ShotPanel({
   const latestJob = latestJobForShot(jobs, shotId);
   const failedJob = !activeJob && latestJob && (latestJob.status === 'failed' || latestJob.status === 'cancelled') ? latestJob : null;
   const fingerprint = previewForShot && previewForShot.phase === 'ready' && previewForShot.compiled ? previewForShot.compiled.inputFingerprint : null;
-  const isStale = (generation) => Boolean(generation.stale) || Boolean(fingerprint && generation.inputFingerprint && generation.inputFingerprint !== fingerprint);
+  // Host computes stale with the right fingerprint scheme (resolved-v1 for new
+  // records, legacy revision comparison for old ones); only fall back to the
+  // local comparison when a mock/older payload has no boolean stale flag.
+  const isStale = (generation) => {
+    if (generation && typeof generation.stale === 'boolean') return generation.stale;
+    return Boolean(fingerprint && generation && generation.inputFingerprint && generation.inputFingerprint !== fingerprint);
+  };
+  const assetVariants = shot.assetVariants && typeof shot.assetVariants === 'object' && !Array.isArray(shot.assetVariants) ? shot.assetVariants : {};
+  const setAssetVariant = (assetId, variantId) => {
+    if (locked) return;
+    const next = Object.assign({}, assetVariants);
+    if (variantId) next[assetId] = variantId;
+    else delete next[assetId];
+    onPatchShot(shotId, { assetVariants: next }, { history: true });
+  };
+  const namedSelections = shotAssetSelections(shot, assetsById).filter((entry) => !entry.isDefault && entry.variantName);
   const durationMode = shotDurationMode(shot);
   const activeJobsForShot = (Array.isArray(jobs) ? jobs : []).filter((job) => job && job.shotId === shotId && isActiveJob(job));
   const deleteInfoFor = (generation) => {
@@ -5876,6 +6480,8 @@ function ShotPanel({
       h(AssetBindingField, {
         t,
         locked: Boolean(locked),
+        assetVariants,
+        onVariantChange: setAssetVariant,
         label: t('fieldCharacters'),
         ids: shot.characterIds || [],
         assetsById,
@@ -5897,6 +6503,8 @@ function ShotPanel({
       h(AssetBindingField, {
         t,
         locked: Boolean(locked),
+        assetVariants,
+        onVariantChange: setAssetVariant,
         label: t('fieldScene'),
         ids: shot.sceneId ? [shot.sceneId] : [],
         assetsById,
@@ -5914,6 +6522,8 @@ function ShotPanel({
       h(AssetBindingField, {
         t,
         locked: Boolean(locked),
+        assetVariants,
+        onVariantChange: setAssetVariant,
         label: t('fieldProps'),
         ids: shot.propIds || [],
         assetsById,
@@ -5934,6 +6544,8 @@ function ShotPanel({
       h(AssetBindingField, {
         t,
         locked: Boolean(locked),
+        assetVariants,
+        onVariantChange: setAssetVariant,
         label: t('fieldExtras'),
         ids: shot.extraAssetIds || [],
         assetsById,
@@ -6014,13 +6626,24 @@ function ShotPanel({
                 h(
                   'span',
                   { className: 'avs-ref-copy' },
-                  h('span', { className: 'avs-ref-name' }, option.assetName || t('unknownAsset'), option.primary ? h('span', { className: 'avs-primary-tag', title: t('primaryReference') }, h(Glyph, { name: 'star', size: 10 }), t('primaryReference')) : null),
+                  h('span', { className: 'avs-ref-name' }, option.assetName || t('unknownAsset')),
                   h('span', { className: 'avs-ref-sub' }, [assetKindLabel(t, option.assetKind), option.role || t('referenceNoRole'), option.caption || ''].filter(Boolean).join(' · ')),
                 ),
               ),
             ),
           )
         : h('div', { className: 'avs-hint' }, t('refNoImages')),
+      referenceState.mode === 'auto'
+        ? h(
+            'p',
+            { className: 'avs-hint avs-ref-auto-note' },
+            t('refAutoNote'),
+            namedSelections.length
+              ? ' ' + tr(t, 'refAutoConfigsNote', { list: namedSelections.map((entry) => entry.assetName + ' → ' + entry.variantName).join(t('listSeparator')) })
+              : null,
+          )
+        : null,
+      referenceState.mode === 'custom' ? h('p', { className: 'avs-hint avs-ref-custom-note' }, t('refCustomNote')) : null,
       referenceState.mode === 'none' ? h('p', { className: 'avs-hint avs-ref-none-note' }, t('refNoneNote')) : null,
       legacyKeyframeOnlyNote && referenceState.ids.length ? h('p', { className: 'avs-hint avs-ref-warn' }, t('legacyKeyframeRefNote')) : null,
       refLimit > 0 && referenceState.ids.length > refLimit
@@ -6970,6 +7593,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
           phase: 'ready',
           compiled: result && result.compiled ? result.compiled : {},
           validator: result && result.validator ? result.validator : { canGenerate: false, errors: [], warnings: [] },
+          assetSelections: result && Array.isArray(result.assetSelections) ? result.assetSelections : [],
           error: '',
         };
         setPreview(next);
@@ -7004,9 +7628,15 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
       if (!mountedRef.current) return;
       const compiled = result && result.compiled ? result.compiled : {};
       const validator = result && result.validator ? result.validator : { canGenerate: false, errors: [], warnings: [] };
+      const assetSelections =
+        result && Array.isArray(result.assetSelections)
+          ? result.assetSelections
+          : compiled && Array.isArray(compiled.assetSelections)
+            ? compiled.assetSelections
+            : [];
       previewSeqRef.current += 1;
-      setPreview({ shotId, phase: 'ready', compiled, validator, error: '' });
-      setPromptModal({ shotId, compiled, validator });
+      setPreview({ shotId, phase: 'ready', compiled, validator, assetSelections, error: '' });
+      setPromptModal({ shotId, compiled, validator, assetSelections });
     } catch (error) {
       if (!mountedRef.current) return;
       const message = formatApiError(error);
@@ -8101,6 +8731,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   const backupAvailable = Boolean(backup && backup.available);
   const selectedActionError = actionError && actionError.shotId === selectedShotId ? actionError.message : '';
   const promptShotIndex = promptModal ? shots.findIndex((shot) => shot.id === promptModal.shotId) : -1;
+  const promptShot = promptShotIndex >= 0 ? shots[promptShotIndex] : null;
   // Auto-duration estimation locks all edit interactions (the plan response is
   // merged as a full ProjectState, so in-flight edits could otherwise be lost).
   const planBusy = Boolean(planning);
@@ -8561,6 +9192,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
           t,
           data: promptModal,
           shotIndex: promptShotIndex >= 0 ? promptShotIndex : undefined,
+          selections: promptShot ? shotAssetSelections(promptShot, assetsById) : [],
           onClose: () => setPromptModal(null),
         })
       : null,
@@ -8634,7 +9266,7 @@ function assetKindGlyph(kind) {
 
 function normalizeAsset(asset) {
   const source = asset && typeof asset === 'object' ? asset : {};
-  return Object.assign(
+  const normalized = Object.assign(
     {
       id: '',
       kind: 'other',
@@ -8654,12 +9286,42 @@ function normalizeAsset(asset) {
     source,
     {
       aliases: Array.isArray(source.aliases) ? source.aliases : [],
-      facets: Array.isArray(source.facets) ? source.facets : [],
+      facets: Array.isArray(source.facets)
+        ? source.facets.map((facet) => ({
+            key: String((facet && facet.key) || ''),
+            label: String((facet && facet.label) || ''),
+            value: String((facet && facet.value) || ''),
+          }))
+        : [],
       media: Array.isArray(source.media) ? source.media : [],
-      tags: Array.isArray(source.tags) ? source.tags : [],
+      tags: normalizeTagList(source.tags),
       usage: Array.isArray(source.usage) ? source.usage : [],
     },
   );
+  normalized.variants = Array.isArray(source.variants)
+    ? source.variants
+        .filter((variant) => variant && typeof variant.id === 'string' && variant.id)
+        .map((variant) =>
+          Object.assign(
+            {
+              id: variant.id,
+              name: String(variant.name || ''),
+              description: String(variant.description || ''),
+              facetValues:
+                variant.facetValues && typeof variant.facetValues === 'object' && !Array.isArray(variant.facetValues)
+                  ? Object.assign({}, variant.facetValues)
+                  : {},
+            },
+            Array.isArray(variant.referenceImageMediaIds) ? { referenceImageMediaIds: variant.referenceImageMediaIds.slice() } : {},
+          ),
+        )
+    : [];
+  normalized.variantUsage =
+    source.variantUsage && typeof source.variantUsage === 'object' && !Array.isArray(source.variantUsage) ? Object.assign({}, source.variantUsage) : {};
+  normalized.defaultReferenceImageMediaIdsManual = source.defaultReferenceImageMediaIdsManual === true;
+  if (Array.isArray(source.defaultReferenceImageMediaIds)) normalized.defaultReferenceImageMediaIds = source.defaultReferenceImageMediaIds.slice();
+  else delete normalized.defaultReferenceImageMediaIds;
+  return normalized;
 }
 
 function splitTagList(text) {
@@ -8670,19 +9332,80 @@ function splitTagList(text) {
 }
 
 function makeAssetDraft(asset) {
+  const normalized = normalizeAsset(asset);
+  const defaultReferenceImageMediaIds = effectiveDefaultReferenceImageMediaIds(normalized).slice();
   return {
-    name: asset.name || '',
-    aliases: (asset.aliases || []).join(', '),
-    summary: asset.summary || '',
-    description: asset.description || '',
-    facets: (asset.facets || []).map((facet, index) => ({
+    name: normalized.name || '',
+    aliases: (normalized.aliases || []).join(', '),
+    summary: normalized.summary || '',
+    description: normalized.description || '',
+    facets: (normalized.facets || []).map((facet, index) => ({
       key: facet.key || 'facet_' + index,
       label: facet.label || '',
       value: facet.value || '',
     })),
-    tags: (asset.tags || []).join(', '),
-    status: asset.status || 'ready',
+    tags: normalized.tags.slice(),
+    status: normalized.status || 'ready',
+    defaultReferenceImageMediaIds,
+    defaultReferenceImageMediaIdsManual: Boolean(normalized.defaultReferenceImageMediaIdsManual),
+    variants: normalized.variants.map((variant) => {
+      const values = variant.facetValues || {};
+      const facetValues = {};
+      for (const facet of normalized.facets) {
+        facetValues[facet.key] = values[facet.key] !== undefined ? String(values[facet.key]) : facet.value || '';
+      }
+      return {
+        id: variant.id,
+        name: variant.name || '',
+        description: variant.description || '',
+        facetValues,
+        referenceImageMediaIds: effectiveVariantReferenceImageMediaIds(normalized, variant).slice(),
+      };
+    }),
   };
+}
+
+function assetTagChips(t, tags, limit) {
+  const list = normalizeTagList(tags);
+  if (!list.length) return null;
+  const max = limit || 3;
+  const shown = list.slice(0, max);
+  const more = list.length - shown.length;
+  return h(
+    'span',
+    { className: 'avs-asset-tags' },
+    shown.map((tag, index) => h('span', { key: index, className: 'avs-asset-tag', title: tag }, tag)),
+    more > 0 ? h('span', { className: 'avs-asset-tag is-more', title: list.slice(max).join(' · ') }, '+' + more) : null,
+  );
+}
+
+function variantNameKey(name) {
+  return normalizeTagName(name).toLowerCase();
+}
+
+function isReservedVariantName(name) {
+  const key = variantNameKey(name);
+  return key === '默认' || key === 'default';
+}
+
+function uniqueVariantId(existing) {
+  const used = new Set((existing || []).map((variant) => variant.id));
+  let id = newVariantId();
+  while (used.has(id)) id = newVariantId();
+  return id;
+}
+
+/** Unique, non-reserved variant name derived from base (append 2, 3, ...). */
+function uniqueVariantName(base, variants, ignoreId) {
+  const used = new Set((variants || []).filter((variant) => !ignoreId || variant.id !== ignoreId).map((variant) => variantNameKey(variant.name)));
+  const rawBase = normalizeTagName(base) || 'variant';
+  let candidate = rawBase;
+  let index = 2;
+  while (used.has(variantNameKey(candidate)) || isReservedVariantName(candidate)) {
+    candidate = rawBase + ' ' + index;
+    index += 1;
+  }
+  return candidate.slice(0, AVS_MAX_VARIANT_NAME);
 }
 
 function assetSaveLabel(t, key) {
@@ -8735,6 +9458,7 @@ function AssetCard({ t, asset, onOpen }) {
       { className: 'avs-asset-body' },
       h('span', { className: 'avs-asset-name', title: asset.name || '' }, asset.name || t('unknownAsset')),
       h('span', { className: 'avs-asset-summary' }, asset.summary || asset.description || t('assetNoSummary')),
+      assetTagChips(t, asset.tags, 3),
       h(
         'span',
         { className: 'avs-asset-meta' },
@@ -8761,6 +9485,7 @@ function AssetRow({ t, asset, onOpen }) {
       { className: 'avs-asset-row-copy' },
       h('strong', null, asset.name || t('unknownAsset')),
       h('span', { className: 'avs-hint' }, asset.summary || asset.description || t('assetNoSummary')),
+      assetTagChips(t, asset.tags, 3),
     ),
     h('span', { className: 'avs-asset-row-cell' }, h(Badge, { tone: 'idle' }, assetKindLabel(t, asset.kind))),
     asset.status && asset.status !== 'ready'
@@ -8915,7 +9640,7 @@ function MediaItem({ t, media, expanded, onToggleExpand, onUpdate, onSetPrimary,
           { className: 'avs-media-title' },
           h('strong', null, media.originalName || media.file || media.id),
           isImage ? null : h(Badge, { tone: 'idle', icon: 'audio' }, t('mediaAudio')),
-          media.primary ? h(Badge, { tone: 'brand', icon: 'star' }, t('primaryReference')) : null,
+          media.primary && !isImage ? h(Badge, { tone: 'brand', icon: 'star' }, t('primaryReference')) : null,
         ),
         h(
           'div',
@@ -8933,11 +9658,13 @@ function MediaItem({ t, media, expanded, onToggleExpand, onUpdate, onSetPrimary,
       h(
         'div',
         { className: 'avs-media-actions' },
-        h(
-          Btn,
-          { size: 'sm', variant: 'ghost', icon: 'star', onClick: () => onSetPrimary(media, !media.primary), disabled: busy || deleteBusy },
-          media.primary ? t('unsetPrimary') : t('setPrimary'),
-        ),
+        isImage
+          ? null
+          : h(
+              Btn,
+              { size: 'sm', variant: 'ghost', icon: 'star', onClick: () => onSetPrimary(media, !media.primary), disabled: busy || deleteBusy },
+              media.primary ? t('unsetPrimary') : t('setPrimary'),
+            ),
         confirmDelete
           ? [
               h(Btn, { key: 'ok', size: 'sm', variant: 'danger', icon: 'trash', onClick: () => onDelete(media.id), disabled: deleteBusy }, deleteBusy ? t('deleting') : t('confirmDeleteMedia')),
@@ -8987,9 +9714,17 @@ function MediaItem({ t, media, expanded, onToggleExpand, onUpdate, onSetPrimary,
   );
 }
 
-function AssetEditorModal({ t, asset, showToast, onClose, onSaved, onDeleted }) {
+function AssetEditorModal({ t, asset, showToast, tagCatalog, onClose, onSaved, onDeleted }) {
   const [serverAsset, setServerAsset] = useState(() => normalizeAsset(asset));
   const [draft, setDraft] = useState(() => makeAssetDraft(normalizeAsset(asset)));
+  const [activeVariantId, setActiveVariantId] = useState('default');
+  const [tagInput, setTagInput] = useState('');
+  const [tagFocused, setTagFocused] = useState(false);
+  const [tagNotice, setTagNotice] = useState('');
+  const tagComposingRef = useRef(false);
+  const [configError, setConfigError] = useState('');
+  const [renameState, setRenameState] = useState(null);
+  const [deleteVariantTarget, setDeleteVariantTarget] = useState(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [uploading, setUploading] = useState(null);
@@ -9016,28 +9751,383 @@ function AssetEditorModal({ t, asset, showToast, onClose, onSaved, onDeleted }) 
   const usage = serverAsset.usage || [];
   const refCount = assetRefCount(serverAsset);
   const kind = serverAsset.kind;
+  const images = assetImageList(serverAsset).filter((media) => media && media.id);
+  const activeVariant = activeVariantId && activeVariantId !== 'default' ? draft.variants.find((variant) => variant.id === activeVariantId) || null : null;
+  const activeUsage = activeVariant ? variantUsageInfo(serverAsset, activeVariant.id) : { shots: 0, projects: 0 };
+  const activeDescription = activeVariant ? activeVariant.description : draft.description;
+  const activeRefs = activeVariant ? activeVariant.referenceImageMediaIds : draft.defaultReferenceImageMediaIds;
+  const catalogEntries = useMemo(() => normalizeTagCatalog(tagCatalog || []), [tagCatalog]);
+  const suggestionNeedle = tagKey(tagInput);
+  const tagSuggestions =
+    tagFocused || tagInput.trim()
+      ? catalogEntries
+          .filter((entry) => !draft.tags.some((tag) => tagKey(tag) === tagKey(entry.name)) && (!suggestionNeedle || tagKey(entry.name).indexOf(suggestionNeedle) !== -1))
+          .slice(0, 8)
+      : [];
+
+  useEffect(() => {
+    if (activeVariantId !== 'default' && !draft.variants.some((variant) => variant.id === activeVariantId)) setActiveVariantId('default');
+  }, [activeVariantId, draft.variants]);
 
   const setServer = (next, options) => {
     const normalized = normalizeAsset(next);
     serverRef.current = normalized;
     setServerAsset(normalized);
-    if (options && options.resetDraft) setDraft(makeAssetDraft(normalized));
+    if (options && options.resetDraft) {
+      setDraft(makeAssetDraft(normalized));
+      setActiveVariantId('default');
+      setTagInput('');
+      setConfigError('');
+    }
     if (onSaved) onSaved(normalized);
   };
 
+  /* ── tags (chip input) ── */
+  const addTagValues = (rawList) => {
+    const names = [];
+    for (const raw of rawList) {
+      const name = normalizeTagName(raw);
+      if (!name) continue;
+      if (name.length > AVS_MAX_TAG_LENGTH) {
+        setTagNotice(t('assetTagTooLong'));
+        continue;
+      }
+      names.push(name);
+    }
+    if (!names.length) return;
+    if (draft.tags.length >= AVS_MAX_ASSET_TAGS) {
+      setTagNotice(t('assetTagLimit'));
+      return;
+    }
+    setTagNotice('');
+    setDraft((previous) => {
+      let next = previous.tags.slice();
+      for (const name of names) {
+        const key = tagKey(name);
+        if (next.some((tag) => tagKey(tag) === key)) continue;
+        if (next.length >= AVS_MAX_ASSET_TAGS) break;
+        next = next.concat([name]);
+      }
+      return next.length === previous.tags.length ? previous : Object.assign({}, previous, { tags: next });
+    });
+  };
+
+  const addTagValue = (raw) => addTagValues([raw]);
+
+  const removeTagValue = (name) => {
+    setTagNotice('');
+    setDraft((previous) => {
+      const key = tagKey(name);
+      const next = previous.tags.filter((tag) => tagKey(tag) !== key);
+      return next.length === previous.tags.length ? previous : Object.assign({}, previous, { tags: next });
+    });
+  };
+
+  const isImeComposing = (event) =>
+    Boolean(
+      (event && (event.isComposing || event.keyCode === 229 || (event.nativeEvent && event.nativeEvent.isComposing))) || tagComposingRef.current,
+    );
+
+  const handleTagInputChange = (raw, event) => {
+    setTagNotice('');
+    // Never split/commit comma-separated text while an IME composition is active.
+    if (isImeComposing(event)) {
+      setTagInput(raw);
+      return;
+    }
+    if (/[,，]/.test(raw)) {
+      const parts = raw.split(/[,，]/);
+      const tail = parts.pop();
+      addTagValues(parts);
+      setTagInput(tail || '');
+    } else {
+      setTagInput(raw);
+    }
+  };
+
+  const handleTagKeyDown = (event) => {
+    // Enter/Comma during IME composition selects/commits candidates; it must not
+    // create a tag from the pre-edit (e.g. pinyin) string.
+    if (isImeComposing(event)) return;
+    if (event.key === 'Enter' || event.key === ',' || event.key === '，') {
+      event.preventDefault();
+      addTagValue(tagInput);
+      setTagInput('');
+      return;
+    }
+    if (event.key === 'Backspace' && !tagInput && draft.tags.length) {
+      removeTagValue(draft.tags[draft.tags.length - 1]);
+    }
+  };
+
+  const handleTagCompositionStart = () => {
+    tagComposingRef.current = true;
+  };
+
+  const handleTagCompositionEnd = (event) => {
+    tagComposingRef.current = false;
+    // Real DOM compositionend fires before the browser's final input event; if it
+    // already carries the committed value, apply it immediately. Synthetic test
+    // events without a DOM target value simply rely on the following onChange.
+    const target = event && (event.target || (event.nativeEvent && event.nativeEvent.target));
+    const value = target && typeof target.value === 'string' ? target.value : null;
+    if (value !== null) handleTagInputChange(value, null);
+  };
+
+  /* ── named variants (configuration tabs) ── */
+  const facetKey = (facet, index) => {
+    const key = String((facet && facet.key) || '').trim();
+    return key || 'facet_' + index;
+  };
+
+  const setActiveVariant = (id) => {
+    setActiveVariantId(id || 'default');
+    setConfigError('');
+  };
+
+  const updateVariant = (patch) => {
+    if (!activeVariant) return;
+    setDraft((previous) =>
+      Object.assign({}, previous, {
+        variants: previous.variants.map((variant) => (variant.id === activeVariant.id ? Object.assign({}, variant, patch) : variant)),
+      }),
+    );
+  };
+
+  const updateVariantFacet = (key, value) => {
+    if (!activeVariant) return;
+    setDraft((previous) =>
+      Object.assign({}, previous, {
+        variants: previous.variants.map((variant) =>
+          variant.id === activeVariant.id
+            ? Object.assign({}, variant, { facetValues: Object.assign({}, variant.facetValues, { [key]: value }) })
+            : variant,
+        ),
+      }),
+    );
+  };
+
+  const addVariant = (mode) => {
+    if (draft.variants.length >= AVS_MAX_VARIANTS) {
+      setConfigError(t('variantLimit'));
+      return;
+    }
+    const source = mode === 'copy' && activeVariant ? activeVariant : null;
+    const nextNumber = draft.variants.length + 1;
+    const base = source ? tr(t, 'variantCopyName', { name: source.name || t('variantDefault') }) : tr(t, 'variantAutoName', { n: nextNumber });
+    const name = uniqueVariantName(base, draft.variants);
+    const facetValues = {};
+    draft.facets.forEach((facet, index) => {
+      const key = facetKey(facet, index);
+      facetValues[key] = source && source.facetValues && source.facetValues[key] !== undefined ? source.facetValues[key] : facet.value || '';
+    });
+    const variant = {
+      id: uniqueVariantId(draft.variants),
+      name,
+      description: source ? source.description : draft.description,
+      facetValues,
+      referenceImageMediaIds: (source ? source.referenceImageMediaIds : draft.defaultReferenceImageMediaIds).slice(),
+    };
+    setDraft((previous) => Object.assign({}, previous, { variants: previous.variants.concat([variant]) }));
+    setActiveVariantId(variant.id);
+    setConfigError('');
+  };
+
+  const openRename = () => {
+    if (!activeVariant) return;
+    setRenameState({ id: activeVariant.id, value: activeVariant.name || '', error: '' });
+  };
+
+  const submitRename = () => {
+    if (!renameState) return;
+    const name = normalizeTagName(renameState.value);
+    if (!name) {
+      setRenameState(Object.assign({}, renameState, { error: t('variantNameRequired') }));
+      return;
+    }
+    if (name.length > AVS_MAX_VARIANT_NAME) {
+      setRenameState(Object.assign({}, renameState, { error: t('variantNameTooLong') }));
+      return;
+    }
+    if (isReservedVariantName(name)) {
+      setRenameState(Object.assign({}, renameState, { error: t('variantNameReserved') }));
+      return;
+    }
+    if (draft.variants.some((variant) => variant.id !== renameState.id && variantNameKey(variant.name) === variantNameKey(name))) {
+      setRenameState(Object.assign({}, renameState, { error: tr(t, 'variantNameDuplicate', { name }) }));
+      return;
+    }
+    setDraft((previous) =>
+      Object.assign({}, previous, {
+        variants: previous.variants.map((variant) => (variant.id === renameState.id ? Object.assign({}, variant, { name }) : variant)),
+      }),
+    );
+    setRenameState(null);
+    setConfigError('');
+  };
+
+  const requestDeleteVariant = () => {
+    if (!activeVariant) return;
+    if (activeUsage.shots > 0 || activeUsage.projects > 0) {
+      setConfigError(tr(t, 'variantDeleteInUseHint', { shots: activeUsage.shots, projects: activeUsage.projects }));
+      return;
+    }
+    setDeleteVariantTarget(activeVariant.id);
+  };
+
+  const confirmDeleteVariant = () => {
+    const id = deleteVariantTarget;
+    if (!id) return;
+    setDraft((previous) => Object.assign({}, previous, { variants: previous.variants.filter((variant) => variant.id !== id) }));
+    if (activeVariantId === id) setActiveVariantId('default');
+    setDeleteVariantTarget(null);
+    setConfigError('');
+  };
+
+  /* ── facets (shared property table; values per config) ── */
+  const updateFacetLabel = (index, label) => {
+    setDraft((previous) => {
+      const next = previous.facets.slice();
+      next[index] = Object.assign({}, next[index], { label });
+      return Object.assign({}, previous, { facets: next });
+    });
+  };
+
+  const updateDefaultFacetValue = (index, value) => {
+    setDraft((previous) => {
+      const next = previous.facets.slice();
+      next[index] = Object.assign({}, next[index], { value });
+      return Object.assign({}, previous, { facets: next });
+    });
+  };
+
+  const addFacet = () => {
+    setDraft((previous) => {
+      if (previous.facets.length >= 30) return previous;
+      const used = new Set(previous.facets.map((facet, index) => facetKey(facet, index)));
+      let key = 'custom_' + Math.random().toString(36).slice(2, 10);
+      while (used.has(key)) key = 'custom_' + Math.random().toString(36).slice(2, 10);
+      const facet = { key, label: '', value: '' };
+      return Object.assign({}, previous, {
+        facets: previous.facets.concat([facet]),
+        variants: previous.variants.map((variant) => Object.assign({}, variant, { facetValues: Object.assign({}, variant.facetValues, { [key]: '' }) })),
+      });
+    });
+  };
+
+  const addDefaultFacets = () => {
+    setDraft((previous) => {
+      const existing = new Set(previous.facets.map((facet, index) => facetKey(facet, index)));
+      const additions = defaultFacetRows(t, kind).filter((row) => !existing.has(row.key));
+      if (!additions.length) return previous;
+      const nextFacets = previous.facets.concat(additions).slice(0, 30);
+      const addedKeys = nextFacets.slice(previous.facets.length).map((facet, index) => ({ key: facetKey(facet, previous.facets.length + index), value: facet.value || '' }));
+      const variants = previous.variants.map((variant) => {
+        const facetValues = Object.assign({}, variant.facetValues);
+        for (const entry of addedKeys) if (facetValues[entry.key] === undefined) facetValues[entry.key] = entry.value;
+        return Object.assign({}, variant, { facetValues });
+      });
+      return Object.assign({}, previous, { facets: nextFacets, variants });
+    });
+  };
+
+  const removeFacet = (index) => {
+    setDraft((previous) => {
+      const key = facetKey(previous.facets[index], index);
+      const facets = previous.facets.filter((entry, entryIndex) => entryIndex !== index);
+      const variants = previous.variants.map((variant) => {
+        const facetValues = Object.assign({}, variant.facetValues);
+        delete facetValues[key];
+        return Object.assign({}, variant, { facetValues });
+      });
+      return Object.assign({}, previous, { facets, variants });
+    });
+  };
+
+  /* ── configurable auto reference sets ── */
+  const toggleConfigReference = (mediaId) => {
+    if (activeVariant) {
+      setDraft((previous) =>
+        Object.assign({}, previous, {
+          variants: previous.variants.map((variant) => {
+            if (variant.id !== activeVariant.id) return variant;
+            const current = Array.isArray(variant.referenceImageMediaIds) ? variant.referenceImageMediaIds : [];
+            const next = current.indexOf(mediaId) !== -1 ? current.filter((id) => id !== mediaId) : current.concat([mediaId]);
+            return Object.assign({}, variant, { referenceImageMediaIds: next });
+          }),
+        }),
+      );
+      return;
+    }
+    // Toggling a default-config reference fixes it as an explicit set (manual=true).
+    setDraft((previous) => {
+      const current = previous.defaultReferenceImageMediaIds || [];
+      const next = current.indexOf(mediaId) !== -1 ? current.filter((id) => id !== mediaId) : current.concat([mediaId]);
+      return Object.assign({}, previous, { defaultReferenceImageMediaIds: next, defaultReferenceImageMediaIdsManual: true });
+    });
+  };
+
+  const restoreDefaultFollow = () => {
+    const fallback = legacyPrimaryReferenceIds(serverAsset).slice();
+    setDraft((previous) => Object.assign({}, previous, { defaultReferenceImageMediaIds: fallback, defaultReferenceImageMediaIdsManual: false }));
+  };
+
+  /* ── validation / save ── */
   const validateDraft = (target) => {
-    const name = (target.name || '').trim();
+    const name = normalizeTagName(target.name);
     if (!name) return { error: t('assetNameRequired') };
     if (name.length > 120) return { error: t('assetNameTooLong') };
     if (target.facets.length > 30) return { error: t('assetFacetsLimit') };
     for (const facet of target.facets) {
       if (String(facet.label || '').length > 2000 || String(facet.value || '').length > 2000) return { error: t('assetFacetTooLong') };
     }
+    if (normalizeTagList(target.tags).length > AVS_MAX_ASSET_TAGS) return { error: t('assetTagLimit') };
+    const variants = Array.isArray(target.variants) ? target.variants : [];
+    if (variants.length > AVS_MAX_VARIANTS) return { error: t('variantLimit') };
+    const ids = new Set();
+    const names = new Set();
+    for (const variant of variants) {
+      if (!variant || typeof variant.id !== 'string' || !/^var_[A-Za-z0-9_-]{1,80}$/.test(variant.id)) return { error: t('variantIdInvalid') };
+      if (ids.has(variant.id)) return { error: t('variantIdDuplicate') };
+      ids.add(variant.id);
+      const vname = normalizeTagName(variant.name);
+      if (!vname) return { error: t('variantNameRequired') };
+      if (vname.length > AVS_MAX_VARIANT_NAME) return { error: t('variantNameTooLong') };
+      if (isReservedVariantName(vname)) return { error: t('variantNameReserved') };
+      const key = variantNameKey(vname);
+      if (names.has(key)) return { error: tr(t, 'variantNameDuplicate', { name: vname }) };
+      names.add(key);
+      if (String(variant.description || '').length > AVS_MAX_VARIANT_DESCRIPTION) return { error: t('variantDescriptionTooLong') };
+      if (variant.facetValues && typeof variant.facetValues === 'object') {
+        for (const value of Object.values(variant.facetValues)) {
+          if (String(value == null ? '' : value).length > 2000) return { error: t('assetFacetTooLong') };
+        }
+      }
+    }
     return { error: '' };
   };
 
   const saveDraft = async (override) => {
-    const target = override || draft;
+    let target = override || draft;
+    if (!override) {
+      const pending = normalizeTagName(tagInput);
+      if (pending) {
+        if (pending.length > AVS_MAX_TAG_LENGTH) {
+          setSaveError(t('assetTagTooLong'));
+          return false;
+        }
+        const key = tagKey(pending);
+        if (!target.tags.some((tag) => tagKey(tag) === key)) {
+          if (target.tags.length >= AVS_MAX_ASSET_TAGS) {
+            setSaveError(t('assetTagLimit'));
+            return false;
+          }
+          target = Object.assign({}, target, { tags: target.tags.concat([pending]) });
+          setDraft(target);
+        }
+        setTagInput('');
+      }
+    }
     if (savingRef.current) return false;
     const check = validateDraft(target);
     if (check.error) {
@@ -9047,8 +10137,6 @@ function AssetEditorModal({ t, asset, showToast, onClose, onSaved, onDeleted }) 
     savingRef.current = true;
     setSaving(true);
     setSaveError('');
-    // Snapshot of what is being saved: if the user keeps typing while the
-    // request is in flight, the response must not overwrite those newer edits.
     const targetSnapshot = JSON.stringify(target);
     try {
       const facets = [];
@@ -9056,26 +10144,52 @@ function AssetEditorModal({ t, asset, showToast, onClose, onSaved, onDeleted }) 
       target.facets.forEach((facet, index) => {
         const label = String(facet.label || '').trim();
         const value = String(facet.value || '');
-        if (!label && !value) return;
         let key = String(facet.key || '').trim() || 'custom_' + index;
         while (usedKeys.has(key)) key = key + '_' + index;
+        const variantValue = target.variants.some((variant) => {
+          const raw = variant.facetValues ? variant.facetValues[key] : '';
+          return String(raw == null ? '' : raw).trim() !== '';
+        });
+        if (!label && !value && !variantValue) return;
         usedKeys.add(key);
         facets.push({ key, label: label.slice(0, 2000), value: value.slice(0, 2000) });
       });
+      const variants = target.variants.map((variant) => {
+        const facetValues = {};
+        for (const facet of facets) {
+          const raw = variant.facetValues && Object.prototype.hasOwnProperty.call(variant.facetValues, facet.key) ? variant.facetValues[facet.key] : undefined;
+          facetValues[facet.key] = String(raw === undefined || raw === null ? facet.value || '' : raw).slice(0, 2000);
+        }
+        return {
+          id: variant.id,
+          name: normalizeTagName(variant.name).slice(0, AVS_MAX_VARIANT_NAME),
+          description: String(variant.description || '').slice(0, AVS_MAX_VARIANT_DESCRIPTION),
+          facetValues,
+          referenceImageMediaIds: filterAssetImageIds(serverRef.current, variant.referenceImageMediaIds),
+        };
+      });
+      const serverManual = Boolean(serverRef.current.defaultReferenceImageMediaIdsManual);
+      const defaultRefs = filterAssetImageIds(serverRef.current, target.defaultReferenceImageMediaIds);
       const payload = {
-        name: (target.name || '').trim(),
+        name: normalizeTagName(target.name),
         aliases: splitTagList(target.aliases),
         summary: (target.summary || '').trim(),
         description: target.description || '',
         facets,
-        tags: splitTagList(target.tags),
+        tags: normalizeTagList(target.tags),
         status: target.status || 'ready',
+        variants,
         baseRevision: serverRef.current.revision,
       };
+      // Default reference images stay on "follow legacy primary" unless the user
+      // fixed them (or explicitly restores follow after they were fixed).
+      if (target.defaultReferenceImageMediaIdsManual) payload.defaultReferenceImageMediaIds = defaultRefs;
+      else if (serverManual) payload.defaultReferenceImageMediaIds = null;
       const result = await api.updateAsset(serverAsset.id, payload);
       const updated = normalizeAsset(result && result.asset ? result.asset : result);
       setServer(updated);
       setDraft((previous) => (JSON.stringify(previous) === targetSnapshot ? makeAssetDraft(updated) : previous));
+      setConfigError('');
       return true;
     } catch (failure) {
       setSaveError(formatApiError(failure));
@@ -9095,6 +10209,9 @@ function AssetEditorModal({ t, asset, showToast, onClose, onSaved, onDeleted }) 
       const updated = normalizeAsset(result && result.asset ? result.asset : result);
       setServer(updated, { resetDraft: true });
       setDraft(makeAssetDraft(updated));
+      setActiveVariantId('default');
+      setTagInput('');
+      setConfigError('');
       setDeleteError('');
       showToast(t('assetReloadedToast'));
     } catch (failure) {
@@ -9106,35 +10223,22 @@ function AssetEditorModal({ t, asset, showToast, onClose, onSaved, onDeleted }) 
 
   const updateDraft = (key, value) => setDraft((previous) => Object.assign({}, previous, { [key]: value }));
 
-  const updateFacet = (index, key, value) => {
+  /** Keep draft reference sets in sync with server media changes (upload/delete). */
+  const syncDraftAfterMedia = (updated, removedId) => {
+    const known = new Set(assetImageIds(updated));
+    const fallback = effectiveDefaultReferenceImageMediaIds(updated);
     setDraft((previous) => {
-      const next = previous.facets.slice();
-      next[index] = Object.assign({}, next[index], { [key]: value });
-      return Object.assign({}, previous, { facets: next });
+      const manual = previous.defaultReferenceImageMediaIdsManual;
+      const defaultRefs = manual
+        ? previous.defaultReferenceImageMediaIds.filter((id) => known.has(id) && id !== removedId)
+        : fallback.slice();
+      const variants = previous.variants.map((variant) =>
+        Object.assign({}, variant, {
+          referenceImageMediaIds: variant.referenceImageMediaIds.filter((id) => known.has(id) && id !== removedId),
+        }),
+      );
+      return Object.assign({}, previous, { defaultReferenceImageMediaIds: defaultRefs, variants });
     });
-  };
-
-  const addFacet = () => {
-    setDraft((previous) => {
-      if (previous.facets.length >= 30) return previous;
-      const used = new Set(previous.facets.map((facet) => facet.key));
-      let key = 'custom_' + uid('').slice(0, 8);
-      while (used.has(key)) key = 'custom_' + uid('').slice(0, 8);
-      return Object.assign({}, previous, { facets: previous.facets.concat([{ key, label: '', value: '' }]) });
-    });
-  };
-
-  const addDefaultFacets = () => {
-    setDraft((previous) => {
-      const existing = new Set(previous.facets.map((facet) => facet.key));
-      const additions = defaultFacetRows(t, kind).filter((row) => !existing.has(row.key));
-      if (!additions.length) return previous;
-      return Object.assign({}, previous, { facets: previous.facets.concat(additions).slice(0, 30) });
-    });
-  };
-
-  const removeFacet = (index) => {
-    setDraft((previous) => Object.assign({}, previous, { facets: previous.facets.filter((entry, entryIndex) => entryIndex !== index) }));
   };
 
   const toggleArchive = async () => {
@@ -9174,6 +10278,7 @@ function AssetEditorModal({ t, asset, showToast, onClose, onSaved, onDeleted }) 
       const updated = result && result.asset ? result.asset : null;
       if (updated) {
         setServer(updated);
+        syncDraftAfterMedia(normalizeAsset(updated), null);
         showToast(mediaKind === 'image' ? t('imageUploadedToast') : t('audioUploadedToast'));
       } else {
         await reloadAsset();
@@ -9218,12 +10323,27 @@ function AssetEditorModal({ t, asset, showToast, onClose, onSaved, onDeleted }) 
   const deleteMedia = async (mediaId) => {
     setMediaError('');
     setDeleteBusyId(mediaId);
+    // Which configuration reference sets currently include this image? Deleting
+    // it also removes it from those sets (Host cleans them); tell the user.
+    const before = serverRef.current;
+    const configRefs = [];
+    const addConfigRef = (name) => {
+      const label = String(name == null ? '' : name).trim();
+      if (label && configRefs.indexOf(label) === -1) configRefs.push(label);
+    };
+    if (effectiveDefaultReferenceImageMediaIds(before).indexOf(mediaId) !== -1) addConfigRef(t('variantDefault'));
+    for (const variant of Array.isArray(before.variants) ? before.variants : []) {
+      if (effectiveVariantReferenceImageMediaIds(before, variant).indexOf(mediaId) !== -1) addConfigRef(variant.name || t('variantDefault'));
+    }
     try {
       const result = await api.deleteAssetMedia(serverAsset.id, mediaId);
       const updated = result && result.asset ? result.asset : result;
-      if (updated) setServer(updated);
+      if (updated) {
+        setServer(updated);
+        syncDraftAfterMedia(normalizeAsset(updated), mediaId);
+      }
       if (expandedMediaId === mediaId) setExpandedMediaId(null);
-      showToast(t('mediaDeletedToast'));
+      showToast(configRefs.length ? tr(t, 'mediaDeletedFromConfigsToast', { configs: configRefs.join(t('listSeparator')) }) : t('mediaDeletedToast'));
     } catch (failure) {
       setMediaError(formatApiError(failure));
     } finally {
@@ -9269,6 +10389,14 @@ function AssetEditorModal({ t, asset, showToast, onClose, onSaved, onDeleted }) 
   const mediaBusy = uploading !== null || mediaBusyId !== null;
   const canDelete = refCount === 0 && !dirty && !saving && !mediaBusy;
   const mediaList = serverAsset.media || [];
+
+  const configTabs = [{ id: 'default', name: t('variantDefault'), usage: null }].concat(
+    draft.variants.map((variant) => ({
+      id: variant.id,
+      name: variant.name || tr(t, 'variantAutoName', { n: '?' }),
+      usage: variantUsageInfo(serverAsset, variant.id),
+    })),
+  );
 
   return h(
     Modal,
@@ -9380,32 +10508,174 @@ function AssetEditorModal({ t, asset, showToast, onClose, onSaved, onDeleted }) 
       ),
       h(
         Field,
-        { id: 'avs-asset-description', label: t('assetDescription'), hint: tr(t, 'charCount', { n: (draft.description || '').length, max: 10000 }) },
+        { id: 'avs-asset-tags', label: t('assetTags'), hint: t('assetTagsHint') },
+        h(
+          'div',
+          { className: 'avs-tag-editor' },
+          h(
+            'div',
+            { className: 'avs-tag-chips' },
+            draft.tags.map((tag) =>
+              h(
+                'span',
+                { key: tagKey(tag), className: 'avs-tag-chip', 'data-tag-chip': tagKey(tag) },
+                h('span', { className: 'avs-tag-chip-text' }, tag),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'avs-tag-remove',
+                    'aria-label': tr(t, 'assetTagRemoveAria', { name: tag }),
+                    title: t('remove'),
+                    onClick: () => removeTagValue(tag),
+                  },
+                  h(Glyph, { name: 'close', size: 10 }),
+                ),
+              ),
+            ),
+            h('input', {
+              id: 'avs-asset-tags',
+              className: 'avs-tag-input',
+              value: tagInput,
+              maxLength: AVS_MAX_TAG_LENGTH,
+              placeholder: draft.tags.length ? t('assetTagsAddPlaceholder') : t('assetTagsPlaceholder'),
+              'aria-label': t('assetTags'),
+              onFocus: () => setTagFocused(true),
+              onBlur: () => {
+                setTagFocused(false);
+                tagComposingRef.current = false;
+              },
+              onCompositionStart: handleTagCompositionStart,
+              onCompositionEnd: handleTagCompositionEnd,
+              onChange: (event) => handleTagInputChange(event.target.value, event),
+              onKeyDown: handleTagKeyDown,
+            }),
+          ),
+          tagSuggestions.length
+            ? h(
+                'div',
+                { className: 'avs-tag-suggestions' },
+                h('span', { className: 'avs-hint' }, t('tagSuggestionsLabel')),
+                tagSuggestions.map((entry) =>
+                  h(
+                    'button',
+                    {
+                      key: tagKey(entry.name),
+                      type: 'button',
+                      className: 'avs-tag-suggestion',
+                      'data-tag-suggestion': tagKey(entry.name),
+                      onMouseDown: (event) => event.preventDefault(),
+                      onClick: () => {
+                        addTagValue(entry.name);
+                        setTagInput('');
+                      },
+                    },
+                    entry.name,
+                    h('span', { className: 'avs-tag-suggestion-count' }, entry.count),
+                  ),
+                ),
+              )
+            : null,
+          tagNotice ? h('p', { className: 'avs-hint avs-tag-notice', role: 'alert' }, tagNotice) : null,
+          h('p', { className: 'avs-hint' }, tr(t, 'assetTagsLimitHint', { n: draft.tags.length, max: AVS_MAX_ASSET_TAGS })),
+        ),
+      ),
+      h(
+        Field,
+        { id: 'avs-asset-status', label: t('assetStatus'), hint: t('assetStatusHint') },
+        h(
+          'select',
+          { id: 'avs-asset-status', className: 'avs-select', value: draft.status, onChange: (event) => updateDraft('status', event.target.value) },
+          ['ready', 'draft', 'archived'].map((entry) => h('option', { key: entry, value: entry }, assetStatusLabel(t, entry))),
+        ),
+      ),
+    ),
+    h(
+      PanelSection,
+      { title: t('assetConfigSectionTitle'), hint: t('assetConfigSectionHint') },
+      h(
+        'div',
+        { className: 'avs-variant-tabs', role: 'tablist', 'aria-label': t('variantTabsAria') },
+        configTabs.map((tab) => {
+          const isActive = activeVariant ? activeVariant.id === tab.id : tab.id === 'default';
+          return h(
+            'button',
+            {
+              key: tab.id,
+              type: 'button',
+              role: 'tab',
+              'aria-selected': isActive ? 'true' : 'false',
+              className: 'avs-variant-tab' + (isActive ? ' is-active' : ''),
+              'data-variant-id': tab.id,
+              onClick: () => setActiveVariant(tab.id),
+            },
+            h('span', { className: 'avs-variant-tab-name' }, tab.name),
+            tab.usage && (tab.usage.shots > 0 || tab.usage.projects > 0) ? h('span', { className: 'avs-variant-tab-usage', title: t('variantUsageBadge') }, tab.usage.shots) : null,
+          );
+        }),
+      ),
+      h(
+        'div',
+        { className: 'avs-variant-toolbar' },
+        h(Btn, { size: 'sm', icon: 'plus', onClick: () => addVariant('new'), disabled: saving || draft.variants.length >= AVS_MAX_VARIANTS, title: t('variantNewHint') }, t('variantNew')),
+        h(Btn, { size: 'sm', icon: 'copy', onClick: () => addVariant('copy'), disabled: saving || draft.variants.length >= AVS_MAX_VARIANTS, title: t('variantCopyHint') }, t('variantCopy')),
+        h(Btn, { size: 'sm', icon: 'pencil', onClick: openRename, disabled: saving || !activeVariant, title: t('variantRenameHint') }, t('variantRename')),
+        h(
+          Btn,
+          {
+            size: 'sm',
+            variant: 'ghost',
+            icon: 'trash',
+            onClick: requestDeleteVariant,
+            disabled: saving || !activeVariant || activeUsage.shots > 0 || activeUsage.projects > 0,
+            title: !activeVariant
+              ? t('variantDeleteDefaultHint')
+              : activeUsage.shots > 0 || activeUsage.projects > 0
+                ? tr(t, 'variantDeleteInUseHint', { shots: activeUsage.shots, projects: activeUsage.projects })
+                : t('variantDeleteHint'),
+          },
+          t('variantDelete'),
+        ),
+        h(
+          'span',
+          { className: 'avs-hint avs-variant-usage' },
+          activeVariant
+            ? activeUsage.shots > 0 || activeUsage.projects > 0
+              ? tr(t, 'variantUsageLabel', { shots: activeUsage.shots, projects: activeUsage.projects })
+              : t('variantUnused')
+            : t('variantDefaultHint'),
+        ),
+      ),
+      configError ? h('div', { className: 'avs-form-error', role: 'alert' }, h(Glyph, { name: 'warning', size: 14 }), configError) : null,
+      h(
+        Field,
+        {
+          id: 'avs-asset-description',
+          label: activeVariant ? t('variantDescription') : t('assetDescription'),
+          hint: tr(t, 'charCount', { n: (activeDescription || '').length, max: AVS_MAX_VARIANT_DESCRIPTION }),
+        },
         h('textarea', {
           id: 'avs-asset-description',
           className: 'avs-textarea',
           rows: 4,
-          maxLength: 10000,
-          value: draft.description,
-          placeholder: t('assetDescriptionPlaceholder'),
-          onChange: (event) => updateDraft('description', event.target.value),
-        }),
-      ),
-      h(
-        Field,
-        { id: 'avs-asset-tags', label: t('assetTags'), hint: t('assetTagsHint') },
-        h('input', {
-          id: 'avs-asset-tags',
-          className: 'avs-input',
-          value: draft.tags,
-          placeholder: t('assetTagsPlaceholder'),
-          onChange: (event) => updateDraft('tags', event.target.value),
+          maxLength: activeVariant ? AVS_MAX_VARIANT_DESCRIPTION : 10000,
+          value: activeDescription,
+          placeholder: activeVariant ? t('variantDescriptionPlaceholder') : t('assetDescriptionPlaceholder'),
+          onChange: (event) => {
+            if (activeVariant) updateVariant({ description: event.target.value });
+            else updateDraft('description', event.target.value);
+          },
         }),
       ),
       h(
         'div',
         { className: 'avs-facets-head' },
-        h('div', null, h('span', { className: 'avs-field-label' }, t('assetFacets')), h('span', { className: 'avs-hint' }, ' · ' + tr(t, 'facetCount', { n: draft.facets.length, max: 30 }))),
+        h(
+          'div',
+          null,
+          h('span', { className: 'avs-field-label' }, t('assetFacets')),
+          h('span', { className: 'avs-hint' }, ' · ' + tr(t, 'facetCount', { n: draft.facets.length, max: 30 })),
+        ),
         h(
           'div',
           { className: 'avs-facets-actions' },
@@ -9418,40 +10688,95 @@ function AssetEditorModal({ t, asset, showToast, onClose, onSaved, onDeleted }) 
         ? h(
             'div',
             { className: 'avs-facet-rows' },
-            draft.facets.map((facet, index) =>
-              h(
+            draft.facets.map((facet, index) => {
+              const key = facetKey(facet, index);
+              const value = activeVariant ? (activeVariant.facetValues && activeVariant.facetValues[key] !== undefined ? activeVariant.facetValues[key] : '') : facet.value;
+              return h(
                 'div',
-                { key: facet.key + ':' + index, className: 'avs-facet-row' },
+                { key: key + ':' + index, className: 'avs-facet-row' },
                 h('input', {
                   className: 'avs-input avs-facet-label',
                   value: facet.label,
                   maxLength: 2000,
                   placeholder: t('facetLabelPlaceholder'),
                   'aria-label': tr(t, 'facetLabelAria', { n: index + 1 }),
-                  onChange: (event) => updateFacet(index, 'label', event.target.value),
+                  onChange: (event) => updateFacetLabel(index, event.target.value),
                 }),
                 h('textarea', {
                   className: 'avs-textarea avs-facet-value',
                   rows: 1,
                   maxLength: 2000,
-                  value: facet.value,
+                  value,
                   placeholder: t('facetValuePlaceholder'),
                   'aria-label': tr(t, 'facetValueAria', { n: index + 1 }),
-                  onChange: (event) => updateFacet(index, 'value', event.target.value),
+                  onChange: (event) => {
+                    if (activeVariant) updateVariantFacet(key, event.target.value);
+                    else updateDefaultFacetValue(index, event.target.value);
+                  },
                 }),
                 h(IconBtn, { name: 'trash', label: tr(t, 'facetRemoveAria', { n: index + 1 }), tone: 'danger', onClick: () => removeFacet(index), disabled: saving }),
-              ),
-            ),
+              );
+            }),
           )
         : h('div', { className: 'avs-hint' }, t('assetFacetsEmpty')),
       h(
-        Field,
-        { id: 'avs-asset-status', label: t('assetStatus'), hint: t('assetStatusHint') },
+        'div',
+        { className: 'avs-config-refs' },
         h(
-          'select',
-          { id: 'avs-asset-status', className: 'avs-select', value: draft.status, onChange: (event) => updateDraft('status', event.target.value) },
-          ['ready', 'draft', 'archived'].map((entry) => h('option', { key: entry, value: entry }, assetStatusLabel(t, entry))),
+          'div',
+          { className: 'avs-config-refs-head' },
+          h('strong', null, t('configRefsTitle')),
+          h('span', { className: 'avs-hint' }, tr(t, 'configRefsCount', { n: activeRefs.length })),
+          activeVariant
+            ? null
+            : h(
+                Badge,
+                { tone: draft.defaultReferenceImageMediaIdsManual ? 'brand' : 'idle' },
+                draft.defaultReferenceImageMediaIdsManual ? t('configRefsManual') : t('configRefsFollow'),
+              ),
+          !activeVariant && draft.defaultReferenceImageMediaIdsManual
+            ? h(Btn, { size: 'sm', variant: 'ghost', icon: 'undo', onClick: restoreDefaultFollow, disabled: saving }, t('configRefsRestoreFollow'))
+            : null,
         ),
+        h(
+          'p',
+          { className: 'avs-hint' },
+          activeVariant
+            ? t('configRefsVariantHint')
+            : draft.defaultReferenceImageMediaIdsManual
+              ? t('configRefsManualHint')
+              : tr(t, 'configRefsFollowHint', { n: activeRefs.length }),
+        ),
+        images.length
+          ? h(
+              'div',
+              { className: 'avs-config-ref-list' },
+              images.map((media) => {
+                const order = activeRefs.indexOf(media.id);
+                const checked = order !== -1;
+                return h(
+                  'label',
+                  { key: media.id, className: 'avs-config-ref' + (checked ? ' is-checked' : ''), 'data-ref-media': media.id },
+                  h('input', {
+                    type: 'checkbox',
+                    checked,
+                    'aria-label': tr(t, 'configRefsItemAria', { name: media.originalName || media.role || media.id }),
+                    onChange: () => toggleConfigReference(media.id),
+                  }),
+                  media.url
+                    ? h('img', { className: 'avs-config-ref-thumb', src: media.url, alt: '', loading: 'lazy' })
+                    : h('span', { className: 'avs-config-ref-thumb is-empty' }, h(Glyph, { name: 'image', size: 14 })),
+                  h(
+                    'span',
+                    { className: 'avs-config-ref-copy' },
+                    h('span', { className: 'avs-config-ref-name' }, media.originalName || media.role || media.id),
+                    media.role ? h('span', { className: 'avs-hint' }, media.role) : null,
+                  ),
+                  checked ? h('span', { className: 'avs-config-ref-order', title: t('configRefsOrderHint') }, String(order + 1)) : null,
+                );
+              }),
+            )
+          : h('div', { className: 'avs-hint avs-config-refs-empty' }, t('configRefsNoImages')),
       ),
     ),
     h(
@@ -9512,8 +10837,6 @@ function AssetEditorModal({ t, asset, showToast, onClose, onSaved, onDeleted }) 
                 t,
                 media,
                 expanded: expandedMediaId === media.id,
-                // Serialise media mutations: while any media request or text save is
-                // in flight, disable the other media actions to avoid stale-revision races.
                 busy: mediaBusyId !== null || uploading !== null || saving,
                 deleteBusy: deleteBusyId === media.id,
                 onToggleExpand: () => setExpandedMediaId((previous) => (previous === media.id ? null : media.id)),
@@ -9584,6 +10907,55 @@ function AssetEditorModal({ t, asset, showToast, onClose, onSaved, onDeleted }) 
               dirty ? h('span', { className: 'avs-hint' }, t('assetDeleteDirtyHint')) : null,
             ),
     ),
+    renameState
+      ? h(
+          Modal,
+          {
+            title: t('variantRenameTitle'),
+            size: 'md',
+            closeLabel: t('close'),
+            onClose: () => setRenameState(null),
+            footer: [
+              h(Btn, { key: 'cancel', onClick: () => setRenameState(null) }, t('cancel')),
+              h(Btn, { key: 'save', variant: 'primary', icon: 'check', onClick: submitRename }, t('variantRenameSave')),
+            ],
+          },
+          h(
+            Field,
+            { id: 'avs-variant-rename-input', label: t('variantName'), hint: t('variantNameHint') },
+            h('input', {
+              id: 'avs-variant-rename-input',
+              className: 'avs-input',
+              value: renameState.value,
+              maxLength: AVS_MAX_VARIANT_NAME,
+              placeholder: t('variantNamePlaceholder'),
+              onChange: (event) => setRenameState(Object.assign({}, renameState, { value: event.target.value, error: '' })),
+              onKeyDown: (event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  submitRename();
+                }
+              },
+            }),
+          ),
+          renameState.error ? h('div', { className: 'avs-form-error', role: 'alert' }, h(Glyph, { name: 'warning', size: 14 }), renameState.error) : null,
+        )
+      : null,
+    deleteVariantTarget
+      ? h(ConfirmDialog, {
+          title: t('variantDeleteTitle'),
+          danger: true,
+          confirmLabel: t('variantDeleteConfirm'),
+          cancelLabel: t('cancel'),
+          closeLabel: t('close'),
+          onCancel: () => setDeleteVariantTarget(null),
+          onConfirm: confirmDeleteVariant,
+          message: [
+            h('p', { key: 'a' }, tr(t, 'variantDeleteMessage', { name: (draft.variants.find((variant) => variant.id === deleteVariantTarget) || {}).name || t('variantDefault') })),
+            h('p', { key: 'b', className: 'avs-hint' }, t('variantDeleteDraftHint')),
+          ],
+        })
+      : null,
     closeConfirm
       ? h(
           Modal,
@@ -9649,12 +11021,91 @@ function AssetEditorModal({ t, asset, showToast, onClose, onSaved, onDeleted }) 
   );
 }
 
+function TagManagerModal({ t, catalog, onClose, onRemove }) {
+  const [confirmTag, setConfirmTag] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const list = Array.isArray(catalog) ? catalog : [];
+
+  const submit = async () => {
+    if (!confirmTag || busy) return;
+    setBusy(true);
+    setError('');
+    const result = await onRemove(confirmTag.name);
+    setBusy(false);
+    if (result && result.ok) setConfirmTag(null);
+    else setError((result && result.error) || t('tagDeleteFailedGeneric'));
+  };
+
+  return h(
+    Modal,
+    {
+      title: t('tagManagerTitle'),
+      subtitle: t('tagManagerSubtitle'),
+      size: 'md',
+      closeLabel: t('close'),
+      onClose,
+      onRequestClose: busy ? () => {} : onClose,
+      footer: h(Btn, { variant: 'primary', onClick: onClose }, t('close')),
+    },
+    error && !confirmTag ? h('div', { className: 'avs-form-error', role: 'alert' }, h(Glyph, { name: 'warning', size: 14 }), error) : null,
+    list.length
+      ? h(
+          'div',
+          { className: 'avs-tagmanager-list' },
+          list.map((entry) =>
+            h(
+              'div',
+              { key: tagKey(entry.name), className: 'avs-tagmanager-row', 'data-tag-key': tagKey(entry.name) },
+              h('span', { className: 'avs-tagmanager-name' }, entry.name),
+              h('span', { className: 'avs-hint' }, tr(t, 'tagManagerCount', { n: entry.count })),
+              h(IconBtn, {
+                name: 'trash',
+                tone: 'danger',
+                label: tr(t, 'tagDeleteAria', { name: entry.name }),
+                onClick: () => {
+                  setError('');
+                  setConfirmTag({ name: entry.name, count: entry.count });
+                },
+              }),
+            ),
+          ),
+        )
+      : h('div', { className: 'avs-hint' }, t('tagManagerEmpty')),
+    confirmTag
+      ? h(ConfirmDialog, {
+          title: tr(t, 'tagDeleteTitle', { name: confirmTag.name }),
+          danger: true,
+          busy,
+          error,
+          confirmLabel: busy ? t('deleting') : t('tagDeleteConfirm'),
+          cancelLabel: t('cancel'),
+          closeLabel: t('close'),
+          onCancel: () => {
+            if (!busy) {
+              setConfirmTag(null);
+              setError('');
+            }
+          },
+          onConfirm: () => void submit(),
+          message: [
+            h('p', { key: 'a' }, tr(t, 'tagDeleteMessage', { name: confirmTag.name, n: confirmTag.count })),
+            h('p', { key: 'b', className: 'avs-hint' }, t('tagDeleteHint')),
+          ],
+        })
+      : null,
+  );
+}
+
 function AssetsTab({ t, showToast, onCountChange }) {
   const [assets, setAssets] = useState([]);
   const [phase, setPhase] = useState('loading');
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [kindFilter, setKindFilter] = useState('all');
+  const [selectedTags, setSelectedTags] = useState([]);
+  const [tagCatalog, setTagCatalog] = useState([]);
+  const [tagManagerOpen, setTagManagerOpen] = useState(false);
   const [view, setView] = useState('grid');
   const [createOpen, setCreateOpen] = useState(false);
   const [editorId, setEditorId] = useState(null);
@@ -9662,14 +11113,28 @@ function AssetsTab({ t, showToast, onCountChange }) {
   const countRef = useRef(null);
   countRef.current = onCountChange;
 
+  const refreshTagCatalog = useCallback(async (fallbackAssets) => {
+    try {
+      const result = await api.tags();
+      if (mountedRef.current && result && Array.isArray(result.tags)) {
+        setTagCatalog(normalizeTagCatalog(result.tags));
+        return;
+      }
+    } catch {
+      /* older hosts may not expose /tags; derive from the asset list */
+    }
+    if (mountedRef.current) setTagCatalog(tagCatalogFromAssets(fallbackAssets || []));
+  }, []);
+
   const load = useCallback(async (silent) => {
     if (!silent) setPhase('loading');
     setError('');
     try {
-      const result = await api.assets();
+      const [assetsResult, tagsResult] = await Promise.all([api.assets(), api.tags().catch(() => null)]);
       if (!mountedRef.current) return;
-      const list = result && Array.isArray(result.assets) ? result.assets : [];
+      const list = (assetsResult && Array.isArray(assetsResult.assets) ? assetsResult.assets : []).map(normalizeAsset);
       setAssets(list);
+      setTagCatalog(tagsResult && Array.isArray(tagsResult.tags) ? normalizeTagCatalog(tagsResult.tags) : tagCatalogFromAssets(list));
       if (countRef.current) countRef.current(list.length);
       setPhase('ready');
     } catch (failure) {
@@ -9687,6 +11152,16 @@ function AssetsTab({ t, showToast, onCountChange }) {
     };
   }, [load]);
 
+  useEffect(() => {
+    // Selected tags that disappeared from the global catalog (deleted or renamed
+    // elsewhere) drop out of the filter state automatically.
+    setSelectedTags((previous) => {
+      const known = new Set(tagCatalog.map((entry) => tagKey(entry.name)));
+      const next = previous.filter((entry) => known.has(tagKey(entry)));
+      return next.length === previous.length ? previous : next;
+    });
+  }, [tagCatalog]);
+
   const kindCounts = useMemo(() => {
     const counts = { all: assets.length };
     for (const kind of AVS_ASSET_KINDS) counts[kind] = 0;
@@ -9694,44 +11169,92 @@ function AssetsTab({ t, showToast, onCountChange }) {
     return counts;
   }, [assets]);
 
+  const selectedKeys = useMemo(() => selectedTags.map((entry) => tagKey(entry)), [selectedTags]);
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return assets
       .filter((asset) => kindFilter === 'all' || asset.kind === kindFilter)
+      .filter((asset) => {
+        if (!selectedKeys.length) return true;
+        const keys = new Set(normalizeTagList(asset.tags).map((tag) => tagKey(tag)));
+        return selectedKeys.every((key) => keys.has(key));
+      })
       .filter((asset) => {
         if (!needle) return true;
         const haystack = [asset.name || '', ...(asset.aliases || []), asset.summary || '', asset.description || '', ...(asset.tags || [])].join('\n').toLowerCase();
         return haystack.indexOf(needle) !== -1;
       })
       .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
-  }, [assets, kindFilter, query]);
+  }, [assets, kindFilter, query, selectedKeys]);
+
+  const hasActiveFilters = Boolean(query.trim()) || kindFilter !== 'all' || selectedTags.length > 0;
+  const clearFilters = () => {
+    setQuery('');
+    setKindFilter('all');
+    setSelectedTags([]);
+  };
+
+  const toggleTag = (name) => {
+    const key = tagKey(name);
+    setSelectedTags((previous) => (previous.some((entry) => tagKey(entry) === key) ? previous.filter((entry) => tagKey(entry) !== key) : previous.concat([name])));
+  };
 
   const handleCreated = (asset) => {
     setCreateOpen(false);
-    setAssets((previous) => (previous.some((entry) => entry.id === asset.id) ? previous.map((entry) => (entry.id === asset.id ? asset : entry)) : previous.concat([asset])));
-    if (countRef.current) countRef.current(assets.length + 1);
+    setAssets((previous) => {
+      const next = previous.some((entry) => entry.id === asset.id) ? previous.map((entry) => (entry.id === asset.id ? asset : entry)) : previous.concat([asset]);
+      void refreshTagCatalog(next);
+      if (countRef.current) countRef.current(next.length);
+      return next;
+    });
     setEditorId(asset.id);
     showToast(t('assetCreatedToast'));
   };
 
-  const handleSaved = useCallback((updated) => {
-    setAssets((previous) => {
-      const exists = previous.some((entry) => entry.id === updated.id);
-      return exists ? previous.map((entry) => (entry.id === updated.id ? updated : entry)) : previous.concat([updated]);
-    });
-  }, []);
-
-  const handleDeleted = useCallback(
-    (assetId) => {
+  const handleSaved = useCallback(
+    (updated) => {
       setAssets((previous) => {
-        const next = previous.filter((entry) => entry.id !== assetId);
-        if (countRef.current) countRef.current(next.length);
+        const exists = previous.some((entry) => entry.id === updated.id);
+        const next = exists ? previous.map((entry) => (entry.id === updated.id ? updated : entry)) : previous.concat([updated]);
+        void refreshTagCatalog(next);
         return next;
       });
-      setEditorId(null);
     },
-    [],
+    [refreshTagCatalog],
   );
+
+  const handleDeleted = useCallback((assetId) => {
+    setAssets((previous) => {
+      const next = previous.filter((entry) => entry.id !== assetId);
+      void refreshTagCatalog(next);
+      if (countRef.current) countRef.current(next.length);
+      return next;
+    });
+    setEditorId(null);
+  }, [refreshTagCatalog]);
+
+  const handleRemoveTag = useCallback(async (name) => {
+    try {
+      const result = await api.removeTag(name);
+      if (!mountedRef.current) return { ok: true };
+      const removedName = result && result.tag ? result.tag : name;
+      const removedFrom = result && Number.isFinite(Number(result.removedFrom)) ? Number(result.removedFrom) : 0;
+      const nextAssets = result && Array.isArray(result.assets) ? result.assets.map(normalizeAsset) : null;
+      if (nextAssets) {
+        setAssets(nextAssets);
+        if (countRef.current) countRef.current(nextAssets.length);
+        setTagCatalog(tagCatalogFromAssets(nextAssets));
+        void refreshTagCatalog(nextAssets);
+      } else {
+        await load(true);
+      }
+      setSelectedTags((previous) => previous.filter((entry) => tagKey(entry) !== tagKey(removedName)));
+      showToast(tr(t, 'tagRemovedToast', { n: removedFrom, name: removedName }));
+      return { ok: true };
+    } catch (failure) {
+      return { ok: false, error: formatApiError(failure) };
+    }
+  }, [load, refreshTagCatalog, showToast, t]);
 
   const editorAsset = editorId ? assets.find((entry) => entry.id === editorId) || null : null;
 
@@ -9786,10 +11309,23 @@ function AssetsTab({ t, showToast, onCountChange }) {
         h(
           'div',
           { className: 'avs-toolbar-right' },
+          hasActiveFilters ? h(Btn, { size: 'sm', variant: 'ghost', icon: 'close', onClick: clearFilters }, t('clearFilters')) : null,
           h('span', { className: 'avs-toolbar-count' }, tr(t, 'assetFilterCount', { n: filtered.length, total: assets.length })),
           h(IconBtn, { name: 'grid', label: t('viewGrid'), onClick: () => setView('grid'), className: view === 'grid' ? 'is-active' : '' }),
           h(IconBtn, { name: 'list', label: t('viewList'), onClick: () => setView('list'), className: view === 'list' ? 'is-active' : '' }),
         ),
+      ),
+      h(
+        'div',
+        { key: 'tagbar', className: 'avs-tagbar-row' },
+        h(TagFilterBar, {
+          t,
+          catalog: tagCatalog,
+          selected: selectedTags,
+          onToggle: toggleTag,
+          onClear: () => setSelectedTags([]),
+          onManage: () => setTagManagerOpen(true),
+        }),
       ),
       error
         ? h(
@@ -9826,13 +11362,12 @@ function AssetsTab({ t, showToast, onCountChange }) {
             'div',
             { key: 'empty', className: 'avs-asset-empty' },
             h(EmptyState, {
-              icon: query.trim() || kindFilter !== 'all' ? 'search' : 'layers',
-              title: query.trim() || kindFilter !== 'all' ? t('assetsNoMatchTitle') : t('assetsEmptyTitle'),
-              hint: query.trim() || kindFilter !== 'all' ? t('assetsNoMatchHint') : t('assetsEmptyHint'),
-              action:
-                query.trim() || kindFilter !== 'all'
-                  ? h(Btn, { icon: 'refresh', onClick: () => { setQuery(''); setKindFilter('all'); } }, t('clearFilters'))
-                  : h(Btn, { variant: 'primary', icon: 'plus', onClick: () => setCreateOpen(true) }, t('newAsset')),
+              icon: hasActiveFilters ? 'search' : 'layers',
+              title: hasActiveFilters ? t('assetsNoMatchTitle') : t('assetsEmptyTitle'),
+              hint: hasActiveFilters ? t('assetsNoMatchHint') : t('assetsEmptyHint'),
+              action: hasActiveFilters
+                ? h(Btn, { icon: 'refresh', onClick: clearFilters }, t('clearFilters'))
+                : h(Btn, { variant: 'primary', icon: 'plus', onClick: () => setCreateOpen(true) }, t('newAsset')),
             }),
           ),
     ];
@@ -9860,11 +11395,13 @@ function AssetsTab({ t, showToast, onCountChange }) {
     ),
     body,
     createOpen ? h(CreateAssetModal, { t, initialKind: kindFilter === 'all' ? 'character' : kindFilter, onClose: () => setCreateOpen(false), onCreated: handleCreated }) : null,
+    tagManagerOpen ? h(TagManagerModal, { t, catalog: tagCatalog, onClose: () => setTagManagerOpen(false), onRemove: handleRemoveTag }) : null,
     editorAsset
       ? h(AssetEditorModal, {
           key: editorAsset.id,
           t,
           asset: editorAsset,
+          tagCatalog,
           showToast,
           onClose: () => setEditorId(null),
           onSaved: handleSaved,
@@ -10716,6 +12253,22 @@ return {
     assetRefCount,
     assetCover,
     indexAssets,
+    normalizeTagName,
+    tagKey,
+    normalizeTagList,
+    tagCatalogFromAssets,
+    normalizeTagCatalog,
+    effectiveDefaultReferenceImageMediaIds,
+    effectiveVariantReferenceImageMediaIds,
+    legacyPrimaryReferenceIds,
+    assetVariantList,
+    findAssetVariant,
+    resolveAssetConfig,
+    newVariantId,
+    normalizeShotAssetVariants,
+    variantUsageInfo,
+    shotAssetSelections,
+    filterAssetImageIds,
     shotStatusLabel,
     saveStatusLabel,
     isConflictError,

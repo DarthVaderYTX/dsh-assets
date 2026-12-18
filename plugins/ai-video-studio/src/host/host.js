@@ -26,7 +26,13 @@ import { createJobManager } from './jobs.js';
 import { createBreakdownService } from './breakdown.js';
 import { createDurationService } from './durations.js';
 import { createMiniMaxProvider } from './minimax.js';
-import { compileShot, safeCompileShot, validateGeneration } from './compiler.js';
+import {
+  compileShot,
+  computeInputFingerprint,
+  safeCompileShot,
+  validateGeneration,
+} from './compiler.js';
+import { hasNonDefaultVariantSelection } from './assetconfig.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PLUGIN_ROOT = path.resolve(here, '..', '..');
@@ -87,7 +93,7 @@ export function createHost(options = {}) {
     return `/ai-video-api/media/generation/${projectId}/${shotId}/${generationId}/${file}`;
   }
 
-  function toGenerationView(projectId, record, currentFingerprint, byId, active) {
+  function toGenerationView(projectId, record, stale, byId, active) {
     const files = record.files.map((file) => ({
       kind: file.kind,
       url: generationMediaUrl(projectId, record.shotId, record.id, file.file),
@@ -106,7 +112,6 @@ export function createHost(options = {}) {
         if (frame) posterUrl = generationMediaUrl(projectId, record.shotId, parent.id, frame.file);
       }
     }
-    const stale = !currentFingerprint || record.inputFingerprint !== currentFingerprint;
     return {
       id: record.id,
       shotId: record.shotId,
@@ -121,6 +126,7 @@ export function createHost(options = {}) {
       params: record.params,
       prompt: record.prompt,
       inputFingerprint: record.inputFingerprint,
+      fingerprintScheme: record.fingerprintScheme || 'legacy',
       files,
       posterUrl,
     };
@@ -137,6 +143,17 @@ export function createHost(options = {}) {
       } catch {
         current = null;
       }
+      // Legacy records (no `resolved-v1` scheme) are still compared against
+      // the old revision-based fingerprint, so upgrading alone does not mark
+      // them all stale. If the shot now selects a non-default config, legacy
+      // records are stale outright: they cannot have been generated from it.
+      let legacyCurrent = null;
+      try {
+        legacyCurrent = computeInputFingerprint({ project, shot, assetsById });
+      } catch {
+        legacyCurrent = null;
+      }
+      const legacyStaleForSelection = hasNonDefaultVariantSelection(shot);
       currentFingerprints[shot.id] = current;
       let records = [];
       try {
@@ -151,7 +168,11 @@ export function createHost(options = {}) {
         let active = record.active === true;
         if (active && seenActive.has(record.kind)) active = false;
         if (active) seenActive.add(record.kind);
-        views.push(toGenerationView(project.id, record, current, byId, active));
+        const isResolved = record.fingerprintScheme === 'resolved-v1';
+        const stale = isResolved
+          ? !current || record.inputFingerprint !== current
+          : !legacyCurrent || record.inputFingerprint !== legacyCurrent || legacyStaleForSelection;
+        views.push(toGenerationView(project.id, record, stale, byId, active));
       }
       generations[shot.id] = views;
     }
@@ -296,7 +317,7 @@ export function createHost(options = {}) {
     // allowed range is a warning (it is re-estimated before generation), not
     // a blocker; fixed shots keep the strict duration error.
     const validator = validateGeneration({ shot, compiled, engine: settings.engine, hasApiKey, preview: true });
-    return { compiled, validator };
+    return { compiled, validator, assetSelections: compiled.assetSelections };
   }
 
   async function activateGeneration(projectId, shotId, generationId, body = {}) {
@@ -432,23 +453,20 @@ export function createHost(options = {}) {
 
   async function getAsset(assetId) {
     const asset = await assets.getRaw(assetId);
-    const usage = await assets.buildUsageIndex();
-    return { asset: assets.view(asset, assets.usageOf(usage, assetId)) };
+    return { asset: await assets.viewFor(asset) };
   }
 
   async function createAsset(body) {
     return store.exclusive(async () => {
       const asset = await assets.createAsset(body);
-      const usage = await assets.buildUsageIndex();
-      return { asset: assets.view(asset, assets.usageOf(usage, asset.id)) };
+      return { asset: await assets.viewFor(asset) };
     });
   }
 
   async function patchAsset(assetId, body) {
     return store.exclusive(async () => {
       const asset = await assets.patchAsset(assetId, body);
-      const usage = await assets.buildUsageIndex();
-      return { asset: assets.view(asset, assets.usageOf(usage, asset.id)) };
+      return { asset: await assets.viewFor(asset) };
     });
   }
 
@@ -459,8 +477,7 @@ export function createHost(options = {}) {
   async function addMedia(assetId, { mediaKind, filename, role, caption, requestedPrimary, buffer }) {
     return store.exclusive(async () => {
       const result = await assets.addMedia(assetId, { mediaKind, filename, role, caption, requestedPrimary, buffer });
-      const usage = await assets.buildUsageIndex();
-      const assetView = assets.view(result.asset, assets.usageOf(usage, assetId));
+      const assetView = await assets.viewFor(result.asset);
       const mediaView = assetView.media.find((item) => item.id === result.media.id) || { ...result.media };
       return { asset: assetView, media: mediaView };
     });
@@ -469,8 +486,7 @@ export function createHost(options = {}) {
   async function patchMedia(assetId, mediaId, body) {
     return store.exclusive(async () => {
       const asset = await assets.patchMedia(assetId, mediaId, body);
-      const usage = await assets.buildUsageIndex();
-      return { asset: assets.view(asset, assets.usageOf(usage, assetId)) };
+      return { asset: await assets.viewFor(asset) };
     });
   }
 
@@ -500,9 +516,19 @@ export function createHost(options = {}) {
         }
         throw error;
       }
-      const usage = await assets.buildUsageIndex();
-      return { asset: assets.view(asset, assets.usageOf(usage, assetId)) };
+      return { asset: await assets.viewFor(asset) };
     });
+  }
+
+  /* ── M1.6: tags ────────────────────────────────────────────────────── */
+
+  async function listTags() {
+    return assets.listTags();
+  }
+
+  async function removeTag(body) {
+    if (!isPlainObject(body)) throw badRequest('请求体必须是 JSON 对象。');
+    return store.exclusive(() => assets.removeTag(body));
   }
 
   /**
@@ -662,6 +688,8 @@ export function createHost(options = {}) {
     addMedia,
     patchMedia,
     deleteMedia,
+    listTags,
+    removeTag,
     assetMediaForServing,
     generationMediaForServing,
     engineState,

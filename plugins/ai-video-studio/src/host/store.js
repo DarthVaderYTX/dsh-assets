@@ -229,10 +229,16 @@ export function createStore({ workspace, now = () => new Date(), env = process.e
     if (!raw || typeof raw !== 'object') return null;
     // M1.5: legacy shots without `durationMode` read back as `fixed` so old
     // projects keep their M1 behavior without a migration write.
+    // M1.6: legacy shots without `assetVariants` read back as `{}` (default
+    // config for every bound asset); only non-default string selections are kept.
     const shots = Array.isArray(raw.shots)
       ? raw.shots.map((shot) =>
           shot && typeof shot === 'object' && !Array.isArray(shot)
-            ? { ...shot, durationMode: shot.durationMode === 'auto' ? 'auto' : 'fixed' }
+            ? {
+                ...shot,
+                durationMode: shot.durationMode === 'auto' ? 'auto' : 'fixed',
+                assetVariants: normalizeShotAssetVariants(shot.assetVariants),
+              }
             : shot,
         )
       : [];
@@ -248,6 +254,17 @@ export function createStore({ workspace, now = () => new Date(), env = process.e
       createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : nowIso(),
       updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : nowIso(),
     };
+  }
+
+  function normalizeShotAssetVariants(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    const out = {};
+    for (const [assetId, variantId] of Object.entries(raw)) {
+      if (typeof assetId !== 'string' || !assetId) continue;
+      if (typeof variantId !== 'string' || !variantId || variantId === 'default') continue;
+      out[assetId] = variantId;
+    }
+    return out;
   }
 
   async function readProject(projectId) {
@@ -411,6 +428,10 @@ export function createStore({ workspace, now = () => new Date(), env = process.e
       mode: raw.mode === 'direct' ? 'direct' : 'keyframe',
       active: Boolean(raw.active),
       inputFingerprint: typeof raw.inputFingerprint === 'string' ? raw.inputFingerprint : '',
+      // M1.6: records written before the resolved content fingerprint have no
+      // scheme; they keep the legacy revision-based comparison.
+      fingerprintScheme:
+        typeof raw.fingerprintScheme === 'string' && raw.fingerprintScheme ? raw.fingerprintScheme : 'legacy',
       provider: typeof raw.provider === 'string' ? raw.provider : 'minimax',
       model: typeof raw.model === 'string' ? raw.model : '',
       params: raw.params && typeof raw.params === 'object' && !Array.isArray(raw.params) ? raw.params : {},

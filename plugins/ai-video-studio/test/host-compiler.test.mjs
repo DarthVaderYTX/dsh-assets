@@ -5,12 +5,15 @@ import {
   makeSettings,
   makeShot,
   makeAsset,
+  makeProject,
   makeImageMedia,
   makeCompilerFixture,
 } from './host-harness.mjs';
 import {
   compileShot,
   computeInputFingerprint,
+  computeResolvedInputFingerprint,
+  FINGERPRINT_SCHEME,
   validateGeneration,
   buildDurationCreativeText,
   DURATION_CREATIVE_MAX_CHARS,
@@ -236,67 +239,435 @@ test('compiler: missing and archived assets and dialogue speaker handling', () =
 
 /* ── fingerprint ─────────────────────────────────────────────────────── */
 
-test('compiler: inputFingerprint is sensitive to content/assets and ignores titles/models/revision', () => {
+test('compiler: legacy revision fingerprint compatibility (computeInputFingerprint)', () => {
   const { project, shot, assetsById, settings, char, styleAsset } = makeCompilerFixture();
   const compiled = compileShot({ project, shot, assetsById, settings });
-  const fp = compiled.inputFingerprint;
-  assert.match(fp, /^[0-9a-f]{64}$/);
-  assert.equal(computeInputFingerprint({ project, shot, assetsById }), fp);
+  // Legacy function is unchanged; it is kept for old generation records that
+  // have no fingerprintScheme (and for compatibility checks).
+  const legacy = computeInputFingerprint({ project, shot, assetsById });
+  assert.match(legacy, /^[0-9a-f]{64}$/);
+  assert.notEqual(legacy, compiled.inputFingerprint, 'new compilations use the resolved-v1 fingerprint');
 
   const fpWith = ({ project: p = project, shot: s = shot, assets: a = assetsById } = {}) =>
     computeInputFingerprint({ project: p, shot: s, assetsById: a });
   const changed = (overrides) => fpWith({ shot: { ...shot, ...overrides } });
 
   // Insensitive: title, project revision, model/settings, dialogue ids, shot timestamps.
-  assert.equal(fpWith({ project: { ...project, title: '完全不同的标题' } }), fp);
-  assert.equal(fpWith({ project: { ...project, revision: 42, updatedAt: '2030-01-01T00:00:00.000Z' } }), fp);
-  assert.equal(fpWith({ shot: { ...shot, title: '改标题', createdAt: '2030-01-01T00:00:00.000Z', updatedAt: '2030-01-01T00:00:00.000Z' } }), fp);
-  assert.equal(fpWith({ shot: { ...shot, dialogue: [{ id: 'dlg_other', speakerId: char.id, text: '都结束了。', delivery: '低声' }] } }), fp);
+  assert.equal(fpWith({ project: { ...project, title: '完全不同的标题' } }), legacy);
+  assert.equal(fpWith({ project: { ...project, revision: 42, updatedAt: '2030-01-01T00:00:00.000Z' } }), legacy);
+  assert.equal(fpWith({ shot: { ...shot, title: '改标题', createdAt: '2030-01-01T00:00:00.000Z', updatedAt: '2030-01-01T00:00:00.000Z' } }), legacy);
+  assert.equal(fpWith({ shot: { ...shot, dialogue: [{ id: 'dlg_other', speakerId: char.id, text: '都结束了。', delivery: '低声' }] } }), legacy);
   assert.equal(
     computeInputFingerprint({ project, shot, assetsById, settings: makeSettings({ videoModel: 'MiniMax-H3-Max', imageModel: 'image-01' }) }),
-    fp,
+    legacy,
   );
 
   // Sensitive: shot content, bindings, dialogue, mode, reference selection.
+  assert.notEqual(changed({ description: '林夏剪短头发，穿红色雨衣，把信点燃。' }), legacy);
+  assert.notEqual(changed({ camera: '特写' }), legacy);
+  assert.notEqual(changed({ plannedDurationSec: 8 }), legacy);
+  assert.notEqual(changed({ generationMode: 'direct' }), legacy);
+  assert.notEqual(changed({ referenceMediaIds: [] }), legacy);
+  assert.notEqual(changed({ referenceMediaIds: ['med_scene_primary'] }), legacy);
+  assert.notEqual(changed({ sceneId: null }), legacy);
+  assert.notEqual(changed({ propIds: [] }), legacy);
+  assert.notEqual(changed({ extraAssetIds: [styleAsset.id] }), legacy);
+  assert.notEqual(changed({ characterIds: [] }), legacy);
+  assert.notEqual(changed({ dialogue: [{ id: 'dlg_1', speakerId: char.id, text: '换一句台词。', delivery: '低声' }] }), legacy);
+  assert.notEqual(changed({ dialogue: [{ id: 'dlg_1', speakerId: null, text: '都结束了。', delivery: '低声' }] }), legacy);
+  assert.equal(changed({ durationMode: 'auto' }), legacy, 'durationMode was never part of the legacy fingerprint');
+
+  // Legacy semantics: project aspect/style and the bound asset revision both
+  // affect the old fingerprint (tags/config edits bump the revision).
+  assert.notEqual(fpWith({ project: { ...project, aspectRatio: '9:16' } }), legacy);
+  assert.notEqual(fpWith({ project: { ...project, style: '暖色胶片感' } }), legacy);
+  const bumped = new Map(assetsById);
+  bumped.set(char.id, { ...char, revision: char.revision + 1 });
+  assert.notEqual(fpWith({ assets: bumped }), legacy);
+  const retagged = new Map(assetsById);
+  retagged.set(char.id, { ...char, tags: ['新标签'] });
+  assert.equal(fpWith({ assets: retagged }), legacy, 'legacy fingerprint only sees the asset revision, not tags directly');
+  const rekinded = new Map(assetsById);
+  rekinded.set(char.id, { ...char, kind: 'other' });
+  assert.notEqual(fpWith({ assets: rekinded }), legacy);
+  const missing = new Map(assetsById);
+  missing.delete(char.id);
+  assert.notEqual(fpWith({ assets: missing }), legacy);
+});
+
+test('compiler: resolved content fingerprint (resolved-v1) covers only prompt content', () => {
+  const { project, shot, assetsById, settings, char, styleAsset } = makeCompilerFixture();
+  const compiled = compileShot({ project, shot, assetsById, settings });
+  assert.equal(FINGERPRINT_SCHEME, 'resolved-v1');
+  assert.equal(compiled.fingerprintScheme, 'resolved-v1');
+  const fp = compiled.inputFingerprint;
+  assert.match(fp, /^[0-9a-f]{64}$/);
+  assert.equal(computeResolvedInputFingerprint({ project, shot, assetsById }), fp);
+
+  const fpWith = ({ project: p = project, shot: s = shot, assets: a = assetsById } = {}) =>
+    computeResolvedInputFingerprint({ project: p, shot: s, assetsById: a });
+  const changed = (overrides) => fpWith({ shot: { ...shot, ...overrides } });
+  const charWith = (overrides) => {
+    const map = new Map(assetsById);
+    map.set(char.id, { ...char, ...overrides });
+    return map;
+  };
+
+  // Insensitive: titles, revisions, timestamps, model/settings, dialogue ids, durationMode.
+  assert.equal(fpWith({ project: { ...project, title: '完全不同的标题', revision: 42, updatedAt: '2030-01-01T00:00:00.000Z' } }), fp);
+  assert.equal(fpWith({ shot: { ...shot, title: '改标题', createdAt: '2030-01-01T00:00:00.000Z', updatedAt: '2030-01-01T00:00:00.000Z' } }), fp);
+  assert.equal(fpWith({ shot: { ...shot, dialogue: [{ id: 'dlg_other', speakerId: char.id, text: '都结束了。', delivery: '低声' }] } }), fp);
+  const otherSettings = makeSettings({ videoModel: 'MiniMax-H3-Max', imageModel: 'image-01' });
+  assert.equal(compileShot({ project, shot, assetsById, settings: otherSettings }).inputFingerprint, fp, 'model/settings are not content');
+  assert.equal(changed({ durationMode: 'auto' }), fp);
+
+  // Insensitive: tags, aliases, summary, status, asset revision/updatedAt — none
+  // of them reach the prompt.
+  assert.equal(
+    fpWith({ assets: charWith({ tags: ['主角', '雨夜'], aliases: ['新别名'], summary: '新概要', status: 'archived', revision: 99, updatedAt: '2030-01-01T00:00:00.000Z' }) }),
+    fp,
+  );
+  // Insensitive: unselected variants (added or edited) and selected config's name.
+  const rainVariant = {
+    id: 'var_rain',
+    name: '雨夜红雨衣',
+    description: '林夏剪短头发，穿红色雨衣。',
+    facetValues: { appearance: '黑色短发', costume: '红色雨衣', voice: '' },
+    referenceImageMediaIds: ['med_char_secondary'],
+  };
+  const unusedVariant = {
+    id: 'var_unused',
+    name: '未选配置',
+    description: '完全不同的未选配置描述',
+    facetValues: { appearance: '金色长发', costume: '白色衬衫', voice: '高亢' },
+    referenceImageMediaIds: ['med_char_secondary'],
+  };
+  assert.equal(fpWith({ assets: charWith({ variants: [unusedVariant] }) }), fp, 'adding an unselected variant does not change content');
+  const withRain = charWith({ variants: [rainVariant] });
+  const rainShot = { ...shot, assetVariants: { [char.id]: 'var_rain' } };
+  const rainFp = fpWith({ shot: rainShot, assets: withRain });
+  assert.notEqual(rainFp, fp, 'selecting a config with different resolved content changes the fingerprint');
+  assert.equal(fpWith({ assets: charWith({ variants: [rainVariant, unusedVariant] }) }), fp, 'editing an unselected variant stays insensitive');
+  assert.equal(fpWith({ shot: rainShot, assets: charWith({ variants: [rainVariant, { ...unusedVariant, description: '又改了一次' }] }) }), rainFp);
+  assert.equal(
+    fpWith({ shot: rainShot, assets: charWith({ variants: [{ ...rainVariant, name: '完全不同的配置名' }] }) }),
+    rainFp,
+    'config name is metadata, not prompt content',
+  );
+  // Insensitive: non-referenced media metadata; insensitive: trailing whitespace trimmed by the prompt.
+  assert.equal(
+    fpWith({
+      assets: charWith({
+        media: char.media.map((item) => (item.id === 'med_char_secondary' ? { ...item, role: '换角色', caption: '换说明' } : item)),
+      }),
+    }),
+    fp,
+    'unreferenced image metadata is not prompt content',
+  );
+  assert.equal(changed({ description: `${shot.description}   ` }), fp, 'prompt trims description');
+  const noDialogue = { ...shot, dialogue: [] };
+  assert.equal(
+    fpWith({ shot: { ...noDialogue, dialogue: [{ id: 'dlg_x', speakerId: char.id, text: '   ', delivery: '低声' }] } }),
+    fpWith({ shot: noDialogue }),
+    'blank dialogue text is not printed into the prompt',
+  );
+  // Insensitive: empty facet values/labels are not printed.
+  assert.equal(
+    fpWith({ assets: charWith({ facets: char.facets.map((f) => (f.key === 'voice' ? { ...f, label: '语气', value: '   ' } : f)) }) }),
+    fp,
+    'empty facet values are not prompt content',
+  );
+  // Insensitive: a config with identical resolved content under a different id/name.
+  const sameAsDefault = {
+    id: 'var_same',
+    name: '另一个名字',
+    description: char.description,
+    facetValues: { appearance: '黑色长发', costume: '蓝色风衣', voice: '' },
+    referenceImageMediaIds: ['med_char_primary'],
+  };
+  assert.equal(
+    fpWith({ shot: { ...shot, assetVariants: { [char.id]: 'var_same' } }, assets: charWith({ variants: [sameAsDefault] }) }),
+    fp,
+    'two configs with identical resolved content produce the same fingerprint',
+  );
+  // Insensitive: explicit vs auto reference mode producing the same actual list.
+  const autoRefIds = compiled.references.map((ref) => ref.mediaId);
+  assert.deepEqual(autoRefIds, ['med_char_primary', 'med_scene_primary', 'med_style_primary', 'med_other_primary']);
+  assert.equal(fpWith({ shot: { ...shot, referenceMediaIds: autoRefIds } }), fp, 'raw reference selection mode is not part of the fingerprint');
+  // Insensitive: config reference sets when explicit references override them.
+  const explicitShot = { ...shot, referenceMediaIds: ['med_char_secondary'] };
+  const explicitFp = fpWith({ shot: explicitShot, assets: withRain });
+  assert.equal(
+    fpWith({ shot: explicitShot, assets: charWith({ variants: [{ ...rainVariant, referenceImageMediaIds: [] }] }) }),
+    explicitFp,
+    'explicit reference selection overrides config reference sets',
+  );
+
+  // Sensitive: prompt content — L1, duration, mode, bindings, dialogue speakers/text, project aspect/style.
   assert.notEqual(changed({ description: '林夏剪短头发，穿红色雨衣，把信点燃。' }), fp);
   assert.notEqual(changed({ camera: '特写' }), fp);
   assert.notEqual(changed({ plannedDurationSec: 8 }), fp);
   assert.notEqual(changed({ generationMode: 'direct' }), fp);
-  assert.notEqual(changed({ referenceMediaIds: [] }), fp);
-  assert.notEqual(changed({ referenceMediaIds: ['med_scene_primary'] }), fp);
+  assert.notEqual(fpWith({ project: { ...project, aspectRatio: '9:16' } }), fp);
+  assert.notEqual(fpWith({ project: { ...project, style: '暖色胶片感' } }), fp);
   assert.notEqual(changed({ sceneId: null }), fp);
   assert.notEqual(changed({ propIds: [] }), fp);
   assert.notEqual(changed({ extraAssetIds: [styleAsset.id] }), fp);
   assert.notEqual(changed({ characterIds: [] }), fp);
   assert.notEqual(changed({ dialogue: [{ id: 'dlg_1', speakerId: char.id, text: '换一句台词。', delivery: '低声' }] }), fp);
-  assert.notEqual(changed({ dialogue: [{ id: 'dlg_1', speakerId: null, text: '都结束了。', delivery: '低声' }] }), fp);
-
-  // M1.5: durationMode is not creative input — it never enters the prompt or
-  // the fingerprint. plannedDurationSec already does (tested above).
-  assert.equal(changed({ durationMode: 'auto' }), fp, 'durationMode does not affect the fingerprint');
-  const compiledAuto = compileShot({ project, shot: { ...shot, durationMode: 'auto' }, assetsById, settings });
-  const compiledFixed = compileShot({ project, shot: { ...shot, durationMode: 'fixed' }, assetsById, settings });
-  assert.equal(compiledAuto.inputFingerprint, compiledFixed.inputFingerprint);
-  assert.deepEqual(compiledAuto.prompts, compiledFixed.prompts);
-  assert.deepEqual(compiledAuto.layers, compiledFixed.layers);
-  assert.ok(!compiledAuto.prompts.video.includes('durationMode'));
-  assert.ok(!compiledAuto.prompts.image.includes('durationMode'));
-  assert.notEqual(changed({ plannedDurationSec: 9 }), fp, 'plannedDurationSec changing marks generations stale');
-
-  // Sensitive: project aspect ratio/style and bound asset revision.
-  assert.notEqual(fpWith({ project: { ...project, aspectRatio: '9:16' } }), fp);
-  assert.notEqual(fpWith({ project: { ...project, style: '暖色胶片感' } }), fp);
-  const bumped = new Map(assetsById);
-  bumped.set(char.id, { ...char, revision: char.revision + 1 });
-  assert.notEqual(fpWith({ assets: bumped }), fp);
-  // Asset kind is part of the fingerprint too (same id, different kind).
-  const rekinded = new Map(assetsById);
-  rekinded.set(char.id, { ...char, kind: 'other' });
-  assert.notEqual(fpWith({ assets: rekinded }), fp);
-  // Removing a bound asset changes the fingerprint.
+  assert.notEqual(changed({ dialogue: [{ id: 'dlg_1', speakerId: null, text: '都结束了。', delivery: '低声' }] }), fp, 'narration vs character speaker changes the prompt');
+  // Sensitive: binding order (L2 order and automatic reference order).
+  assert.notEqual(changed({ extraAssetIds: ['ast_other_umbrella', styleAsset.id] }), fp);
+  // Sensitive: explicit reference list/order; referenced media role/caption.
+  assert.notEqual(changed({ referenceMediaIds: [] }), fp);
+  assert.notEqual(changed({ referenceMediaIds: ['med_scene_primary'] }), fp);
+  assert.notEqual(changed({ referenceMediaIds: ['med_scene_primary', 'med_char_primary', 'med_style_primary', 'med_other_primary'] }), fp, 'reference order matters');
+  assert.notEqual(
+    fpWith({ assets: charWith({ media: char.media.map((item) => (item.id === 'med_char_primary' ? { ...item, role: '新角色', caption: '新说明' } : item)) }) }),
+    fp,
+    'referenced media role/caption are prompt content',
+  );
+  // Sensitive: resolved asset description, non-empty facet label/value, references.
+  const withLabel = charWith({ facets: char.facets.map((f) => (f.key === 'costume' ? { ...f, label: '穿着' } : f)) });
+  assert.notEqual(fpWith({ assets: withLabel }), fp, 'facet label for a non-empty value is prompt content');
+  const withDesc = charWith({ description: '换一段描述' });
+  assert.notEqual(fpWith({ assets: withDesc }), fp);
+  const withDefaultRefs = charWith({ defaultReferenceImageMediaIds: ['med_char_secondary'] });
+  const autoRefsFp = fpWith({ assets: withDefaultRefs });
+  assert.notEqual(autoRefsFp, fp, 'default config reference set changes automatic references');
+  const withManualSameRefs = charWith({ defaultReferenceImageMediaIds: ['med_char_primary'] });
+  assert.equal(fpWith({ assets: withManualSameRefs }), fp, 'manual fixation with the same effective reference is equivalent');
+  // Missing bound asset still changes the fingerprint (slot/id placeholder).
   const missing = new Map(assetsById);
   missing.delete(char.id);
   assert.notEqual(fpWith({ assets: missing }), fp);
+});
+
+test('compiler: named configs resolve L2, multi-image auto references, explicit overrides, metadata, and fallbacks', () => {
+  const { project, shot, assetsById, settings, char, scene, prop, styleAsset, otherAsset } = makeCompilerFixture();
+  const rainVariant = {
+    id: 'var_rain',
+    name: '雨夜红雨衣',
+    description: '林夏剪短头发，穿红色雨衣，站在雨夜天台。',
+    facetValues: { appearance: '黑色短发', costume: '红色雨衣', voice: '' },
+    // Duplicate raw ids must be de-duplicated by effective-set resolution.
+    referenceImageMediaIds: ['med_char_secondary', 'med_char_secondary'],
+  };
+  const fallbackVariant = {
+    id: 'var_fallback',
+    name: '回退默认参考',
+    description: '回退描述',
+    facetValues: { appearance: '黑色长发', costume: '蓝色风衣', voice: '' },
+    // no referenceImageMediaIds → falls back to the default config effective set
+  };
+  const noneVariant = {
+    id: 'var_none',
+    name: '无自动参考',
+    description: '无自动参考描述',
+    facetValues: { appearance: '黑色长发', costume: '蓝色风衣', voice: '' },
+    referenceImageMediaIds: [],
+  };
+  const assets = new Map(assetsById);
+  assets.set(char.id, { ...char, variants: [rainVariant, fallbackVariant, noneVariant] });
+  const select = (assetVariants, extra = {}) => ({ ...shot, assetVariants, ...extra });
+
+  // Default config (no selection) still uses primary-image fallback references.
+  const defaults = compileShot({ project, shot, assetsById: assets, settings });
+  assert.deepEqual(defaults.references.map((r) => r.mediaId), [
+    'med_char_primary',
+    'med_scene_primary',
+    'med_style_primary',
+    'med_other_primary',
+  ]);
+  assert.deepEqual(
+    defaults.assetSelections.map((entry) => [entry.slot, entry.assetId, entry.variantId, entry.variantName, entry.isDefault]),
+    [
+      ['character', char.id, null, '默认', true],
+      ['scene', scene.id, null, '默认', true],
+      ['prop', prop.id, null, '默认', true],
+      ['extra', styleAsset.id, null, '默认', true],
+      ['extra', otherAsset.id, null, '默认', true],
+    ],
+  );
+  assert.deepEqual(defaults.assetSelections[0].referenceImageMediaIds, ['med_char_primary']);
+  assert.equal(defaults.assetSelections[0].description, char.description);
+
+  // Selected variant: L2 uses resolved description/facets, not the defaults.
+  const rain = compileShot({ project, shot: select({ [char.id]: 'var_rain' }), assetsById: assets, settings });
+  const rainAssetsLayer = rain.layers.find((layer) => layer.id === 'assets');
+  assert.ok(rainAssetsLayer.content.includes('【角色】林夏'));
+  assert.ok(rainAssetsLayer.content.includes('描述：林夏剪短头发，穿红色雨衣，站在雨夜天台。'));
+  assert.ok(rainAssetsLayer.content.includes('外貌：黑色短发'));
+  assert.ok(rainAssetsLayer.content.includes('服装：红色雨衣'));
+  assert.ok(!rainAssetsLayer.content.includes('蓝色风衣'), 'default description/facet values are not mixed in');
+  assert.ok(!rainAssetsLayer.content.includes('25 岁'), 'default description is replaced');
+  // Config name is metadata only: never in layers/prompts, present in assetSelections.
+  assert.ok(!rain.prompts.image.includes('雨夜红雨衣'));
+  assert.ok(!rain.prompts.video.includes('雨夜红雨衣'));
+  assert.ok(!rain.layers.map((layer) => layer.content).join('\n').includes('雨夜红雨衣'));
+  assert.equal(rain.assetSelections[0].variantName, '雨夜红雨衣');
+  // L1 remains first/highest priority; dialogue still uses the asset name.
+  assert.ok(rain.prompts.image.indexOf(shot.description) < rain.prompts.image.indexOf('【角色】林夏'));
+  assert.ok(rain.prompts.image.includes('- 林夏：都结束了。（低声）'));
+  assert.deepEqual(rain.references.map((r) => r.mediaId), [
+    'med_char_secondary',
+    'med_scene_primary',
+    'med_style_primary',
+    'med_other_primary',
+  ]);
+  assert.equal(rain.references[0].assetName, '林夏');
+  assert.equal(rain.references[0].role, '表情参考');
+  assert.equal(rain.references[0].caption, '侧脸');
+  assert.deepEqual(rain.assetSelections.map((entry) => [entry.slot, entry.assetId, entry.variantId, entry.isDefault]), [
+    ['character', char.id, 'var_rain', false],
+    ['scene', scene.id, null, true],
+    ['prop', prop.id, null, true],
+    ['extra', styleAsset.id, null, true],
+    ['extra', otherAsset.id, null, true],
+  ]);
+  assert.deepEqual(rain.assetSelections[0].referenceImageMediaIds, ['med_char_secondary'], 'effective config set is deduped');
+  assert.equal(rain.assetSelections[1].variantName, '默认');
+  assert.equal(rain.assetSelections[1].referenceImageMediaIds[0], 'med_scene_primary');
+  assert.equal(rain.assetSelections[1].description, scene.description);
+
+  // Fallback variant (no referenceImageMediaIds) → default effective set (manual or primary).
+  const fallback = compileShot({ project, shot: select({ [char.id]: 'var_fallback' }), assetsById: assets, settings });
+  assert.equal(fallback.references[0].mediaId, 'med_char_primary');
+  assert.deepEqual(fallback.assetSelections[0].referenceImageMediaIds, ['med_char_primary']);
+  assert.equal(fallback.assetSelections[0].description, '回退描述');
+  assert.equal(fallback.assetSelections[0].variantId, 'var_fallback');
+
+  // Explicit empty set: this asset contributes no automatic references.
+  const none = compileShot({ project, shot: select({ [char.id]: 'var_none' }), assetsById: assets, settings });
+  assert.deepEqual(none.references.map((r) => r.mediaId), ['med_scene_primary', 'med_style_primary', 'med_other_primary']);
+  assert.deepEqual(none.assetSelections[0].referenceImageMediaIds, []);
+
+  // Manual default reference set (multi-image, in array order) is the fallback for variants without refs.
+  const manualAssets = new Map(assets);
+  manualAssets.set(char.id, {
+    ...char,
+    defaultReferenceImageMediaIds: ['med_char_secondary', 'med_char_primary'],
+    variants: [rainVariant, fallbackVariant],
+  });
+  const fallbackManual = compileShot({ project, shot: select({ [char.id]: 'var_fallback' }), assetsById: manualAssets, settings });
+  assert.deepEqual(
+    fallbackManual.references.slice(0, 2).map((r) => r.mediaId),
+    ['med_char_secondary', 'med_char_primary'],
+    'variant fallback follows the default effective set (manual, order kept)',
+  );
+  const defaultManual = compileShot({ project, shot, assetsById: manualAssets, settings });
+  assert.deepEqual(defaultManual.references.slice(0, 2).map((r) => r.mediaId), ['med_char_secondary', 'med_char_primary']);
+  assert.deepEqual(defaultManual.assetSelections[0].referenceImageMediaIds, ['med_char_secondary', 'med_char_primary']);
+
+  // Explicit referenceMediaIds override the config sets and may pick any bound-asset image.
+  const explicit = compileShot({
+    project,
+    shot: select({ [char.id]: 'var_rain' }, { referenceMediaIds: ['med_char_primary', 'med_scene_primary'] }),
+    assetsById: assets,
+    settings,
+  });
+  assert.deepEqual(explicit.references.map((r) => r.mediaId), ['med_char_primary', 'med_scene_primary']);
+  assert.ok(explicit.prompts.image.includes('描述：林夏剪短头发，穿红色雨衣'), 'L2 still uses the selected config');
+  // Config reference set is still reported as metadata, even though explicit refs override it.
+  assert.deepEqual(explicit.assetSelections[0].referenceImageMediaIds, ['med_char_secondary']);
+  const explicitEmpty = compileShot({
+    project,
+    shot: select({ [char.id]: 'var_rain' }, { referenceMediaIds: [] }),
+    assetsById: assets,
+    settings,
+  });
+  assert.deepEqual(explicitEmpty.references, []);
+  assert.ok(explicitEmpty.prompts.image.includes('参考图对应') === false);
+
+  // Missing selected variant → fallback to default + warning; metadata reflects actual default.
+  const missingVariant = compileShot({ project, shot: select({ [char.id]: 'var_gone' }), assetsById: assets, settings });
+  const warning = missingVariant.warnings.find((entry) => entry.code === 'variant-missing');
+  assert.ok(warning);
+  assert.ok(warning.message.includes('林夏') && warning.message.includes('var_gone'));
+  assert.deepEqual(missingVariant.assetSelections[0].variantId, null);
+  assert.equal(missingVariant.assetSelections[0].isDefault, true);
+  assert.equal(missingVariant.assetSelections[0].description, char.description);
+  assert.deepEqual(missingVariant.references.map((r) => r.mediaId), defaults.references.map((r) => r.mediaId));
+  const missingShot = select({ [char.id]: 'var_gone' });
+  assert.equal(
+    validateGeneration({ shot: missingShot, compiled: missingVariant, engine: settings.engine, hasApiKey: true }).canGenerate,
+    true,
+    'a missing variant falls back to default and is only a warning',
+  );
+
+  // assetVariants entries for unbound assets are ignored (no warning, no effect).
+  const unbound = compileShot({
+    project,
+    shot: select({ ast_unbound: 'var_rain' }),
+    assetsById: assets,
+    settings,
+  });
+  assert.deepEqual(unbound.references.map((r) => r.mediaId), defaults.references.map((r) => r.mediaId));
+  assert.ok(!unbound.warnings.some((entry) => entry.code === 'variant-missing'));
+  assert.deepEqual(unbound.assetSelections.map((entry) => entry.variantId), defaults.assetSelections.map((entry) => entry.variantId));
+
+  // Auto-duration creative text uses the resolved creative layers and references,
+  // and never includes the config name or the L0 spec.
+  const creative = buildDurationCreativeText({ shot: select({ [char.id]: 'var_rain' }), compiled: rain });
+  assert.ok(creative.includes('林夏剪短头发，穿红色雨衣'));
+  assert.ok(creative.includes('外貌：黑色短发'));
+  assert.ok(creative.includes('参考图 1：角色「林夏」— 表情参考（侧脸）'));
+  assert.ok(!creative.includes('雨夜红雨衣'));
+  assert.ok(!creative.includes('[输出规格]'));
+  assert.ok(!creative.includes('目标时长'));
+});
+
+test('compiler/validator: multi-image config reference sets count toward reference limits', () => {
+  const media = Array.from({ length: 17 }, (_, index) =>
+    makeImageMedia(`med_many_${String(index).padStart(2, '0')}`, { role: `参考${index + 1}`, primary: index === 0, caption: '' }),
+  );
+  const char = makeAsset({
+    id: 'ast_many_images',
+    kind: 'character',
+    name: '多图角色',
+    description: '多图描述',
+    facets: [],
+    media,
+    variants: [
+      {
+        id: 'var_many_refs001',
+        name: '全图配置',
+        description: '全图描述',
+        facetValues: {},
+        referenceImageMediaIds: media.map((item) => item.id),
+      },
+      {
+        id: 'var_few_refs0001',
+        name: '少图配置',
+        description: '少图描述',
+        facetValues: {},
+        referenceImageMediaIds: [media[0].id, media[1].id],
+      },
+    ],
+  });
+  const assetsById = new Map([[char.id, char]]);
+  const project = makeProject({ aspectRatio: '16:9' });
+  const settings = makeSettings();
+  const manyShot = makeShot({ description: '镜头', characterIds: [char.id], assetVariants: { [char.id]: 'var_many_refs001' } });
+  const many = compileShot({ project, shot: manyShot, assetsById, settings });
+  assert.equal(many.references.length, 17, 'all effective config images are auto-selected in order');
+  assert.deepEqual(many.references.map((ref) => ref.mediaId), media.map((item) => item.id));
+  assert.ok(many.warnings.some((warning) => warning.code === 'reference-limit'));
+  const keyframeValidation = validateGeneration({ shot: manyShot, compiled: many, engine: settings.engine, hasApiKey: true });
+  assert.equal(keyframeValidation.canGenerate, false);
+  assert.ok(keyframeValidation.errors.some((error) => error.includes('最多 16 张') && error.includes('17 张')));
+  // Direct video: H3 video supports at most 9 references.
+  const directShot = { ...manyShot, generationMode: 'direct' };
+  const direct = compileShot({ project, shot: directShot, assetsById, settings });
+  const directValidation = validateGeneration({ shot: directShot, compiled: direct, engine: settings.engine, hasApiKey: true });
+  assert.equal(directValidation.canGenerate, false);
+  assert.ok(directValidation.errors.some((error) => error.includes('最多 9 张') && error.includes('17 张')));
+  // A subset config passes the keyframe reference limit.
+  const fewShot = { ...manyShot, assetVariants: { [char.id]: 'var_few_refs0001' } };
+  const few = compileShot({ project, shot: fewShot, assetsById, settings });
+  assert.deepEqual(few.references.map((ref) => ref.mediaId), [media[0].id, media[1].id]);
+  assert.ok(!few.warnings.some((warning) => warning.code === 'reference-limit'));
+  assert.equal(validateGeneration({ shot: fewShot, compiled: few, engine: settings.engine, hasApiKey: true }).canGenerate, true);
 });
 
 /* ── truncation ──────────────────────────────────────────────────────── */

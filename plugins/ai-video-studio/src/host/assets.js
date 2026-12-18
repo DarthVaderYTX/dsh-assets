@@ -17,13 +17,23 @@ import {
   baseName,
   cloneJson,
   conflict,
+  DEFAULT_CONFIG_ID,
   extensionOf,
+  isId,
   isPlainObject,
   notFound,
   nowIso,
   revisionConflict,
   newId,
 } from './common.js';
+import {
+  effectiveDefaultReferenceImageMediaIds,
+  effectiveVariantReferenceImageMediaIds,
+  imageMediaIdSet,
+  isDefaultReferenceManual,
+  resolveFacetValues,
+  variantUsageView,
+} from './assetconfig.js';
 import { isSafeFileName } from './store.js';
 
 const IMAGE_EXTENSIONS = new Set(Object.keys(IMAGE_MEDIA_TYPES));
@@ -137,6 +147,11 @@ function parseAliases(value) {
   return aliases;
 }
 
+/** Normalize one tag: trim, collapse internal whitespace, drop empties (case preserved). */
+export function normalizeTag(value) {
+  return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+}
+
 function parseTags(value) {
   if (value === undefined || value === null) return [];
   if (!Array.isArray(value)) throw badRequest('tags 必须是字符串数组。', { field: 'tags' });
@@ -144,13 +159,53 @@ function parseTags(value) {
   const tags = [];
   for (const raw of value) {
     if (typeof raw !== 'string') throw badRequest('tags 必须是字符串数组。', { field: 'tags' });
-    const text = raw.trim();
-    if (!text || seen.has(text)) continue;
+    const text = normalizeTag(raw);
+    if (!text) continue;
     if (text.length > LIMITS.assetTag) throw badRequest(`tag 超过长度上限（最多 ${LIMITS.assetTag} 字符）。`, { field: 'tags' });
-    seen.add(text);
+    // Case-insensitive de-dupe; the first display casing wins.
+    const key = text.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
     tags.push(text);
   }
   if (tags.length > LIMITS.assetTags) throw badRequest(`tags 最多 ${LIMITS.assetTags} 项。`, { field: 'tags' });
+  return tags;
+}
+
+/** Derive the global tag directory (all assets, archived included) from raw assets. */
+export function buildTagDirectory(assets) {
+  const byKey = new Map();
+  for (const asset of Array.isArray(assets) ? assets : []) {
+    const seenKeys = new Set();
+    for (const raw of Array.isArray(asset?.tags) ? asset.tags : []) {
+      const display = normalizeTag(raw);
+      if (!display) continue;
+      const key = display.toLowerCase();
+      if (seenKeys.has(key)) continue; // one asset counts once per normalized tag
+      seenKeys.add(key);
+      let entry = byKey.get(key);
+      if (!entry) {
+        entry = { count: 0, displays: new Map() };
+        byKey.set(key, entry);
+      }
+      entry.count += 1;
+      entry.displays.set(display, (entry.displays.get(display) || 0) + 1);
+    }
+  }
+  const tags = [];
+  for (const entry of byKey.values()) {
+    // Display casing = the most frequent spelling; tie → code-point smaller.
+    let name = '';
+    let best = -1;
+    for (const [display, count] of entry.displays) {
+      if (count > best || (count === best && display < name)) {
+        best = count;
+        name = display;
+      }
+    }
+    tags.push({ name, count: entry.count });
+  }
+  tags.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh-Hans-CN'));
   return tags;
 }
 
@@ -201,6 +256,207 @@ export function withDefaultFacets(kind, facets) {
   return merged;
 }
 
+/* ── M1.6: reference sets & named variants ───────────────────────────── */
+
+function parseImageMediaIdList(value, { field, asset }) {
+  if (!Array.isArray(value)) {
+    throw badRequest(`${field} 必须是图片媒体 ID 数组。`, { field });
+  }
+  const valid = imageMediaIdSet(asset);
+  const seen = new Set();
+  const out = [];
+  for (const raw of value) {
+    if (typeof raw !== 'string' || !raw) {
+      throw badRequest(`${field} 必须是字符串数组。`, { field });
+    }
+    if (!valid.has(raw)) {
+      throw badRequest(`${field} 中的媒体 ${raw} 不是该资产的现有图片素材。`, { field, mediaId: raw });
+    }
+    if (seen.has(raw)) continue;
+    seen.add(raw);
+    out.push(raw);
+  }
+  return out;
+}
+
+/**
+ * Parse `defaultReferenceImageMediaIds`:
+ *   undefined → field absent (keep current state; on create = legacy fallback)
+ *   null      → clear manual fixation (delete stored field, fall back to primary)
+ *   array     → manual fixed set (validated against existing image media)
+ */
+function parseDefaultReferenceInput(value, asset) {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  if (!Array.isArray(value)) {
+    throw badRequest('defaultReferenceImageMediaIds 必须为图片媒体 ID 数组或 null。', {
+      field: 'defaultReferenceImageMediaIds',
+    });
+  }
+  return parseImageMediaIdList(value, { field: 'defaultReferenceImageMediaIds', asset });
+}
+
+/**
+ * Build a complete facet-value object for one variant against the shared
+ * facets: missing keys get the facet default, unknown keys are dropped.
+ * Strict for submitted variants; tolerant for existing/corrupt data
+ * (non-string values fall back to the default instead of throwing).
+ */
+function buildVariantFacetValues(facets, rawFacetValues, { field, tolerant = false } = {}) {
+  let source = rawFacetValues;
+  if (source === undefined || source === null) source = {};
+  if (!isPlainObject(source)) {
+    if (tolerant) source = {};
+    else throw badRequest(`${field} 必须是对象。`, { field });
+  }
+  const values = {};
+  for (const facet of facets) {
+    const raw = source[facet.key];
+    if (raw === undefined || raw === null) {
+      values[facet.key] = facet.value;
+      continue;
+    }
+    if (typeof raw !== 'string') {
+      if (tolerant) {
+        values[facet.key] = facet.value;
+        continue;
+      }
+      throw badRequest(`${field}.${facet.key} 必须是字符串。`, { field: `${field}.${facet.key}` });
+    }
+    if (raw.length > LIMITS.assetFacetValue) {
+      if (tolerant) {
+        values[facet.key] = facet.value;
+        continue;
+      }
+      throw badRequest(`${field}.${facet.key} 超过长度上限（最多 ${LIMITS.assetFacetValue} 字符）。`, {
+        field: `${field}.${facet.key}`,
+      });
+    }
+    values[facet.key] = raw;
+  }
+  return values;
+}
+
+/**
+ * Parse the full submitted `variants` array. Existing ids are preserved as
+ * updates; a new (valid) id creates a variant; a missing id is allocated by
+ * the server for old-client compatibility. Order follows the array.
+ */
+function parseVariants(value, { facets, asset }) {
+  if (!Array.isArray(value)) throw badRequest('variants 必须是数组。', { field: 'variants' });
+  if (value.length > LIMITS.assetVariants) {
+    throw badRequest(`variants 最多 ${LIMITS.assetVariants} 项。`, { field: 'variants', max: LIMITS.assetVariants });
+  }
+  const seenIds = new Set();
+  const seenNames = new Set();
+  const out = [];
+  for (const [index, raw] of value.entries()) {
+    const field = `variants[${index}]`;
+    if (!isPlainObject(raw)) throw badRequest(`${field} 必须是对象。`, { field });
+    let id;
+    if (raw.id === undefined || raw.id === null || raw.id === '') {
+      // Compatibility fallback for old clients; the current client always
+      // carries a stable client-generated `var_...` id.
+      do {
+        id = newId('var');
+      } while (seenIds.has(id));
+    } else {
+      if (typeof raw.id !== 'string' || !isId('var', raw.id)) {
+        throw badRequest(`${field}.id 不合法：需为 var_ 前缀的配置 ID（字母/数字/_/-，总长不超过 83）。`, {
+          field: `${field}.id`,
+        });
+      }
+      id = raw.id;
+      if (seenIds.has(id)) {
+        throw badRequest(`variants 中存在重复的配置 ID：${id}。`, { field: 'variants', variantId: id });
+      }
+    }
+    seenIds.add(id);
+
+    if (typeof raw.name !== 'string') throw badRequest(`${field}.name 必须是字符串。`, { field: `${field}.name` });
+    const name = raw.name.replace(/\s+/g, ' ').trim();
+    if (!name) throw badRequest(`${field}.name 不能为空。`, { field: `${field}.name` });
+    if (name.length > LIMITS.variantName) {
+      throw badRequest(`${field}.name 超过长度上限（最多 ${LIMITS.variantName} 字符）。`, { field: `${field}.name` });
+    }
+    const nameKey = name.toLowerCase();
+    if (nameKey === '默认' || nameKey === 'default') {
+      throw badRequest(`${field}.name 不能与默认配置同名（「默认」/ default）。`, { field: `${field}.name` });
+    }
+    if (seenNames.has(nameKey)) {
+      throw badRequest(`variants 中存在重复的配置名称：${name}。`, { field: 'variants', name });
+    }
+    seenNames.add(nameKey);
+
+    let description = raw.description === undefined || raw.description === null ? '' : raw.description;
+    if (typeof description !== 'string') {
+      throw badRequest(`${field}.description 必须是字符串。`, { field: `${field}.description` });
+    }
+    if (description.length > LIMITS.variantDescription) {
+      throw badRequest(`${field}.description 超过长度上限（最多 ${LIMITS.variantDescription} 字符）。`, {
+        field: `${field}.description`,
+      });
+    }
+
+    const variant = {
+      id,
+      name,
+      description,
+      facetValues: buildVariantFacetValues(facets, raw.facetValues, { field: `${field}.facetValues` }),
+    };
+    // Optional: absent/null → fall back to the default config's effective set;
+    // an array (including []) is explicit.
+    if (raw.referenceImageMediaIds !== undefined && raw.referenceImageMediaIds !== null) {
+      variant.referenceImageMediaIds = parseImageMediaIdList(raw.referenceImageMediaIds, {
+        field: `${field}.referenceImageMediaIds`,
+        asset,
+      });
+    }
+    out.push(variant);
+  }
+  return out;
+}
+
+/**
+ * Reconcile stored variants with the current shared facets when the caller
+ * did not submit `variants` (e.g. only facets/description/tags changed):
+ * new keys get defaults, removed keys drop, unknown keys drop; explicit
+ * reference arrays stay explicit (filtered to existing images) and absent
+ * arrays stay absent (fallback).
+ */
+function reconcileVariants(existingVariants, facets, asset) {
+  const out = [];
+  for (const raw of Array.isArray(existingVariants) ? existingVariants : []) {
+    if (!isPlainObject(raw) || typeof raw.id !== 'string' || !isId('var', raw.id)) continue;
+    const variant = {
+      id: raw.id,
+      name: typeof raw.name === 'string' ? raw.name : raw.id,
+      description: typeof raw.description === 'string' ? raw.description : '',
+      facetValues: buildVariantFacetValues(facets, isPlainObject(raw.facetValues) ? raw.facetValues : {}, {
+        field: `variants.${raw.id}.facetValues`,
+        tolerant: true,
+      }),
+    };
+    if (Array.isArray(raw.referenceImageMediaIds)) {
+      variant.referenceImageMediaIds = effectiveFilterExistingImages(asset, raw.referenceImageMediaIds);
+    }
+    out.push(variant);
+  }
+  return out;
+}
+
+function effectiveFilterExistingImages(asset, value) {
+  const valid = imageMediaIdSet(asset);
+  const seen = new Set();
+  const out = [];
+  for (const raw of Array.isArray(value) ? value : []) {
+    if (typeof raw !== 'string' || !valid.has(raw) || seen.has(raw)) continue;
+    seen.add(raw);
+    out.push(raw);
+  }
+  return out;
+}
+
 function normalizeCreate(body) {
   if (!isPlainObject(body)) throw badRequest('请求体必须是 JSON 对象。');
   if (typeof body.kind !== 'string' || !ASSET_KINDS.includes(body.kind)) {
@@ -214,7 +470,14 @@ function normalizeCreate(body) {
   const facets = withDefaultFacets(kind, parseFacets(body.facets));
   const tags = parseTags(body.tags);
   const status = parseStatus(body.status, { fallback: 'ready' });
-  return { kind, name, aliases, summary, description, facets, tags, status };
+  // New assets have no media yet: reference sets can only be empty arrays
+  // (or absent). `null` for the default set is equivalent to absent (fallback).
+  const emptyAsset = { media: [] };
+  const defaultRefs = parseDefaultReferenceInput(body.defaultReferenceImageMediaIds, emptyAsset);
+  const variants = body.variants === undefined ? [] : parseVariants(body.variants, { facets, asset: emptyAsset });
+  const fields = { kind, name, aliases, summary, description, facets, tags, status, variants };
+  if (Array.isArray(defaultRefs)) fields.defaultReferenceImageMediaIds = defaultRefs;
+  return fields;
 }
 
 /* ── service ─────────────────────────────────────────────────────────── */
@@ -230,9 +493,38 @@ export function createAssetService({ store }) {
     return `/ai-video-api/media/asset/${assetId}/${mediaId}`;
   }
 
-  /** Build the API view: strips persisted-only fields, adds url/usage. */
-  function view(asset, usage = []) {
+  /**
+   * Build the API view: strips persisted-only fields, adds url/usage and the
+   * M1.6 effective config/reference fields.
+   *
+   * - `defaultReferenceImageMediaIds` is always the EFFECTIVE set: manual array
+   *   when stored (even `[]`), otherwise legacy image `media[].primary` fallback.
+   * - `defaultReferenceImageMediaIdsManual` says whether it is manually fixed.
+   * - each variant's `referenceImageMediaIds` is its effective set (explicit
+   *   array or fallback to the default effective set) and `facetValues` is
+   *   completed against the current shared facets.
+   * - `variantUsage` is `{[variantId]: {projects, shots}}` for every variant.
+   */
+  function view(asset, usage = [], variantUsage = null) {
     if (!asset) return null;
+    const variants = (Array.isArray(asset.variants) ? asset.variants : [])
+      .filter((variant) => variant && typeof variant === 'object' && typeof variant.id === 'string' && variant.id)
+      .map((variant) => ({
+        id: variant.id,
+        name: typeof variant.name === 'string' ? variant.name : variant.id,
+        description: typeof variant.description === 'string' ? variant.description : '',
+        facetValues: resolveFacetValues(asset, variant),
+        referenceImageMediaIds: effectiveVariantReferenceImageMediaIds(asset, variant),
+      }));
+    const usageMap = variantUsage && typeof variantUsage === 'object' && !Array.isArray(variantUsage) ? variantUsage : null;
+    const completeVariantUsage = {};
+    for (const variant of variants) {
+      const entry = usageMap ? usageMap[variant.id] : null;
+      completeVariantUsage[variant.id] = {
+        projects: Number.isInteger(entry?.projects) ? entry.projects : 0,
+        shots: Number.isInteger(entry?.shots) ? entry.shots : 0,
+      };
+    }
     return {
       id: asset.id,
       kind: asset.kind,
@@ -246,6 +538,10 @@ export function createAssetService({ store }) {
         url: mediaUrl(asset.id, item.id),
       })),
       tags: Array.isArray(asset.tags) ? [...asset.tags] : [],
+      defaultReferenceImageMediaIds: effectiveDefaultReferenceImageMediaIds(asset),
+      defaultReferenceImageMediaIdsManual: isDefaultReferenceManual(asset),
+      variants,
+      variantUsage: completeVariantUsage,
       status: asset.status,
       revision: asset.revision,
       createdAt: asset.createdAt,
@@ -266,42 +562,89 @@ export function createAssetService({ store }) {
     return ids;
   }
 
-  /** assetId → [{projectId, projectTitle, shotIds}] over every current project. */
-  async function buildUsageIndex() {
-    const index = new Map();
+  /**
+   * Build both usage indexes in one scan:
+   *   assetUsage:   assetId → [{projectId, projectTitle, shotIds}]
+   *   variantUsage: assetId → Map(variantId → [{projectId, projectTitle, shotIds}])
+   */
+  async function buildUsageIndexes() {
+    const assetIndex = new Map();
+    const variantIndex = new Map();
     const projects = await store.listProjects();
     for (const project of projects) {
       const perAsset = new Map();
+      const perVariant = new Map(); // assetId → Map(variantId → shotIds)
       for (const shot of Array.isArray(project.shots) ? project.shots : []) {
         for (const assetId of shotAssetIds(shot)) {
           if (!perAsset.has(assetId)) perAsset.set(assetId, []);
           const list = perAsset.get(assetId);
           if (!list.includes(shot.id)) list.push(shot.id);
         }
+        const selected = shot?.assetVariants && isPlainObject(shot.assetVariants) ? shot.assetVariants : {};
+        for (const [assetId, variantId] of Object.entries(selected)) {
+          if (typeof variantId !== 'string' || !variantId || variantId === DEFAULT_CONFIG_ID) continue;
+          if (!perVariant.has(assetId)) perVariant.set(assetId, new Map());
+          const byVariant = perVariant.get(assetId);
+          if (!byVariant.has(variantId)) byVariant.set(variantId, []);
+          const shotIds = byVariant.get(variantId);
+          if (!shotIds.includes(shot.id)) shotIds.push(shot.id);
+        }
       }
       for (const [assetId, shotIds] of perAsset) {
-        if (!index.has(assetId)) index.set(assetId, []);
-        index.get(assetId).push({ projectId: project.id, projectTitle: project.title, shotIds });
+        if (!assetIndex.has(assetId)) assetIndex.set(assetId, []);
+        assetIndex.get(assetId).push({ projectId: project.id, projectTitle: project.title, shotIds });
+      }
+      for (const [assetId, byVariant] of perVariant) {
+        if (!variantIndex.has(assetId)) variantIndex.set(assetId, new Map());
+        const target = variantIndex.get(assetId);
+        for (const [variantId, shotIds] of byVariant) {
+          if (!target.has(variantId)) target.set(variantId, []);
+          target.get(variantId).push({ projectId: project.id, projectTitle: project.title, shotIds });
+        }
       }
     }
-    return index;
+    return { assetIndex, variantIndex };
+  }
+
+  /** assetId → [{projectId, projectTitle, shotIds}] over every current project. */
+  async function buildUsageIndex() {
+    return (await buildUsageIndexes()).assetIndex;
+  }
+
+  /** assetId → Map(variantId → [{projectId, projectTitle, shotIds}]). */
+  async function buildVariantUsageIndex() {
+    return (await buildUsageIndexes()).variantIndex;
   }
 
   function usageOf(index, assetId) {
     return index.get(assetId) || [];
   }
 
+  function variantUsageFor(asset, variantIndex) {
+    const perAsset = variantIndex instanceof Map ? variantIndex.get(asset.id) : null;
+    return variantUsageView(asset, perAsset || new Map());
+  }
+
+  async function viewFor(asset) {
+    const { assetIndex, variantIndex } = await buildUsageIndexes();
+    return view(asset, usageOf(assetIndex, asset.id), variantUsageFor(asset, variantIndex));
+  }
+
   async function listViews() {
-    const [assets, usage] = await Promise.all([store.listAssets(), buildUsageIndex()]);
+    const [assets, indexes] = await Promise.all([store.listAssets(), buildUsageIndexes()]);
     assets.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)) || String(a.id).localeCompare(String(b.id)));
-    return assets.map((asset) => view(asset, usageOf(usage, asset.id)));
+    return assets.map((asset) =>
+      view(asset, usageOf(indexes.assetIndex, asset.id), variantUsageFor(asset, indexes.variantIndex)),
+    );
   }
 
   async function getView(assetId, usageIndex) {
     const asset = await store.readAsset(assetId);
     if (!asset) throw notFound('资产不存在。', 'asset-not-found');
-    const usage = usageIndex || (await buildUsageIndex());
-    return view(asset, usageOf(usage, asset.id));
+    if (usageIndex && !(usageIndex instanceof Map)) {
+      return view(asset, usageOf(usageIndex, asset.id));
+    }
+    return viewFor(asset);
   }
 
   async function getRaw(assetId) {
@@ -339,6 +682,7 @@ export function createAssetService({ store }) {
       facets: withDefaultFacets(kind, undefined),
       media: [],
       tags: [],
+      variants: [],
       status: 'draft',
       revision: 1,
       createdAt: at,
@@ -354,8 +698,7 @@ export function createAssetService({ store }) {
     if (body.baseRevision !== undefined && body.baseRevision !== null) {
       if (!Number.isInteger(body.baseRevision)) throw badRequest('baseRevision 必须是整数。', { field: 'baseRevision' });
       if (body.baseRevision !== asset.revision) {
-        const usage = await buildUsageIndex();
-        throw revisionConflict(asset.revision, view(asset, usageOf(usage, asset.id)), '资产');
+        throw revisionConflict(asset.revision, await viewFor(asset), '资产');
       }
     }
     if (body.kind !== undefined && body.kind !== asset.kind) {
@@ -366,12 +709,86 @@ export function createAssetService({ store }) {
     if (body.aliases !== undefined) next.aliases = parseAliases(body.aliases);
     if (body.summary !== undefined) next.summary = checkString(body.summary, 'summary', { max: LIMITS.assetSummary });
     if (body.description !== undefined) next.description = checkString(body.description, 'description', { max: LIMITS.assetDescription });
+    let effectiveFacets = Array.isArray(asset.facets) ? asset.facets.map((facet) => ({ ...facet })) : [];
     if (body.facets !== undefined) {
       const parsed = parseFacets(body.facets);
-      next.facets = parsed === undefined ? [] : parsed;
+      effectiveFacets = parsed === undefined ? [] : parsed;
     }
+    next.facets = effectiveFacets;
     if (body.tags !== undefined) next.tags = parseTags(body.tags);
     if (body.status !== undefined) next.status = parseStatus(body.status, { required: true });
+
+    // Default config reference set (M1.6): array → manual fixed; null → clear
+    // manual fixation (fallback to legacy primary); omitted → keep state.
+    const defaultRefs = parseDefaultReferenceInput(body.defaultReferenceImageMediaIds, asset);
+    if (defaultRefs === null) {
+      delete next.defaultReferenceImageMediaIds;
+    } else if (defaultRefs !== undefined) {
+      next.defaultReferenceImageMediaIds = defaultRefs;
+    }
+
+    // Named configs (full replacement array). Removing a variant that is still
+    // selected by any shot is rejected atomically (409 variant-in-use) before
+    // any write; `baseRevision` is not consumed on failure.
+    let nextVariants;
+    if (body.variants !== undefined) {
+      nextVariants = parseVariants(body.variants, { facets: effectiveFacets, asset });
+      const existingVariants = (Array.isArray(asset.variants) ? asset.variants : []).filter(
+        (variant) => variant && typeof variant === 'object' && typeof variant.id === 'string',
+      );
+      const nextIds = new Set(nextVariants.map((variant) => variant.id));
+      const removed = existingVariants.filter((variant) => !nextIds.has(variant.id));
+      if (removed.length > 0) {
+        const usageIndex = await buildVariantUsageIndex();
+        const perAsset = usageIndex.get(asset.id) || new Map();
+        const blocked = [];
+        for (const variant of removed) {
+          const references = perAsset.get(variant.id) || [];
+          if (references.length === 0) continue;
+          const projectIds = [];
+          const shotIds = [];
+          for (const reference of references) {
+            if (!projectIds.includes(reference.projectId)) projectIds.push(reference.projectId);
+            for (const shotId of reference.shotIds) if (!shotIds.includes(shotId)) shotIds.push(shotId);
+          }
+          blocked.push({
+            variantId: variant.id,
+            variantName: typeof variant.name === 'string' && variant.name ? variant.name : variant.id,
+            projects: references.length,
+            shots: shotIds.length,
+            projectIds,
+            shotIds,
+          });
+        }
+        if (blocked.length > 0) {
+          const names = blocked.map((entry) => `「${entry.variantName}」`).join('、');
+          const projectCount = new Set(blocked.flatMap((entry) => entry.projectIds)).size;
+          const shotCount = new Set(blocked.flatMap((entry) => entry.shotIds)).size;
+          const projectIds = [];
+          const shotIds = [];
+          for (const entry of blocked) {
+            for (const projectId of entry.projectIds) if (!projectIds.includes(projectId)) projectIds.push(projectId);
+            for (const shotId of entry.shotIds) if (!shotIds.includes(shotId)) shotIds.push(shotId);
+          }
+          const details = { assetId: asset.id, assetName: asset.name || asset.id, variants: blocked, projectIds, shotIds };
+          if (blocked.length === 1) {
+            details.variantId = blocked[0].variantId;
+            details.variantName = blocked[0].variantName;
+          }
+          throw conflict(
+            `无法删除配置：配置${names}正被 ${projectCount} 个项目的 ${shotCount} 个镜头使用；请先在分镜中改选默认或其他配置。`,
+            details,
+            'variant-in-use',
+          );
+        }
+      }
+    } else {
+      // Facets may have changed: reconcile every stored variant's values
+      // (new keys → default; removed keys dropped; unknown keys dropped).
+      nextVariants = reconcileVariants(asset.variants, effectiveFacets, asset);
+    }
+    next.variants = nextVariants;
+
     next.revision = asset.revision + 1;
     next.updatedAt = timestamp();
     await store.writeAsset(next);
@@ -446,8 +863,7 @@ export function createAssetService({ store }) {
     if (body.baseRevision !== undefined && body.baseRevision !== null) {
       if (!Number.isInteger(body.baseRevision)) throw badRequest('baseRevision 必须是整数。', { field: 'baseRevision' });
       if (body.baseRevision !== asset.revision) {
-        const usage = await buildUsageIndex();
-        throw revisionConflict(asset.revision, view(asset, usageOf(usage, asset.id)), '资产');
+        throw revisionConflict(asset.revision, await viewFor(asset), '资产');
       }
     }
     if (body.role !== undefined) {
@@ -495,11 +911,97 @@ export function createAssetService({ store }) {
       revision: asset.revision + 1,
       updatedAt: timestamp(),
     };
+    // M1.6: remove the deleted media id from manual default/variant reference
+    // sets. Absent (fallback) fields stay absent so legacy primary fallback
+    // keeps working; explicit arrays that become empty stay `[]` ("none").
+    if (Array.isArray(asset.defaultReferenceImageMediaIds)) {
+      next.defaultReferenceImageMediaIds = asset.defaultReferenceImageMediaIds.filter((id) => id !== mediaId);
+    }
+    if (Array.isArray(asset.variants)) {
+      next.variants = asset.variants.map((variant) => {
+        if (!variant || typeof variant !== 'object' || !Array.isArray(variant.referenceImageMediaIds)) return variant;
+        return { ...variant, referenceImageMediaIds: variant.referenceImageMediaIds.filter((id) => id !== mediaId) };
+      });
+    }
     await store.writeAsset(next);
     if (isSafeFileName(media.file)) {
       await fs.rm(store.assetMediaFile(assetId, media.file), { force: true }).catch(() => {});
     }
     return next;
+  }
+
+  /* ── M1.6: tags directory & global tag removal ─────────────────────── */
+
+  async function listTags() {
+    const assets = await store.listAssets();
+    return { tags: buildTagDirectory(assets) };
+  }
+
+  /**
+   * Remove one tag from every asset (case-insensitive, normalized match).
+   * Only matching tags are removed; other tags keep their stored spelling.
+   * Affected assets get revision+1/updatedAt; assets themselves are never
+   * deleted. Returns `{ tag, removedFrom, assets }` where `assets` is the
+   * full updated asset view list. Caller holds the workspace mutex.
+   */
+  async function removeTag(body) {
+    if (!isPlainObject(body)) throw badRequest('请求体必须是 JSON 对象。');
+    const display = normalizeTag(body.name);
+    if (!display) throw badRequest('name 不能为空。', { field: 'name' });
+    if (display.length > LIMITS.assetTag) {
+      throw badRequest(`name 超过长度上限（最多 ${LIMITS.assetTag} 字符）。`, { field: 'name' });
+    }
+    const key = display.toLowerCase();
+    const assets = await store.listAssets();
+    const at = timestamp();
+    const planned = [];
+    const removedDisplays = new Map();
+    for (const asset of assets) {
+      const tags = Array.isArray(asset.tags) ? asset.tags : [];
+      const remaining = [];
+      let changed = false;
+      for (const raw of tags) {
+        const normalized = normalizeTag(raw);
+        if (normalized && normalized.toLowerCase() === key) {
+          removedDisplays.set(normalized, (removedDisplays.get(normalized) || 0) + 1);
+          changed = true;
+        } else {
+          remaining.push(raw);
+        }
+      }
+      if (!changed) continue;
+      planned.push({
+        previous: asset,
+        next: { ...asset, tags: remaining, revision: asset.revision + 1, updatedAt: at },
+      });
+    }
+    // Display name of the removed tag: most frequent removed spelling, tie →
+    // code-point smaller; falls back to the normalized request when unmatched.
+    let tagName = display;
+    let best = -1;
+    for (const [name, count] of removedDisplays) {
+      if (count > best || (count === best && name < tagName)) {
+        best = count;
+        tagName = name;
+      }
+    }
+    const written = [];
+    try {
+      for (const entry of planned) {
+        await store.writeAsset(entry.next);
+        written.push(entry.previous);
+      }
+    } catch (error) {
+      for (const previous of written) {
+        try {
+          await store.writeAsset(previous);
+        } catch {
+          /* best-effort rollback */
+        }
+      }
+      throw error;
+    }
+    return { tag: tagName, removedFrom: planned.length, assets: await listViews() };
   }
 
   /** Resolve an asset media file for HTTP serving. */
@@ -520,11 +1022,17 @@ export function createAssetService({ store }) {
 
   return {
     view,
+    viewFor,
     listViews,
     getView,
     getRaw,
     buildUsageIndex,
+    buildUsageIndexes,
+    buildVariantUsageIndex,
     usageOf,
+    variantUsageFor,
+    listTags,
+    removeTag,
     createAsset,
     createDraftFromCandidate,
     patchAsset,

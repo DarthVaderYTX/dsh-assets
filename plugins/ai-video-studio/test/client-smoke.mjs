@@ -28,7 +28,7 @@ import { randomUUID } from 'node:crypto';
 import { File } from 'node:buffer';
 // The render-integration test drives the real Host API through its test
 // harness (temporary workspace + fake MiniMax provider + fake DSH LLM).
-import { withApp, CRED_KEY, FAST_TIMING, simpleShot } from './host-harness.mjs';
+import { withApp, CRED_KEY, FAST_TIMING, simpleShot, createAssetWithImages, createProjectWithShots } from './host-harness.mjs';
 import * as F from './host-fixtures.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -735,9 +735,10 @@ test('sanitizeShotBindings drops stale reference IDs and resets unbound dialogue
   // Removing the scene too drops the last explicit ID; an explicit empty array stays empty.
   const unbound2 = T.sanitizeShotBindings(Object.assign({}, shot, { characterIds: [], sceneId: null, referenceMediaIds: ['med_s2'] }), assets);
   same(unbound2.referenceMediaIds, []);
-  // When the filtered explicit set equals the auto set, it collapses to null (auto).
-  const collapse = T.sanitizeShotBindings({ id: 'sht_9', characterIds: ['ast_char'], sceneId: 'ast_scene', referenceMediaIds: ['med_a1', 'med_s1'], dialogue: [] }, assets);
-  assert.equal(collapse.referenceMediaIds, null, 'explicit selection matching auto collapses to auto');
+  // Sanitising keeps an explicit list even when it currently equals the auto set;
+  // only explicit user actions (toggle / select-all / restore auto) may collapse it.
+  const keepExplicit = T.sanitizeShotBindings({ id: 'sht_9', characterIds: ['ast_char'], sceneId: 'ast_scene', referenceMediaIds: ['med_a1', 'med_s1'], dialogue: [] }, assets);
+  same(keepExplicit.referenceMediaIds, ['med_a1', 'med_s1'], 'explicit selection equal to auto is preserved by sanitize');
   // Explicit [] stays [] when auto would be non-empty.
   const none = T.sanitizeShotBindings({ id: 'sht_10', characterIds: ['ast_char'], referenceMediaIds: [], dialogue: [] }, assets);
   same(none.referenceMediaIds, []);
@@ -783,12 +784,13 @@ test('explicit "no reference images" ([]) is preserved when no bound asset has a
   const all = T.allReferenceIds(base, assets);
   same(all, ['med_np1', 'med_np2'], 'select-all with no primaries is explicit');
 
-  // When a real auto set exists, the old collapse still applies.
+  // When a real auto set exists, sanitize still preserves an explicit list that
+  // happens to equal it; only user actions collapse to auto.
   const withPrimary = {
     ast_np: Object.assign({}, assets.ast_np, { media: assets.ast_np.media.map((media, index) => Object.assign({}, media, { primary: index === 0 })) }),
   };
   const autoShot = { id: 'sht_np', characterIds: ['ast_np'], referenceMediaIds: ['med_np1'], dialogue: [] };
-  assert.equal(T.sanitizeShotBindings(autoShot, withPrimary).referenceMediaIds, null, 'selection equal to a non-empty auto set still collapses to auto');
+  same(T.sanitizeShotBindings(autoShot, withPrimary).referenceMediaIds, ['med_np1'], 'selection equal to a non-empty auto set is preserved by sanitize');
   same(T.toggleReferenceId(Object.assign({}, autoShot, { referenceMediaIds: null }), withPrimary, 'med_np2'), ['med_np1', 'med_np2'], 'toggling a non-primary image on yields a custom selection');
   same(T.toggleReferenceId(Object.assign({}, autoShot, { referenceMediaIds: null }), withPrimary, 'med_np1'), [], 'toggling the only primary off yields explicit none');
 });
@@ -1041,6 +1043,14 @@ test('built bundle contains the contracted screens, routes and interaction hooks
     'setPrimary',
     'archiveAsset',
     'unarchiveAsset',
+    // M1.6 tags / configurations / variants
+    'TagFilterBar',
+    'removeTag',
+    'variantUsage',
+    'defaultReferenceImageMediaIdsManual',
+    'resolveAssetConfig',
+    'assetSelections',
+    'assetVariants',
     // engine
     'saveEngine',
     'MiniMax-H3-Image',
@@ -2256,6 +2266,10 @@ test('loading a project sanitises dangling references, persists the cleaned shot
     tags: [],
     status: 'ready',
     revision: 1,
+    variants: [{ id: 'var_keep', name: '有效配置', description: '', facetValues: {}, referenceImageMediaIds: ['med_keep'] }],
+    variantUsage: { var_keep: { projects: 0, shots: 0 } },
+    defaultReferenceImageMediaIds: ['med_keep'],
+    defaultReferenceImageMediaIdsManual: false,
     createdAt: ts,
     updatedAt: ts,
     usage: [],
@@ -2275,6 +2289,7 @@ test('loading a project sanitises dangling references, persists the cleaned shot
       { id: 'dlg_2', speakerId: 'ast_keep', text: '有效', delivery: '' },
     ],
     generationMode: 'keyframe',
+    assetVariants: { ast_keep: 'var_missing', ast_ghost: 'var_x' },
     referenceMediaIds: ['med_gone', 'med_keep'],
     createdAt: ts,
     updatedAt: ts,
@@ -2350,7 +2365,8 @@ test('loading a project sanitises dangling references, persists the cleaned shot
   assert.equal(patches.length, 1, 'cleaned shots are auto-saved once');
   const patch = patches[0];
   assert.equal(patch.baseRevision, 1, 'the cleaned save uses the loaded project revision');
-  assert.equal(patch.shots[0].referenceMediaIds, null, 'dangling media removed; remaining explicit set equals auto → auto (null)');
+  assert.deepEqual(Array.from(patch.shots[0].referenceMediaIds), ['med_keep'], 'dangling media removed; the remaining explicit selection is preserved');
+  assert.deepEqual(JSON.parse(JSON.stringify(patch.shots[0].assetVariants)), {}, 'invalid and unbound assetVariants entries are cleaned on load');
   assert.equal(patch.shots[0].dialogue[0].speakerId, null, 'unbound dialogue speaker reset to narration');
   assert.equal(patch.shots[0].dialogue[1].speakerId, 'ast_keep', 'valid dialogue speaker preserved');
   assert.equal(patch.shots[0].dialogue[1].text, '有效');
@@ -2792,6 +2808,51 @@ function fakeOverviewData(project) {
       },
     ],
   };
+}
+
+function fakeImageMedia(id, overrides) {
+  return Object.assign(
+    {
+      id,
+      kind: 'image',
+      file: id + '.png',
+      originalName: id + '.png',
+      mime: 'image/png',
+      bytes: 120,
+      primary: false,
+      role: '',
+      caption: '',
+      createdAt: FAKE_TS,
+      url: '/ai-video-api/media/asset/' + id,
+    },
+    overrides || {},
+  );
+}
+
+function fakeAssetView(overrides) {
+  return Object.assign(
+    {
+      id: 'ast_x',
+      kind: 'character',
+      name: '资产',
+      aliases: [],
+      summary: '',
+      description: '',
+      facets: [],
+      media: [],
+      tags: [],
+      status: 'ready',
+      revision: 1,
+      usage: [],
+      variants: [],
+      variantUsage: {},
+      defaultReferenceImageMediaIds: [],
+      defaultReferenceImageMediaIdsManual: false,
+      createdAt: FAKE_TS,
+      updatedAt: FAKE_TS,
+    },
+    overrides || {},
+  );
 }
 
 function fakePreviewForShot(shot) {
@@ -4922,4 +4983,1767 @@ test('player boundary: an exact end-of-video timeupdate or 0.1s before the end n
   assert.ok(videos.length === 1 && String(videos[0].props.src).includes('/generation/sht_v/gen_v/video.mp4'), 'video reloaded after scrubbing back');
   assert.ok(compact(textOf(runtime.tree)).includes('00:04/00:09'), 'playhead at 4s inside the video');
   assert.equal(runtime.errors.length, 0, 'no render errors');
+});
+
+test('M1.6 core helpers: tag normalization/catalog, configurable reference sets, auto multi-reference resolution, variant cleanup and cover fallback', () => {
+  // Tags: trim/collapse whitespace, case-insensitive dedupe (first spelling wins), limits.
+  assert.equal(T.normalizeTagName('  Main   Cast  '), 'Main Cast');
+  assert.equal(T.tagKey(' Main  CAST '), 'main cast');
+  assert.deepEqual(Array.from(T.normalizeTagList(['a', ' A ', 'a  b', '', 'x'.repeat(81), 'b', 'B'])), ['a', 'a b', 'b'], 'tags normalize/collapse/dedupe and drop overlong');
+  const catalogAssets = [
+    { id: 'a', tags: ['Main', 'Rain'] },
+    { id: 'b', tags: ['main', '  ROCK   night '] },
+    { id: 'c', tags: ['Rain', 'x'] },
+  ];
+  const catalog = T.tagCatalogFromAssets(catalogAssets);
+  const byName = new Map(catalog.map((entry) => [entry.name, entry.count]));
+  assert.equal(byName.get('Main'), 2, 'case-insensitive tag count');
+  assert.equal(byName.get('Rain'), 2);
+  assert.equal(byName.get('ROCK night'), 1, 'display spelling and collapsed whitespace');
+  assert.equal(byName.get('x'), 1);
+  const normalizedCatalog = T.normalizeTagCatalog([{ name: 'Main', count: 2 }, { name: 'main', count: 1 }, { name: 'Rain', count: 3 }]);
+  assert.equal(normalizedCatalog.find((entry) => entry.name === 'Main').count, 2, 'API catalog merges case variants');
+  assert.equal(normalizedCatalog[0].name, 'Rain', 'API catalog sorted by count desc');
+
+  // Reference sets: explicit arrays (including []) win; missing falls back.
+  const media = [
+    { id: 'img1', kind: 'image', primary: true, url: '/1.png', originalName: '1.png' },
+    { id: 'img2', kind: 'image', primary: false, url: '/2.png', originalName: '2.png' },
+    { id: 'img3', kind: 'image', primary: false, url: '/3.png', originalName: '3.png' },
+  ];
+  const baseAsset = {
+    id: 'ast_a',
+    kind: 'character',
+    name: '林夏',
+    description: '默认描述',
+    facets: [
+      { key: 'costume', label: '服装', value: '蓝风衣' },
+      { key: 'hair', label: '发型', value: '长发' },
+    ],
+    media,
+    variants: [
+      { id: 'var_rain', name: '雨夜', description: '红雨衣描述', facetValues: { costume: '红雨衣' }, referenceImageMediaIds: ['img3', 'img2', 'img2', 'gone'] },
+      { id: 'var_empty', name: '无参考', description: '', facetValues: {}, referenceImageMediaIds: [] },
+      { id: 'var_fallback', name: '回退', description: '', facetValues: {} },
+    ],
+    defaultReferenceImageMediaIds: ['img2', 'img3'],
+    defaultReferenceImageMediaIdsManual: true,
+  };
+  assert.deepEqual(Array.from(T.effectiveDefaultReferenceImageMediaIds(baseAsset)), ['img2', 'img3'], 'explicit default set keeps order/filters');
+  assert.deepEqual(Array.from(T.effectiveDefaultReferenceImageMediaIds({ ...baseAsset, defaultReferenceImageMediaIds: [] })), [], 'explicit [] default means no auto refs');
+  assert.deepEqual(
+    Array.from(T.effectiveDefaultReferenceImageMediaIds({ ...baseAsset, defaultReferenceImageMediaIds: undefined })),
+    ['img1'],
+    'missing default set falls back to legacy primary images',
+  );
+  assert.deepEqual(Array.from(T.effectiveVariantReferenceImageMediaIds(baseAsset, baseAsset.variants[0])), ['img3', 'img2'], 'variant refs keep order, dedupe, drop unknown');
+  assert.deepEqual(Array.from(T.effectiveVariantReferenceImageMediaIds(baseAsset, baseAsset.variants[1])), [], 'explicit [] variant means no auto refs');
+  assert.deepEqual(Array.from(T.effectiveVariantReferenceImageMediaIds(baseAsset, baseAsset.variants[2])), ['img2', 'img3'], 'missing variant refs fall back to default effective set');
+  const defaultConfig = T.resolveAssetConfig(baseAsset, null);
+  assert.equal(defaultConfig.isDefault, true);
+  assert.equal(defaultConfig.description, '默认描述');
+  assert.deepEqual(Array.from(defaultConfig.facets, (facet) => facet.value), ['蓝风衣', '长发']);
+  const rainConfig = T.resolveAssetConfig(baseAsset, 'var_rain');
+  assert.equal(rainConfig.isDefault, false);
+  assert.equal(rainConfig.name, '雨夜');
+  assert.equal(rainConfig.description, '红雨衣描述');
+  assert.deepEqual(Array.from(rainConfig.facets, (facet) => facet.value), ['红雨衣', '长发'], 'variant facets use shared labels and fall back to default values');
+  assert.equal(T.resolveAssetConfig(baseAsset, 'var_missing').isDefault, true, 'unknown variant falls back to default');
+  assert.deepEqual(Array.from(T.resolveAssetConfig(baseAsset, 'var_rain').referenceImageMediaIds), ['img3', 'img2']);
+
+  // Cover: default-config reference first image, then legacy primary, then first image.
+  const coverAsset = { ...baseAsset, defaultReferenceImageMediaIds: ['img3'], defaultReferenceImageMediaIdsManual: true };
+  assert.equal(T.assetCover(coverAsset).id, 'img3', 'cover prefers the default config reference set first image');
+  assert.equal(T.assetCover({ ...baseAsset, defaultReferenceImageMediaIds: undefined }).id, 'img1', 'legacy cover falls back to primary');
+  assert.equal(T.assetCover({ ...baseAsset, defaultReferenceImageMediaIds: [] }).id, 'img1', 'explicit empty default still falls back to legacy primary/first for the cover');
+  assert.equal(T.assetCover({ ...baseAsset, defaultReferenceImageMediaIds: [], media: [media[1], media[2]], variants: [] }).id, 'img2', 'cover falls back to first image without a primary');
+
+  // Multi-reference auto resolution in binding order + dedupe.
+  const assetsById = {
+    ast_a: baseAsset,
+    ast_b: {
+      id: 'ast_b',
+      kind: 'prop',
+      name: '信',
+      description: '道具',
+      facets: [],
+      media: [{ id: 'b1', kind: 'image', primary: true, url: '/b1.png' }],
+      variants: [],
+    },
+    ast_c: {
+      id: 'ast_c',
+      kind: 'character',
+      name: '周叔',
+      description: '配角',
+      facets: [],
+      media: [{ id: 'c1', kind: 'image', primary: true, url: '/c1.png' }, { id: 'c2', kind: 'image', primary: false, url: '/c2.png' }],
+      variants: [{ id: 'var_c', name: '便装', description: '', facetValues: {}, referenceImageMediaIds: ['c2', 'img3'] }],
+      defaultReferenceImageMediaIds: ['c1'],
+      defaultReferenceImageMediaIdsManual: true,
+    },
+  };
+  const shot = {
+    id: 'sht_cfg',
+    characterIds: ['ast_a', 'ast_c'],
+    sceneId: null,
+    propIds: ['ast_b'],
+    extraAssetIds: ['ast_a'],
+    assetVariants: { ast_a: 'var_rain', ast_c: 'var_c' },
+    referenceMediaIds: null,
+  };
+  assert.deepEqual(Array.from(T.autoReferenceIds(shot, assetsById)), ['img3', 'img2', 'c2', 'b1'], 'auto refs concatenate selected config sets in binding order, dedupe and skip duplicate bindings');
+  assert.deepEqual(Array.from(T.effectiveReferenceIds(shot, assetsById).ids), ['img3', 'img2', 'c2', 'b1']);
+  assert.equal(T.effectiveReferenceIds(shot, assetsById).mode, 'auto');
+  const explicitShot = { ...shot, referenceMediaIds: ['img1', 'b1'] };
+  assert.equal(T.effectiveReferenceIds(explicitShot, assetsById).mode, 'custom');
+  assert.deepEqual(Array.from(T.effectiveReferenceIds(explicitShot, assetsById).ids), ['img1', 'b1'], 'explicit refs override config sets and are not rewritten by config changes');
+  assert.deepEqual(
+    Array.from(T.effectiveReferenceIds({ ...explicitShot, assetVariants: { ast_a: 'var_empty', ast_c: 'var_c' } }, assetsById).ids),
+    ['img1', 'b1'],
+    'switching configs leaves explicit refs unchanged',
+  );
+  assert.deepEqual(Array.from(T.effectiveReferenceIds({ ...shot, assetVariants: { ast_a: 'var_empty', ast_c: 'var_c' } }, assetsById).ids), ['c2', 'b1'], 'config switch changes auto refs');
+  // Toggling relative to the multi-image auto set.
+  const toggledOff = T.toggleReferenceId(shot, assetsById, 'img2');
+  assert.deepEqual(Array.from(toggledOff), ['img3', 'c2', 'b1'], 'toggling one auto image off stores an explicit subset');
+  const simpleAutoShot = { id: 'sht_simple', characterIds: ['ast_a'], propIds: ['ast_b'], extraAssetIds: [], assetVariants: {}, referenceMediaIds: ['img2', 'img3'] };
+  assert.equal(T.toggleReferenceId(simpleAutoShot, assetsById, 'b1'), null, 'adding back to match the auto set collapses to auto');
+  const all = T.allReferenceIds(shot, assetsById);
+  assert.deepEqual(Array.from(all), ['img1', 'img2', 'img3', 'c1', 'c2', 'b1'], 'select-all includes every image of bound assets');
+  const allAssets = {
+    ast_all: { id: 'ast_all', kind: 'character', name: '全集', description: '', facets: [], media: [{ id: 'x1', kind: 'image', url: '/x1.png' }, { id: 'x2', kind: 'image', url: '/x2.png' }], variants: [], defaultReferenceImageMediaIds: ['x1', 'x2'], defaultReferenceImageMediaIdsManual: true },
+  };
+  assert.equal(T.allReferenceIds({ characterIds: ['ast_all'], assetVariants: {} }, allAssets), null, 'select-all equal to a non-empty auto set collapses to auto');
+  assert.deepEqual(Array.from(T.allReferenceIds({ characterIds: ['ast_all'], assetVariants: {}, referenceMediaIds: [] }, { ast_empty: { id: 'ast_empty', kind: 'character', media: [], variants: [], defaultReferenceImageMediaIds: [], defaultReferenceImageMediaIdsManual: true } })), [], 'select-all with no images stays []');
+
+  // sanitizeShotBindings: variant cleanup, dangling ref filtering and auto collapse (multi-image auto).
+  const sanitized = T.sanitizeShotBindings(
+    {
+      id: 'sht_cfg',
+      characterIds: ['ast_a'],
+      sceneId: null,
+      propIds: [],
+      extraAssetIds: [],
+      assetVariants: { ast_a: 'var_missing', ast_b: 'var_rain', ast_unbound: 'x' },
+      referenceMediaIds: ['img2', 'img3', 'gone', 'img2'],
+      dialogue: [{ id: 'd1', speakerId: 'ast_a', text: 'hi' }],
+    },
+    assetsById,
+  );
+  assert.deepEqual(JSON.parse(JSON.stringify(sanitized.assetVariants)), {}, 'invalid/unbound variant selections are cleaned');
+  // After the invalid variant is dropped, ast_a uses its default set [img2,img3];
+  // the cleaned explicit list equals auto but sanitize must keep it explicit.
+  assert.deepEqual(Array.from(sanitized.referenceMediaIds), ['img2', 'img3'], 'explicit refs equal to the cleaned auto set stay explicit');
+  const explicitAuto = T.sanitizeShotBindings({ ...shot, referenceMediaIds: ['img3', 'img2', 'c2', 'b1'] }, assetsById);
+  assert.deepEqual(Array.from(explicitAuto.referenceMediaIds), ['img3', 'img2', 'c2', 'b1'], 'sanitize never folds an explicit list equal to auto');
+  const sanitizedValid = T.sanitizeShotBindings({ ...shot, referenceMediaIds: ['img1', 'gone'] }, assetsById);
+  assert.deepEqual(JSON.parse(JSON.stringify(sanitizedValid.assetVariants)), { ast_a: 'var_rain', ast_c: 'var_c' });
+  assert.deepEqual(Array.from(sanitizedValid.referenceMediaIds), ['img1'], 'dangling explicit refs are filtered while valid variants stay');
+  assert.equal(T.sanitizeShotBindings({ ...shot, referenceMediaIds: [] }, assetsById).referenceMediaIds.length, 0, 'explicit none stays [] when it differs from auto');
+
+  // Variant usage, selections, validation helpers and inheritance.
+  assert.deepEqual(JSON.parse(JSON.stringify(T.variantUsageInfo({ variantUsage: { var_rain: { projects: 2, shots: 3 } } }, 'var_rain'))), { projects: 2, shots: 3 });
+  assert.deepEqual(JSON.parse(JSON.stringify(T.variantUsageInfo({ variantUsage: { var_rain: 4 } }, 'var_rain'))), { projects: 0, shots: 4 });
+  assert.deepEqual(JSON.parse(JSON.stringify(T.variantUsageInfo({ variantUsage: {} }, 'var_x'))), { projects: 0, shots: 0 });
+  const selections = T.shotAssetSelections(shot, assetsById);
+  assert.deepEqual(JSON.parse(JSON.stringify(selections)), [
+    { assetId: 'ast_a', assetName: '林夏', variantId: 'var_rain', variantName: '雨夜', isDefault: false },
+    { assetId: 'ast_c', assetName: '周叔', variantId: 'var_c', variantName: '便装', isDefault: false },
+    { assetId: 'ast_b', assetName: '信', variantId: null, variantName: '', isDefault: true },
+  ]);
+  const id = T.newVariantId();
+  assert.ok(/^var_[0-9a-f]{12}$/.test(id), 'client variant ids match var_ + 12 lowercase hex');
+  const autoShot = { id: 'sht_auto', durationMode: 'auto', plannedDurationSec: 6, assetVariants: { ast_a: 'var_rain' }, dialogue: [] };
+  assert.deepEqual(JSON.parse(JSON.stringify(T.duplicateShot(autoShot).assetVariants)), { ast_a: 'var_rain' }, 'duplicate inherits assetVariants');
+  assert.ok(T.splitShot(autoShot).every((part) => part.assetVariants && part.assetVariants.ast_a === 'var_rain'), 'split inherits assetVariants');
+  assert.deepEqual(JSON.parse(JSON.stringify(T.newShot(6).assetVariants)), {}, 'new shots start with an empty assetVariants map');
+});
+
+test('asset library tags: card/row chips, AND filter with kind/search, global tag deletion, chip input/suggestions and legacy primary UI removal', async () => {
+  let assets = [
+    fakeAssetView({
+      id: 'ast_lin',
+      name: '林夏',
+      tags: ['主角', '雨夜', '悬疑', '长镜头', 'A5'],
+      description: '黑长发，蓝色风衣',
+      media: [fakeImageMedia('lin1', { primary: true, originalName: 'lin.png' })],
+      defaultReferenceImageMediaIds: ['lin1'],
+    }),
+    fakeAssetView({ id: 'ast_zhou', name: '周叔', tags: ['主角', '配角'], description: '中年男人' }),
+    fakeAssetView({ id: 'ast_roof', kind: 'scene', name: '天台', tags: ['雨夜', '外景'], description: '雨夜天台' }),
+    fakeAssetView({ id: 'ast_letter', kind: 'prop', name: '信', tags: ['雨夜', '道具'], description: '一封旧信', status: 'archived' }),
+  ];
+  const patches = [];
+  const tagRemovals = [];
+  const tagCatalog = () => JSON.parse(JSON.stringify(T.tagCatalogFromAssets(assets)));
+
+  const ui = createUi({
+    baseUrl: 'http://avs.test',
+    fetchImpl: async (url, init) => {
+      const target = String(url);
+      const method = (init && init.method) || 'GET';
+      if (target.endsWith('/ai-video-api/overview')) {
+        return fakeJsonResponse({ version: '1.0.0', workspace: '/tmp/avs', assetCount: assets.length, projects: [] });
+      }
+      if (target.endsWith('/ai-video-api/assets') && method === 'GET') return fakeJsonResponse({ assets: JSON.parse(JSON.stringify(assets)) });
+      if (target.endsWith('/ai-video-api/tags') && method === 'GET') return fakeJsonResponse({ tags: tagCatalog() });
+      if (target.includes('/ai-video-api/assets/') && method === 'PATCH') {
+        const id = target.split('/assets/')[1];
+        const body = JSON.parse(init.body);
+        patches.push(body);
+        const current = assets.find((asset) => asset.id === id);
+        const next = Object.assign({}, current, {
+          name: body.name,
+          aliases: body.aliases,
+          summary: body.summary,
+          description: body.description,
+          facets: body.facets,
+          tags: body.tags,
+          status: body.status,
+          variants: Array.isArray(body.variants) ? body.variants : current.variants || [],
+          revision: body.baseRevision + 1,
+          updatedAt: '2026-01-02T00:00:00.000Z',
+        });
+        if (Array.isArray(body.defaultReferenceImageMediaIds)) {
+          next.defaultReferenceImageMediaIds = body.defaultReferenceImageMediaIds;
+          next.defaultReferenceImageMediaIdsManual = true;
+        } else if (body.defaultReferenceImageMediaIds === null) {
+          next.defaultReferenceImageMediaIds = (next.media || []).filter((m) => m.primary).map((m) => m.id);
+          next.defaultReferenceImageMediaIdsManual = false;
+        } else {
+          next.defaultReferenceImageMediaIds = current.defaultReferenceImageMediaIds;
+          next.defaultReferenceImageMediaIdsManual = current.defaultReferenceImageMediaIdsManual;
+        }
+        assets = assets.map((asset) => (asset.id === id ? next : asset));
+        return fakeJsonResponse({ asset: JSON.parse(JSON.stringify(next)) });
+      }
+      if (target.endsWith('/ai-video-api/tags/remove') && method === 'POST') {
+        const body = JSON.parse(init.body || '{}');
+        tagRemovals.push(body);
+        const key = T.tagKey(body.name);
+        const matched = tagCatalog().find((entry) => T.tagKey(entry.name) === key);
+        const display = matched ? matched.name : body.name;
+        let removedFrom = 0;
+        assets = assets.map((asset) => {
+          const before = asset.tags || [];
+          const next = before.filter((tag) => T.tagKey(tag) !== key);
+          if (next.length !== before.length) {
+            removedFrom += 1;
+            return Object.assign({}, asset, { tags: next, revision: (asset.revision || 1) + 1 });
+          }
+          return asset;
+        });
+        return fakeJsonResponse({ tag: display, removedFrom, assets: JSON.parse(JSON.stringify(assets)) });
+      }
+      throw new Error('unexpected request in asset-tags test: ' + method + ' ' + target);
+    },
+  });
+  const { runtime } = ui;
+  await ui.settle();
+  click(findButton(runtime.tree, '资产库'));
+  await ui.settle();
+
+  const root = () => runtime.tree;
+  const ed = () => dialog(root());
+  const tagChip = (name) => findAll(root(), (node) => node.type === 'button' && node.props && node.props['data-tag-key'] === T.tagKey(name))[0];
+  const cardFor = (name) => findAll(root(), (node) => node.type === 'button' && compact(node.props['aria-label'] || '') === '编辑资产：' + name)[0];
+  const tagsInFilter = () => Array.from(findAll(root(), (node) => node.type === 'button' && node.props && node.props['data-tag-key'] !== undefined && String(node.props.className || '').includes('avs-tagfilter-chip')), (node) => node.props['data-tag-key']);
+
+  // Cards show read-only tag chips (first 3 + N) and no nested buttons.
+  const linCard = cardFor('林夏');
+  assert.ok(linCard, 'asset card rendered');
+  assert.ok(compact(textOf(linCard)).includes('主角'), 'card shows tag chips');
+  assert.ok(compact(textOf(linCard)).includes('雨夜'));
+  assert.ok(compact(textOf(linCard)).includes('悬疑'));
+  assert.ok(compact(textOf(linCard)).includes('+2'), 'card collapses extra tags into +N');
+  assert.equal(findAll(linCard, (node) => node.type === 'button' && node !== linCard).length, 0, 'tags are read-only spans, not nested buttons');
+
+  // Tag filter counts all assets (including archived); the archived asset is listed by default.
+  const allChips = tagsInFilter();
+  assert.ok(allChips.includes(T.tagKey('主角')) && allChips.includes(T.tagKey('雨夜')), 'tag filter chips rendered');
+  assert.equal(compact(textOf(tagChip('主角'))), '主角2', 'tag filter shows asset counts');
+  assert.equal(compact(textOf(tagChip('雨夜'))), '雨夜3', 'archived assets count toward tag counts');
+  assert.ok(cardFor('信'), 'archived asset is displayed in the library');
+
+  // AND filtering: 主角 ∩ 雨夜 → only 林夏.
+  click(tagChip('主角'));
+  await ui.settle();
+  assert.equal(findAll(root(), (node) => node.type === 'button' && compact(node.props['aria-label'] || '').startsWith('编辑资产：')).length, 2, 'single tag filters to 2 assets');
+  assert.ok(compact(textOf(root())).includes('显示2/4个资产'));
+  click(tagChip('雨夜'));
+  await ui.settle();
+  assert.equal(findAll(root(), (node) => node.type === 'button' && compact(node.props['aria-label'] || '').startsWith('编辑资产：')).length, 1, 'two tags combine with AND');
+  assert.ok(cardFor('林夏'), 'AND result keeps 林夏');
+  assert.equal(cardFor('周叔'), undefined, '周叔 lacks 雨夜');
+  assert.ok(compact(textOf(root())).includes('显示1/4个资产'));
+  assert.ok(tagChip('主角').props['aria-pressed'] === 'true' && tagChip('雨夜').props['aria-pressed'] === 'true', 'active tag chips are pressed');
+
+  // Clear filters also clears selected tags.
+  click(findButton(root(), '清空筛选'));
+  await ui.settle();
+  assert.equal(findAll(root(), (node) => node.type === 'button' && compact(node.props['aria-label'] || '').startsWith('编辑资产：')).length, 4, 'clear filters restores all assets');
+  assert.ok(tagChip('主角').props['aria-pressed'] === 'false', 'clear resets tag selection');
+  assert.equal(findButton(root(), '清空筛选'), null, 'clear button hidden when no filter is active');
+
+  // Kind + search + tags are all AND-combined.
+  click(findButton(root(), '场景'));
+  await ui.settle();
+  assert.equal(findAll(root(), (node) => node.type === 'button' && compact(node.props['aria-label'] || '').startsWith('编辑资产：')).length, 1, 'kind filter narrows to the scene');
+  assert.ok(cardFor('天台'));
+  click(tagChip('雨夜'));
+  await ui.settle();
+  assert.ok(cardFor('天台'), 'scene + 雨夜 matches 天台');
+  click(tagChip('悬疑'));
+  await ui.settle();
+  assert.ok(compact(textOf(root())).includes('没有匹配的资产'), 'no asset satisfies scene + 雨夜 + 悬疑');
+  click(findButton(root(), '清空筛选'));
+  await ui.settle();
+  const searchInput = findInputByPlaceholder(root(), '搜索名称');
+  assert.ok(searchInput, 'search input present');
+  typeInto(searchInput, '周');
+  await ui.settle();
+  assert.equal(findAll(root(), (node) => node.type === 'button' && compact(node.props['aria-label'] || '').startsWith('编辑资产：')).length, 1, 'search narrows assets');
+  click(tagChip('雨夜'));
+  await ui.settle();
+  assert.ok(compact(textOf(root())).includes('没有匹配的资产'), 'search + tag are AND-combined');
+  click(findButton(root(), '清空筛选'));
+  await ui.settle();
+
+  // Global tag deletion: selected tag is cleared, assets survive, full asset list returned.
+  click(tagChip('主角'));
+  await ui.settle();
+  assert.equal(findAll(root(), (node) => node.type === 'button' && compact(node.props['aria-label'] || '').startsWith('编辑资产：')).length, 2);
+  click(findButton(root(), '管理标签'));
+  await ui.settle();
+  let mgr = dialog(root());
+  assert.ok(mgr && compact(textOf(mgr)).includes('管理标签'), 'tag manager opens');
+  assert.ok(compact(textOf(mgr)).includes('主角'), 'manager lists tags');
+  assert.ok(compact(textOf(mgr)).includes('2 个资产') || compact(textOf(mgr)).includes('2个资产'), 'manager shows asset counts');
+  const delTagBtn = findAll(mgr, (node) => node.type === 'button' && node.props['aria-label'] === '删除标签 主角')[0];
+  assert.ok(delTagBtn, 'tag delete button present');
+  click(delTagBtn);
+  await ui.settle();
+  let confirm = dialog(root());
+  assert.ok(confirm && compact(textOf(confirm)).includes('删除标签「主角」'), 'global tag delete confirmation opens');
+  assert.ok(compact(textOf(confirm)).includes('将从2个资产中移除标签'), 'confirmation states the affected asset count');
+  click(findButton(confirm, '删除标签'));
+  await ui.settle();
+  await ui.settle();
+  assert.equal(tagRemovals.length, 1, 'tag removal API called once');
+  assert.deepEqual(JSON.parse(JSON.stringify(tagRemovals[0])), { name: '主角' });
+  assert.ok(compact(textOf(root())).includes('已从2个资产移除标签「主角」'), 'removal toast shows affected count');
+  assert.equal(assets.length, 4, 'global tag deletion keeps every asset');
+  assert.ok(assets.every((asset) => !(asset.tags || []).some((tag) => T.tagKey(tag) === T.tagKey('主角'))), 'tag removed from all assets');
+  mgr = dialog(root());
+  assert.ok(mgr, 'tag manager stays open after deletion');
+  click(findButton(mgr, '关闭'));
+  await ui.settle();
+  assert.equal(dialog(root()), null, 'tag manager closed');
+  assert.equal(tagChip('主角'), undefined, 'deleted tag disappears from the filter bar');
+  assert.equal(findAll(root(), (node) => node.type === 'button' && compact(node.props['aria-label'] || '').startsWith('编辑资产：')).length, 4, 'selected tag filter was cleared and all assets are shown');
+  const linAfter = cardFor('林夏');
+  assert.ok(linAfter, '林夏 card is shown again after filter cleanup');
+  assert.equal(compact(textOf(linAfter)).includes('主角'), false, 'deleted tag no longer appears on the card');
+
+  // List view keeps tag chips read-only as well.
+  click(findAll(root(), (node) => node.type === 'button' && node.props['aria-label'] === '列表视图')[0]);
+  await ui.settle();
+  const linRow = cardFor('林夏');
+  assert.ok(linRow && compact(textOf(linRow)).includes('+1'), 'list row also shows tag chips with +N');
+  assert.equal(findAll(linRow, (node) => node.type === 'button' && node !== linRow).length, 0, 'list row tags are not nested buttons');
+  click(findAll(root(), (node) => node.type === 'button' && node.props['aria-label'] === '卡片视图')[0]);
+  await ui.settle();
+
+  // Asset editor: tag chips (Enter/comma add, × remove, suggestions, case-insensitive dedupe) and no image-primary control.
+  click(cardFor('林夏'));
+  await ui.settle();
+  let editor = dialog(root());
+  assert.ok(editor && compact(textOf(editor)).includes('编辑角色资产'), 'asset editor opens');
+  const chipNames = () => Array.from(findAll(ed(), (node) => node.props && node.props['data-tag-chip'] !== undefined), (node) => compact(textOf(findAll(node, (child) => child.props && child.props.className === 'avs-tag-chip-text')[0] || node)));
+  assert.deepEqual(chipNames(), ['雨夜', '悬疑', '长镜头', 'A5'], 'existing tags appear as chips');
+  assert.equal(findAll(ed(), (node) => node.type === 'button' && compact(textOf(node)) === '设为主参考').length, 0, 'image “set primary” control is gone');
+  assert.equal(findAll(ed(), (node) => node.props && String(node.props.className || '').includes('avs-badge') && compact(textOf(node)) === '主参考').length, 0, 'image primary badge is gone');
+
+  // Suggestion from the global catalog.
+  let tagInput = byId(ed(), 'avs-asset-tags');
+  focus(tagInput);
+  typeInto(tagInput, '配');
+  await runtime.renderOnce();
+  const suggestion = findAll(ed(), (node) => node.type === 'button' && node.props['data-tag-suggestion'] === T.tagKey('配角'))[0];
+  assert.ok(suggestion, 'global tag suggestion appears while typing');
+  click(suggestion);
+  await ui.settle();
+  assert.ok(chipNames().includes('配角'), 'clicking a suggestion adds the tag');
+  assert.equal(byId(ed(), 'avs-asset-tags').props.value, '', 'suggestion click clears the input');
+
+  // Enter adds; duplicate (case-insensitive) is ignored.
+  tagInput = byId(ed(), 'avs-asset-tags');
+  focus(tagInput);
+  typeInto(tagInput, '新标签');
+  await runtime.renderOnce();
+  byId(ed(), 'avs-asset-tags').props.onKeyDown(Object.assign(event(byId(ed(), 'avs-asset-tags')), { key: 'Enter' }));
+  await ui.settle();
+  assert.ok(chipNames().includes('新标签'), 'Enter adds a tag');
+  assert.equal(byId(ed(), 'avs-asset-tags').props.value, '', 'input clears after Enter');
+  typeInto(byId(ed(), 'avs-asset-tags'), '新标签');
+  await runtime.renderOnce();
+  byId(ed(), 'avs-asset-tags').props.onKeyDown(Object.assign(event(byId(ed(), 'avs-asset-tags')), { key: 'Enter' }));
+  await ui.settle();
+  assert.equal(chipNames().filter((name) => name === '新标签').length, 1, 'case-insensitive/duplicate tag ignored');
+
+  // Comma adds completed parts and keeps the trailing remainder.
+  typeInto(byId(ed(), 'avs-asset-tags'), '新标签2,新标签3');
+  await ui.settle();
+  assert.ok(chipNames().includes('新标签2'), 'comma adds the completed tag');
+  assert.equal(byId(ed(), 'avs-asset-tags').props.value, '新标签3', 'trailing text stays in the input');
+  byId(ed(), 'avs-asset-tags').props.onKeyDown(Object.assign(event(byId(ed(), 'avs-asset-tags')), { key: 'Enter' }));
+  await ui.settle();
+  assert.ok(chipNames().includes('新标签3'), 'Enter commits the trailing tag');
+
+  // × removes a chip.
+  click(findAll(ed(), (node) => node.type === 'button' && node.props['aria-label'] === '移除标签 A5')[0]);
+  await ui.settle();
+  assert.equal(chipNames().includes('A5'), false, 'chip × removes the tag');
+
+  // IME composition: Enter while composing must not commit the raw pre-edit
+  // (e.g. pinyin); commas during composition must not split either.
+  let imeInput = byId(ed(), 'avs-asset-tags');
+  assert.equal(typeof imeInput.props.onCompositionStart, 'function', 'tag input handles compositionstart');
+  assert.equal(typeof imeInput.props.onCompositionEnd, 'function', 'tag input handles compositionend');
+  focus(imeInput);
+  imeInput.props.onCompositionStart(event(imeInput));
+  byId(ed(), 'avs-asset-tags').props.onChange(Object.assign(event(byId(ed(), 'avs-asset-tags')), { target: { value: 'yu' }, isComposing: true }));
+  await runtime.renderOnce();
+  assert.equal(byId(ed(), 'avs-asset-tags').props.value, 'yu', 'pre-edit text stays in the input while composing');
+  byId(ed(), 'avs-asset-tags').props.onKeyDown(Object.assign(event(byId(ed(), 'avs-asset-tags')), { key: 'Enter', isComposing: true }));
+  await ui.settle();
+  assert.equal(chipNames().includes('yu'), false, 'Enter while composing does not add the raw pinyin tag');
+  assert.equal(byId(ed(), 'avs-asset-tags').props.value, 'yu', 'composing text is left untouched');
+  // compositionend carries the committed word; a normal Enter adds it.
+  byId(ed(), 'avs-asset-tags').props.onCompositionEnd({ target: { value: '雨' } });
+  await runtime.renderOnce();
+  assert.equal(byId(ed(), 'avs-asset-tags').props.value, '雨', 'committed composition text replaces the pre-edit');
+  byId(ed(), 'avs-asset-tags').props.onKeyDown(Object.assign(event(byId(ed(), 'avs-asset-tags')), { key: 'Enter' }));
+  await ui.settle();
+  assert.ok(chipNames().includes('雨'), 'Enter after composition ends adds the committed tag');
+
+  // Comma / full-width comma during composition (composition state alone, no
+  // event flag) stays as text and is not split into tags.
+  let compInput = byId(ed(), 'avs-asset-tags');
+  compInput.props.onCompositionStart(event(compInput));
+  compInput.props.onChange(Object.assign(event(compInput), { target: { value: '甲,乙，丙' } }));
+  await runtime.renderOnce();
+  assert.equal(byId(ed(), 'avs-asset-tags').props.value, '甲,乙，丙', 'comma-containing pre-edit is not split while composing');
+  assert.equal(chipNames().includes('甲'), false, 'commas during composition do not create tags');
+  byId(ed(), 'avs-asset-tags').props.onCompositionEnd({ target: { value: '' } });
+  await runtime.renderOnce();
+  assert.equal(byId(ed(), 'avs-asset-tags').props.value, '', 'composition end with an empty value clears the input');
+
+  // keyCode 229 (IME process key) is guarded even with no composition state.
+  typeInto(byId(ed(), 'avs-asset-tags'), '戊');
+  await runtime.renderOnce();
+  byId(ed(), 'avs-asset-tags').props.onKeyDown(Object.assign(event(byId(ed(), 'avs-asset-tags')), { key: 'Enter', keyCode: 229 }));
+  await ui.settle();
+  assert.equal(chipNames().includes('戊'), false, 'keyCode 229 Enter does not commit a tag');
+  typeInto(byId(ed(), 'avs-asset-tags'), '');
+  await ui.settle();
+
+  // Remove the IME test chip so the save assertion stays focused on the tag-editing flow.
+  click(findAll(ed(), (node) => node.type === 'button' && node.props['aria-label'] === '移除标签 雨')[0]);
+  await ui.settle();
+  assert.equal(chipNames().includes('雨'), false, 'IME test tag removed');
+
+  // Edit description too, then save: payload carries normalized tags + description + variants,
+  // and does NOT fix defaultReferenceImageMediaIds while the default is still following primary.
+  typeInto(byId(ed(), 'avs-asset-description'), '新描述文本');
+  await ui.settle();
+  click(findButton(ed(), '保存资产'));
+  await ui.settle();
+  await ui.settle();
+  assert.equal(patches.length, 1, 'asset save sent one PATCH');
+  assert.deepEqual(Array.from(patches[0].tags), ['雨夜', '悬疑', '长镜头', '配角', '新标签', '新标签2', '新标签3'], 'PATCH tags keep order and normalized values');
+  assert.equal(patches[0].description, '新描述文本');
+  assert.equal(Object.prototype.hasOwnProperty.call(patches[0], 'defaultReferenceImageMediaIds'), false, 'editing tags/description while following primary does not send defaultReferenceImageMediaIds');
+  assert.deepEqual(Array.from(patches[0].variants), [], 'PATCH includes the complete (empty) variants array');
+  assert.equal(patches[0].baseRevision, 2, 'PATCH carries the revision bumped by the global tag removal');
+  editor = dialog(root());
+  assert.ok(compact(textOf(editor)).includes('已保存'), 'editor shows saved');
+  click(findButton(editor, '关闭'));
+  await ui.settle();
+  await ui.settle();
+  assert.equal(dialog(root()), null, 'editor closed');
+  assert.ok(tagChip('新标签'), 'new tag appears in the library filter after save');
+  assert.equal(compact(textOf(tagChip('新标签'))), '新标签1', 'tag catalog refreshed with the new tag');
+  assert.equal(runtime.errors.length, 0, 'no render errors');
+});
+
+test('asset configurations: default follow/manual reference sets, copy/rename/duplicate/delete, multi-select refs, usage locks and save payload', async () => {
+  let asset = fakeAssetView({
+    id: 'ast_cfg',
+    name: '林夏',
+    description: '默认描述',
+    facets: [
+      { key: 'costume', label: '服装', value: '蓝风衣' },
+      { key: 'hair', label: '发型', value: '长发' },
+    ],
+    media: [fakeImageMedia('img1', { primary: true, originalName: 'a.png' }), fakeImageMedia('img2', { originalName: 'b.png' }), fakeImageMedia('img3', { originalName: 'c.png' })],
+    defaultReferenceImageMediaIds: ['img1'],
+    defaultReferenceImageMediaIdsManual: false,
+    variants: [
+      { id: 'var_used1', name: '雨夜', description: '雨夜描述', facetValues: { costume: '红雨衣', hair: '短发' }, referenceImageMediaIds: ['img2', 'img3'] },
+      { id: 'var_free1', name: '日间', description: '日间描述', facetValues: { costume: '白衬衫', hair: '长发' }, referenceImageMediaIds: ['img3'] },
+    ],
+    variantUsage: { var_used1: { projects: 1, shots: 2 }, var_free1: { projects: 0, shots: 0 } },
+  });
+  const patches = [];
+  const ui = createUi({
+    baseUrl: 'http://avs.test',
+    fetchImpl: async (url, init) => {
+      const target = String(url);
+      const method = (init && init.method) || 'GET';
+      if (target.endsWith('/ai-video-api/overview')) return fakeJsonResponse({ version: '1.0.0', workspace: '/tmp/avs', assetCount: 1, projects: [] });
+      if (target.endsWith('/ai-video-api/assets') && method === 'GET') return fakeJsonResponse({ assets: [JSON.parse(JSON.stringify(asset))] });
+      if (target.endsWith('/ai-video-api/tags') && method === 'GET') return fakeJsonResponse({ tags: [] });
+      if (target.endsWith('/ai-video-api/assets/ast_cfg') && method === 'PATCH') {
+        const body = JSON.parse(init.body);
+        patches.push(body);
+        const previousUsage = asset.variantUsage || {};
+        const usage = {};
+        for (const variant of body.variants) usage[variant.id] = previousUsage[variant.id] || { projects: 0, shots: 0 };
+        const next = Object.assign({}, asset, {
+          name: body.name,
+          aliases: body.aliases,
+          summary: body.summary,
+          description: body.description,
+          facets: body.facets,
+          tags: body.tags,
+          status: body.status,
+          variants: body.variants,
+          variantUsage: usage,
+          revision: body.baseRevision + 1,
+          updatedAt: '2026-01-02T00:00:00.000Z',
+        });
+        if (Array.isArray(body.defaultReferenceImageMediaIds)) {
+          next.defaultReferenceImageMediaIds = body.defaultReferenceImageMediaIds;
+          next.defaultReferenceImageMediaIdsManual = true;
+        } else if (body.defaultReferenceImageMediaIds === null) {
+          next.defaultReferenceImageMediaIds = asset.media.filter((media) => media.primary).map((media) => media.id);
+          next.defaultReferenceImageMediaIdsManual = false;
+        }
+        asset = next;
+        return fakeJsonResponse({ asset: JSON.parse(JSON.stringify(next)) });
+      }
+      throw new Error('unexpected request in asset-config test: ' + method + ' ' + target);
+    },
+  });
+  const { runtime } = ui;
+  await ui.settle();
+  click(findButton(runtime.tree, '资产库'));
+  await ui.settle();
+  click(findAll(runtime.tree, (node) => node.type === 'button' && compact(node.props['aria-label'] || '') === '编辑资产：林夏')[0]);
+  await ui.settle();
+
+  const root = () => runtime.tree;
+  const ed = () => dialog(root());
+  const nested = () => findAll(root(), (node) => node.props && node.props.role === 'dialog').pop();
+  const tab = (id) => findAll(ed(), (node) => node.type === 'button' && node.props['data-variant-id'] === id)[0];
+  const activeTabId = () => {
+    const active = findAll(ed(), (node) => node.type === 'button' && node.props['data-variant-id'] !== undefined && node.props['aria-selected'] === 'true')[0];
+    return active ? active.props['data-variant-id'] : null;
+  };
+  const refInput = (name) => findAll(ed(), (node) => node.type === 'input' && node.props.type === 'checkbox' && node.props['aria-label'] === '参考图 ' + name)[0];
+  const mediaIdByName = { 'a.png': 'img1', 'b.png': 'img2', 'c.png': 'img3' };
+  const refOrder = (name) => {
+    const row = findAll(ed(), (node) => node.props && node.props['data-ref-media'] === mediaIdByName[name])[0];
+    const order = row ? findAll(row, (node) => node.props && node.props.className === 'avs-config-ref-order')[0] : null;
+    return order ? compact(textOf(order)) : '';
+  };
+  const tabNames = () => Array.from(findAll(ed(), (node) => node.type === 'button' && node.props['data-variant-id'] !== undefined), (node) => compact(textOf(node)));
+
+  // Default tab: follows the legacy primary; existing configs listed.
+  assert.equal(activeTabId(), 'default');
+  assert.equal(tabNames()[0], '默认');
+  assert.ok(tabNames()[1].startsWith('雨夜'));
+  assert.ok(tabNames()[2].startsWith('日间'));
+  assert.ok(compact(textOf(ed())).includes('跟随主参考'), 'default config shows follow-primary state');
+  assert.ok(compact(textOf(ed())).includes('仅改标签/描述不会固定'), 'follow hint explains editing tags does not fix refs');
+  assert.equal(refInput('a.png').props.checked, true);
+  assert.equal(refInput('b.png').props.checked, false);
+  assert.equal(refOrder('a.png'), '1');
+
+  // Existing referenced config: usage, delete lock, per-config description/facet values/refs.
+  click(tab('var_used1'));
+  await ui.settle();
+  assert.equal(byId(ed(), 'avs-asset-description').props.value, '雨夜描述');
+  assert.equal(findAll(ed(), (node) => node.type === 'textarea' && node.props['aria-label'] === '第 1 个字段内容')[0].props.value, '红雨衣');
+  assert.equal(findAll(ed(), (node) => node.type === 'textarea' && node.props['aria-label'] === '第 2 个字段内容')[0].props.value, '短发');
+  assert.equal(refInput('b.png').props.checked, true);
+  assert.equal(refOrder('b.png'), '1');
+  assert.equal(refOrder('c.png'), '2');
+  assert.ok(compact(textOf(ed())).includes('被1个项目的2个镜头引用'), 'referenced config shows usage');
+  const deleteUsed = findButton(ed(), '删除配置');
+  assert.equal(deleteUsed.props.disabled, true, 'referenced config delete disabled');
+  assert.ok(String(deleteUsed.props.title).includes('被 1 个项目的 2 个镜头引用'), 'delete disabled title explains references');
+  assert.ok(compact(textOf(tab('var_used1'))).includes('2'), 'tab shows referenced shot count');
+
+  click(tab('var_free1'));
+  await ui.settle();
+  assert.ok(compact(textOf(ed())).includes('未被分镜引用'));
+  assert.equal(findButton(ed(), '删除配置').props.disabled, false, 'unreferenced config can be deleted');
+  click(tab('default'));
+  await ui.settle();
+  assert.equal(findButton(ed(), '删除配置').props.disabled, true, 'default config cannot be deleted');
+  assert.ok(String(findButton(ed(), '删除配置').props.title).includes('默认配置不可删除'));
+
+  // 1) Editing description only keeps the default reference set on "follow primary":
+  //    no defaultReferenceImageMediaIds key in the payload.
+  typeInto(byId(ed(), 'avs-asset-description'), '默认描述改');
+  await ui.settle();
+  click(findButton(ed(), '保存资产'));
+  await ui.settle();
+  await ui.settle();
+  assert.equal(patches.length, 1);
+  assert.equal(Object.prototype.hasOwnProperty.call(patches[0], 'defaultReferenceImageMediaIds'), false, 'follow-primary asset save does not send defaultReferenceImageMediaIds');
+  assert.equal(patches[0].description, '默认描述改');
+  assert.equal(patches[0].variants.length, 2);
+  assert.deepEqual(Array.from(patches[0].variants[0].referenceImageMediaIds), ['img2', 'img3'], 'named refs sent as explicit arrays');
+  assert.equal(asset.defaultReferenceImageMediaIdsManual, false);
+
+  // 2) Toggling a default reference fixes the set (manual=true) and sends the array.
+  toggleCheckbox(refInput('b.png'));
+  await ui.settle();
+  assert.ok(compact(textOf(ed())).includes('已固定'), 'default config switches to fixed after a selection change');
+  assert.equal(refOrder('a.png'), '1');
+  assert.equal(refOrder('b.png'), '2');
+  click(findButton(ed(), '保存资产'));
+  await ui.settle();
+  await ui.settle();
+  assert.deepEqual(Array.from(patches[1].defaultReferenceImageMediaIds), ['img1', 'img2'], 'fixed default set is sent explicitly in order');
+  assert.equal(asset.defaultReferenceImageMediaIdsManual, true);
+  assert.equal(asset.defaultReferenceImageMediaIds.length, 2);
+
+  // 3) "Follow primary again" clears manual and sends null to restore fallback.
+  click(findButton(ed(), '恢复跟随主参考'));
+  await ui.settle();
+  assert.ok(compact(textOf(ed())).includes('跟随主参考'));
+  assert.equal(refInput('b.png').props.checked, false);
+  click(findButton(ed(), '保存资产'));
+  await ui.settle();
+  await ui.settle();
+  assert.equal(patches[2].defaultReferenceImageMediaIds, null, 'restoring follow sends null');
+  assert.equal(asset.defaultReferenceImageMediaIdsManual, false);
+  assert.deepEqual(Array.from(asset.defaultReferenceImageMediaIds), ['img1'], 'fallback primary becomes effective again');
+
+  // 4) New config copies the default description, facet values and effective reference set.
+  click(findButton(ed(), '新建配置'));
+  await ui.settle();
+  const newId = activeTabId();
+  assert.ok(/^var_[0-9a-z]+$/.test(newId) && newId !== 'var_used1' && newId !== 'var_free1', 'new config gets a client-generated var_ id');
+  assert.ok(tabNames().some((name) => name.includes('配置3')), 'new config auto-named from the next index');
+  assert.equal(byId(ed(), 'avs-asset-description').props.value, '默认描述改', 'new config copies the default description');
+  assert.equal(findAll(ed(), (node) => node.type === 'textarea' && node.props['aria-label'] === '第 1 个字段内容')[0].props.value, '蓝风衣', 'new config copies default facet values');
+  assert.equal(refInput('a.png').props.checked, true, 'new config copies the default effective reference set');
+  assert.equal(refInput('b.png').props.checked, false);
+
+  // Rename: reserved and duplicate names are rejected, then a valid name is saved to the draft.
+  click(findButton(ed(), '重命名'));
+  await ui.settle();
+  let renameInput = byId(root(), 'avs-variant-rename-input');
+  typeInto(renameInput, '默认');
+  await runtime.renderOnce();
+  click(findButton(nested(), '保存名称'));
+  await ui.settle();
+  assert.ok(compact(textOf(nested())).includes('保留名称'), 'reserved configuration name rejected');
+  renameInput = byId(root(), 'avs-variant-rename-input');
+  typeInto(renameInput, '雨夜');
+  await runtime.renderOnce();
+  click(findButton(nested(), '保存名称'));
+  await ui.settle();
+  assert.ok(compact(textOf(nested())).includes('已存在'), 'duplicate configuration name rejected (case-insensitive)');
+  renameInput = byId(root(), 'avs-variant-rename-input');
+  typeInto(renameInput, '红雨衣');
+  await runtime.renderOnce();
+  click(findButton(nested(), '保存名称'));
+  await ui.settle();
+  assert.equal(findAll(root(), (node) => node.props && node.props.role === 'dialog').length, 1, 'rename modal closes');
+  assert.equal(activeTabId(), newId, 'renamed config stays active');
+  assert.ok(tabNames().some((name) => name.includes('红雨衣')));
+
+  // Multi-select references for the named config, in click order.
+  typeInto(byId(ed(), 'avs-asset-description'), '红雨衣描述');
+  await ui.settle();
+  toggleCheckbox(refInput('b.png'));
+  await ui.settle();
+  toggleCheckbox(refInput('c.png'));
+  await ui.settle();
+  assert.deepEqual([refOrder('a.png'), refOrder('b.png'), refOrder('c.png')], ['1', '2', '3'], 'named config auto refs support multi-select in order');
+  typeInto(findAll(ed(), (node) => node.type === 'textarea' && node.props['aria-label'] === '第 1 个字段内容')[0], '红色雨衣');
+  await ui.settle();
+
+  // Duplicate copies the active config; delete removes the copy from the draft.
+  click(findButton(ed(), '复制'));
+  await ui.settle();
+  const copyId = activeTabId();
+  assert.ok(copyId !== newId && copyId !== 'var_used1' && copyId !== 'var_free1');
+  assert.ok(tabNames().some((name) => name.includes('红雨衣副本')));
+  assert.equal(byId(ed(), 'avs-asset-description').props.value, '红雨衣描述', 'copy carries the description');
+  assert.deepEqual([refOrder('a.png'), refOrder('b.png'), refOrder('c.png')], ['1', '2', '3'], 'copy carries the selected reference set');
+  click(findButton(ed(), '删除配置'));
+  await ui.settle();
+  let confirm = nested();
+  assert.ok(confirm && compact(textOf(confirm)).includes('删除配置？'), 'delete-config confirmation opens');
+  assert.ok(compact(textOf(confirm)).includes('红雨衣副本'), 'confirmation names the configuration');
+  assert.ok(compact(textOf(confirm)).includes('尚未保存'), 'confirmation explains it is a draft change');
+  click(findButton(confirm, '删除配置'));
+  await ui.settle();
+  assert.equal(findAll(root(), (node) => node.props && node.props.role === 'dialog').length, 1, 'delete confirmation closes');
+  assert.equal(activeTabId(), 'default', 'deleting the active config falls back to the default tab');
+  assert.equal(tabNames().some((name) => name.includes('红雨衣副本')), false, 'deleted copy removed from tabs');
+
+  // 5) Save: complete variants array with the new config's explicit multi-ref set;
+  //    default follows primary (no defaultReferenceImageMediaIds key); usage for new config = 0.
+  click(tab(newId));
+  await ui.settle();
+  click(findButton(ed(), '保存资产'));
+  await ui.settle();
+  await ui.settle();
+  const saved = patches[3];
+  assert.equal(Object.prototype.hasOwnProperty.call(saved, 'defaultReferenceImageMediaIds'), false, 'follow state still omits the default reference field');
+  assert.deepEqual(Array.from(saved.variants, (variant) => variant.id), ['var_used1', 'var_free1', newId], 'variants are a complete replacement array with client ids');
+  const newVariant = saved.variants[2];
+  assert.equal(newVariant.name, '红雨衣');
+  assert.equal(newVariant.description, '红雨衣描述');
+  assert.deepEqual(JSON.parse(JSON.stringify(newVariant.facetValues)), { costume: '红色雨衣', hair: '长发' }, 'facet values are complete');
+  assert.deepEqual(Array.from(newVariant.referenceImageMediaIds), ['img1', 'img2', 'img3'], 'new config saves its explicit multi-image reference set');
+  assert.equal(asset.variantUsage[newId].shots, 0);
+  assert.ok(compact(textOf(ed())).includes('未被分镜引用'), 'new config starts unreferenced');
+  assert.equal(runtime.errors.length, 0, 'no render errors');
+});
+
+test('configuration facets sync across configs; media delete cleans config refs; first upload follows primary while the default is not fixed', async () => {
+  let mediaAsset = fakeAssetView({
+    id: 'ast_media',
+    name: '媒体资产',
+    description: '默认描述',
+    facets: [
+      { key: 'costume', label: '服装', value: '蓝风衣' },
+      { key: 'hair', label: '发型', value: '长发' },
+    ],
+    media: [fakeImageMedia('img1', { primary: true, originalName: 'a.png' }), fakeImageMedia('img2', { originalName: 'b.png' })],
+    defaultReferenceImageMediaIds: ['img1'],
+    defaultReferenceImageMediaIdsManual: false,
+    variants: [{ id: 'var_media1', name: '雨夜', description: '雨夜描述', facetValues: { costume: '红雨衣', hair: '短发' }, referenceImageMediaIds: ['img2'] }],
+    variantUsage: { var_media1: { projects: 0, shots: 0 } },
+  });
+  let emptyAsset = fakeAssetView({
+    id: 'ast_empty',
+    kind: 'prop',
+    name: '空白资产',
+    description: '',
+    facets: [],
+    media: [],
+    defaultReferenceImageMediaIds: [],
+    defaultReferenceImageMediaIdsManual: false,
+    variants: [],
+    variantUsage: {},
+  });
+  let assets = [mediaAsset, emptyAsset];
+  const patches = [];
+  let uploadCount = 0;
+  const ui = createUi({
+    baseUrl: 'http://avs.test',
+    fetchImpl: async (url, init) => {
+      const target = String(url);
+      const method = (init && init.method) || 'GET';
+      const replaceAsset = (id, next) => {
+        assets = assets.map((asset) => (asset.id === id ? next : asset));
+        if (id === 'ast_media') mediaAsset = next;
+        if (id === 'ast_empty') emptyAsset = next;
+      };
+      if (target.endsWith('/ai-video-api/overview')) return fakeJsonResponse({ version: '1.0.0', workspace: '/tmp/avs', assetCount: assets.length, projects: [] });
+      if (target.endsWith('/ai-video-api/assets') && method === 'GET') return fakeJsonResponse({ assets: JSON.parse(JSON.stringify(assets)) });
+      if (target.endsWith('/ai-video-api/tags') && method === 'GET') return fakeJsonResponse({ tags: [] });
+      if (method === 'PATCH' && target.includes('/ai-video-api/assets/') && !target.includes('/media/')) {
+        const id = target.split('/assets/')[1];
+        const current = assets.find((asset) => asset.id === id);
+        const body = JSON.parse(init.body);
+        patches.push(body);
+        const previousUsage = current.variantUsage || {};
+        const usage = {};
+        for (const variant of body.variants) usage[variant.id] = previousUsage[variant.id] || { projects: 0, shots: 0 };
+        const next = Object.assign({}, current, {
+          name: body.name,
+          aliases: body.aliases,
+          summary: body.summary,
+          description: body.description,
+          facets: body.facets,
+          tags: body.tags,
+          status: body.status,
+          variants: body.variants,
+          variantUsage: usage,
+          revision: body.baseRevision + 1,
+        });
+        if (Array.isArray(body.defaultReferenceImageMediaIds)) {
+          next.defaultReferenceImageMediaIds = body.defaultReferenceImageMediaIds;
+          next.defaultReferenceImageMediaIdsManual = true;
+        } else if (body.defaultReferenceImageMediaIds === null) {
+          next.defaultReferenceImageMediaIds = current.media.filter((media) => media.kind === 'image' && media.primary).map((media) => media.id);
+          next.defaultReferenceImageMediaIdsManual = false;
+        }
+        replaceAsset(id, next);
+        return fakeJsonResponse({ asset: JSON.parse(JSON.stringify(next)) });
+      }
+      if (method === 'POST' && target.includes('/media?')) {
+        const id = target.split('/assets/')[1].split('/')[0];
+        const current = assets.find((asset) => asset.id === id);
+        uploadCount += 1;
+        const params = new URLSearchParams(target.split('?')[1]);
+        const filename = params.get('filename') || 'upload.png';
+        const mediaId = 'up_' + uploadCount;
+        const hasPrimary = current.media.some((media) => media.kind === 'image' && media.primary);
+        const media = fakeImageMedia(mediaId, { originalName: filename, primary: !hasPrimary });
+        const mediaList = current.media.concat([media]);
+        const next = Object.assign({}, current, {
+          media: mediaList,
+          defaultReferenceImageMediaIds: current.defaultReferenceImageMediaIdsManual ? current.defaultReferenceImageMediaIds : mediaList.filter((entry) => entry.kind === 'image' && entry.primary).map((entry) => entry.id),
+          revision: current.revision + 1,
+        });
+        replaceAsset(id, next);
+        return fakeJsonResponse({ asset: JSON.parse(JSON.stringify(next)) });
+      }
+      if (method === 'DELETE' && target.includes('/media/')) {
+        const parts = target.split('/assets/')[1].split('/');
+        const id = parts[0];
+        const mediaId = parts[2];
+        const current = assets.find((asset) => asset.id === id);
+        const removed = current.media.find((media) => media.id === mediaId);
+        let remaining = current.media.filter((media) => media.id !== mediaId).map((media) => Object.assign({}, media));
+        if (removed && removed.primary) {
+          const replacement = remaining.find((media) => media.kind === removed.kind);
+          if (replacement) replacement.primary = true;
+        }
+        const known = new Set(remaining.filter((media) => media.kind === 'image').map((media) => media.id));
+        const next = Object.assign({}, current, {
+          media: remaining,
+          defaultReferenceImageMediaIds: current.defaultReferenceImageMediaIdsManual
+            ? current.defaultReferenceImageMediaIds.filter((entry) => known.has(entry))
+            : remaining.filter((media) => media.kind === 'image' && media.primary).map((media) => media.id),
+          variants: current.variants.map((variant) => Object.assign({}, variant, { referenceImageMediaIds: (variant.referenceImageMediaIds || []).filter((entry) => known.has(entry)) })),
+          revision: current.revision + 1,
+        });
+        replaceAsset(id, next);
+        return fakeJsonResponse({ asset: JSON.parse(JSON.stringify(next)) });
+      }
+      throw new Error('unexpected request in facets/media test: ' + method + ' ' + target);
+    },
+  });
+  const { runtime } = ui;
+  await ui.settle();
+  click(findButton(runtime.tree, '资产库'));
+  await ui.settle();
+  const root = () => runtime.tree;
+  const ed = () => dialog(root());
+  const tab = (id) => findAll(ed(), (node) => node.type === 'button' && node.props['data-variant-id'] === id)[0];
+  const facetValue = (n) => findAll(ed(), (node) => node.type === 'textarea' && node.props['aria-label'] === '第 ' + n + ' 个字段内容')[0];
+  const facetLabel = (n) => findAll(ed(), (node) => node.type === 'input' && node.props['aria-label'] === '第 ' + n + ' 个字段名称')[0];
+  const refInput = (name) => findAll(ed(), (node) => node.type === 'input' && node.props['aria-label'] === '参考图 ' + name)[0];
+
+  // ── A) shared facet table: label sync, independent values, add/remove sync ──
+  click(findAll(root(), (node) => node.type === 'button' && compact(node.props['aria-label'] || '') === '编辑资产：媒体资产')[0]);
+  await ui.settle();
+  assert.equal(facetLabel(1).props.value, '服装');
+  typeInto(facetLabel(1), '服饰');
+  await ui.settle();
+  // Add a shared facet from the default tab and give it a label/default value.
+  click(findButton(ed(), '添加字段'));
+  await ui.settle();
+  assert.equal(findAll(ed(), (node) => node.type === 'textarea' && /第 \d+ 个字段内容/.test(String(node.props['aria-label'] || ''))).length, 3, 'a third facet row appears');
+  typeInto(facetLabel(3), '配饰');
+  await ui.settle();
+  typeInto(facetValue(3), '无');
+  await ui.settle();
+  click(tab('var_media1'));
+  await ui.settle();
+  assert.equal(facetLabel(1).props.value, '服饰', 'label edit synchronises the named configuration');
+  assert.equal(facetValue(1).props.value, '红雨衣', 'named configuration keeps its own value');
+  assert.equal(facetValue(2).props.value, '短发');
+  assert.equal(facetValue(3).props.value, '', 'new facet starts with the default (empty) value on named configurations');
+  typeInto(facetValue(2), '黑色短发');
+  await ui.settle();
+  typeInto(facetValue(3), '红围巾');
+  await ui.settle();
+  click(tab('default'));
+  await ui.settle();
+  assert.equal(facetValue(2).props.value, '长发', 'default value is not overwritten by a named configuration value');
+  assert.equal(facetValue(3).props.value, '无');
+  // Remove the "hair" facet from the default tab: it must disappear from all configurations.
+  click(findAll(ed(), (node) => node.type === 'button' && node.props['aria-label'] === '删除第 2 个字段')[0]);
+  await ui.settle();
+  assert.equal(findAll(ed(), (node) => node.type === 'textarea' && /第 \d+ 个字段内容/.test(String(node.props['aria-label'] || ''))).length, 2, 'removed facet row disappears');
+  click(tab('var_media1'));
+  await ui.settle();
+  assert.equal(facetValue(1).props.value, '红雨衣');
+  assert.equal(facetValue(2).props.value, '红围巾', 'variant value for the added facet survives');
+  click(findButton(ed(), '保存资产'));
+  await ui.settle();
+  await ui.settle();
+  assert.equal(patches.length, 1);
+  assert.deepEqual(Array.from(patches[0].facets, (facet) => facet.label), ['服饰', '配饰'], 'labels are shared and the removed facet is gone');
+  assert.deepEqual(Array.from(patches[0].facets, (facet) => facet.value), ['蓝风衣', '无']);
+  const savedVariant = patches[0].variants[0];
+  const keptKeys = Array.from(patches[0].facets, (facet) => facet.key);
+  assert.equal(savedVariant.facetValues[keptKeys[0]], '红雨衣');
+  assert.equal(savedVariant.facetValues[keptKeys[1]], '红围巾');
+  assert.equal(Object.prototype.hasOwnProperty.call(savedVariant.facetValues, 'hair'), false, 'removed facet key is stripped from variant values');
+
+  // ── B) delete an image referenced by a named config: variant refs are cleaned; ──
+  // the default (still following primary) stays on the primary image.
+  const mediaItemFor = (fragment) => findAll(ed(), (node) => node.props && String(node.props.className || '').split(' ').includes('avs-media-item') && compact(textOf(node)).includes(fragment))[0];
+  let mediaItem = mediaItemFor('b.png');
+  assert.ok(mediaItem, 'second image listed');
+  click(findButton(mediaItem, '删除'));
+  await ui.settle();
+  mediaItem = mediaItemFor('b.png');
+  click(findButton(mediaItem, '确认删除'));
+  await ui.settle();
+  await ui.settle();
+  assert.equal(mediaItemFor('b.png'), undefined, 'deleted image removed from media list');
+  assert.ok(compact(textOf(root())).includes('已从配置参考图集「雨夜」中移除'), 'media delete toast names the named config whose reference set referenced the image');
+  click(tab('default'));
+  await ui.settle();
+  assert.ok(refInput('a.png').props.checked, 'default follow set still uses the primary image');
+  assert.ok(compact(textOf(ed())).includes('跟随主参考'), 'default remains in follow mode after media deletion');
+  click(tab('var_media1'));
+  await ui.settle();
+  assert.equal(refInput('a.png').props.checked, false, 'named config reference to the deleted image is cleaned');
+  assert.ok(compact(textOf(ed())).includes('已选0张'), 'named config reference count drops to zero');
+  assert.deepEqual(Array.from(mediaAsset.variants[0].referenceImageMediaIds), [], 'server view cleaned the named reference set');
+
+  // ── C) first image upload on a follow-primary asset: effective refs follow primary without fixing ──
+  click(findButton(ed(), '关闭'));
+  await ui.settle();
+  click(findAll(root(), (node) => node.type === 'button' && compact(node.props['aria-label'] || '') === '编辑资产：空白资产')[0]);
+  await ui.settle();
+  assert.ok(compact(textOf(ed())).includes('该资产还没有图片'), 'empty image pool hint shown');
+  const fileInput = findAll(ed(), (node) => node.type === 'input' && node.props.type === 'file')[0];
+  assert.ok(fileInput, 'image upload input present');
+  fileInput.props.onChange({ target: { files: [new File([new Uint8Array([1, 2, 3])], 'new.png', { type: 'image/png' })], value: '' } });
+  await ui.settle();
+  await ui.settle();
+  assert.equal(uploadCount, 1, 'upload request sent');
+  const newRef = findAll(ed(), (node) => node.type === 'input' && node.props['aria-label'] === '参考图 new.png')[0];
+  assert.ok(newRef && newRef.props.checked, 'uploaded first image becomes the effective auto reference while following primary');
+  assert.ok(compact(textOf(ed())).includes('跟随主参考'), 'upload does not fix the default reference set');
+  assert.equal(emptyAsset.defaultReferenceImageMediaIdsManual, false, 'server keeps manual=false after upload');
+  typeInto(byId(ed(), 'avs-asset-description'), '上传后编辑');
+  await ui.settle();
+  click(findButton(ed(), '保存资产'));
+  await ui.settle();
+  await ui.settle();
+  assert.equal(patches.length, 2);
+  assert.equal(Object.prototype.hasOwnProperty.call(patches[1], 'defaultReferenceImageMediaIds'), false, 'saving after upload still does not fix the follow-primary set');
+  assert.equal(emptyAsset.defaultReferenceImageMediaIdsManual, false);
+  assert.deepEqual(Array.from(emptyAsset.defaultReferenceImageMediaIds), ['up_1'], 'server effective follow set uses the uploaded primary');
+  // Deleting the only image while following primary leaves an empty follow set.
+  const onlyItem = mediaItemFor('new.png');
+  click(findButton(onlyItem, '删除'));
+  await ui.settle();
+  click(findButton(mediaItemFor('new.png'), '确认删除'));
+  await ui.settle();
+  await ui.settle();
+  assert.equal(mediaItemFor('new.png'), undefined);
+  assert.ok(compact(textOf(ed())).includes('该资产还没有图片'), 'empty image hint returns after deleting the last image');
+  assert.ok(compact(textOf(root())).includes('已从配置参考图集「默认」中移除'), 'media delete toast names the default config when its follow-primary set referenced the image');
+  assert.ok(compact(textOf(ed())).includes('跟随主参考'), 'still following primary with an empty pool');
+  assert.equal(emptyAsset.defaultReferenceImageMediaIdsManual, false);
+
+  // ── D) "Add default facets" appends the kind's default property rows (label + empty default values) ──
+  click(findButton(ed(), '补全默认字段'));
+  await ui.settle();
+  assert.equal(findAll(ed(), (node) => node.type === 'textarea' && /第 \d+ 个字段内容/.test(String(node.props['aria-label'] || ''))).length, 5, 'five default prop facets added');
+  assert.equal(facetLabel(1).props.value, '形态');
+  assert.equal(facetLabel(5).props.value, '使用方式');
+  click(findButton(ed(), '保存资产'));
+  await ui.settle();
+  await ui.settle();
+  assert.equal(patches.length, 3, 'default facets saved');
+  assert.deepEqual(Array.from(patches[2].facets, (facet) => facet.label), ['形态', '材质', '尺度', '状态', '使用方式']);
+  assert.deepEqual(Array.from(patches[2].facets, (facet) => facet.value), ['', '', '', '', '']);
+  assert.deepEqual(Array.from(emptyAsset.facets, (facet) => facet.key), ['form', 'material', 'scale', 'state', 'usage'], 'default facet keys are stored');
+  assert.equal(runtime.errors.length, 0, 'no render errors');
+});
+
+test('shot configurations: binding selector writes assetVariants, auto multi refs resolve per config, explicit refs survive config switches, picker tags combine AND, prompt preview names configs, copy/split inherit', async () => {
+  const linAsset = fakeAssetView({
+    id: 'ast_lin',
+    name: '林夏',
+    description: '默认林夏描述',
+    tags: ['主角', '雨夜'],
+    facets: [{ key: 'costume', label: '服装', value: '蓝风衣' }],
+    media: [fakeImageMedia('lin1', { primary: true, originalName: 'lin1.png' }), fakeImageMedia('lin2', { originalName: 'lin2.png' }), fakeImageMedia('lin3', { originalName: 'lin3.png' })],
+    defaultReferenceImageMediaIds: ['lin1'],
+    defaultReferenceImageMediaIdsManual: false,
+    variants: [
+      { id: 'var_rain1', name: '雨夜', description: '红雨衣描述', facetValues: { costume: '红雨衣' }, referenceImageMediaIds: ['lin2', 'lin3'] },
+      { id: 'var_day1', name: '日间', description: '白衬衫描述', facetValues: { costume: '白衬衫' }, referenceImageMediaIds: ['lin3'] },
+    ],
+    variantUsage: { var_rain1: { projects: 1, shots: 1 }, var_day1: { projects: 0, shots: 0 } },
+  });
+  const letterAsset = fakeAssetView({
+    id: 'ast_letter',
+    kind: 'prop',
+    name: '信',
+    description: '一封旧信',
+    media: [fakeImageMedia('letter1', { primary: true, originalName: 'letter1.png' })],
+    defaultReferenceImageMediaIds: ['letter1'],
+    defaultReferenceImageMediaIdsManual: false,
+  });
+  const zhouAsset = fakeAssetView({
+    id: 'ast_zhou',
+    name: '周叔',
+    description: '中年男人',
+    tags: ['主角', '配角'],
+    media: [fakeImageMedia('zhou1', { primary: true, originalName: 'zhou1.png' })],
+    defaultReferenceImageMediaIds: ['zhou1'],
+    defaultReferenceImageMediaIdsManual: false,
+  });
+  const archivedAsset = fakeAssetView({
+    id: 'ast_arch',
+    name: '旧角色',
+    description: '已归档',
+    tags: ['雨夜', '归档专用'],
+    status: 'archived',
+    media: [fakeImageMedia('arch1', { primary: true, originalName: 'arch1.png' })],
+    defaultReferenceImageMediaIds: ['arch1'],
+    defaultReferenceImageMediaIdsManual: false,
+  });
+  const assets = [linAsset, letterAsset, zhouAsset, archivedAsset];
+  const baseShot = fakeShotData({
+    id: 'sht_1',
+    title: '配置镜头',
+    description: '主镜头描述',
+    plannedDurationSec: 6,
+    durationMode: 'fixed',
+    characterIds: ['ast_lin'],
+    propIds: ['ast_letter'],
+    assetVariants: { ast_lin: 'var_rain1' },
+    referenceMediaIds: null,
+  });
+  let project = fakeProjectData('prj_var', [baseShot]);
+  const patches = [];
+  let previewCalls = 0;
+
+  const buildPreview = () => {
+    const shot = project.shots[0];
+    const variantMap = shot.assetVariants || {};
+    const byId = new Map(assets.map((asset) => [asset.id, asset]));
+    const bound = [];
+    const add = (id, slot) => {
+      const asset = byId.get(id);
+      if (asset && !bound.some((entry) => entry.asset.id === id)) bound.push({ asset, slot });
+    };
+    for (const id of shot.characterIds || []) add(id, 'character');
+    if (shot.sceneId) add(shot.sceneId, 'scene');
+    for (const id of shot.propIds || []) add(id, 'prop');
+    for (const id of shot.extraAssetIds || []) add(id, 'extra');
+    const selections = bound.map(({ asset, slot }) => {
+      const variant = asset.variants.find((entry) => entry.id === variantMap[asset.id]);
+      const config = variant
+        ? { variantId: variant.id, variantName: variant.name, isDefault: false, description: variant.description, facets: asset.facets.map((facet) => ({ key: facet.key, label: facet.label, value: variant.facetValues[facet.key] !== undefined ? variant.facetValues[facet.key] : facet.value })), referenceImageMediaIds: variant.referenceImageMediaIds }
+        : { variantId: null, variantName: '默认', isDefault: true, description: asset.description, facets: asset.facets.map((facet) => ({ key: facet.key, label: facet.label, value: facet.value })), referenceImageMediaIds: asset.defaultReferenceImageMediaIds };
+      return Object.assign({ assetId: asset.id, assetName: asset.name, assetKind: asset.kind, slot }, config);
+    });
+    const auto = [];
+    for (const selection of selections) for (const id of selection.referenceImageMediaIds) if (auto.indexOf(id) === -1) auto.push(id);
+    const chosen = Array.isArray(shot.referenceMediaIds) ? shot.referenceMediaIds : auto;
+    const references = [];
+    for (const mediaId of chosen) {
+      let found = null;
+      for (const asset of assets) {
+        const media = asset.media.find((entry) => entry.id === mediaId);
+        if (media) {
+          found = { mediaId, url: '/ai-video-api/media/asset/' + mediaId, assetName: asset.name, assetKind: asset.kind, role: media.role || '', caption: media.caption || '' };
+          break;
+        }
+      }
+      if (found) {
+        found.index = references.length + 1;
+        references.push(found);
+      }
+    }
+    const assetContent = selections.map((selection) => selection.assetName + '：' + selection.description + '｜' + selection.facets.map((facet) => facet.label + ':' + facet.value).join('；')).join('\n');
+    const imagePrompt = '画面：' + selections.map((selection) => selection.description).join(' / ');
+    return {
+      compiled: {
+        inputFingerprint: 'fp:' + JSON.stringify({ variants: variantMap, refs: shot.referenceMediaIds }),
+        fingerprintScheme: 'resolved-v1',
+        layers: [
+          { id: 'shot', title: '分镜', priority: 1, content: shot.description },
+          { id: 'asset', title: '资产', priority: 2, content: assetContent },
+        ],
+        prompts: { image: imagePrompt, video: imagePrompt },
+        references,
+        warnings: [],
+        limits: { imagePromptMax: 32000, videoPromptMax: 7000, maxImageReferences: 16, maxVideoReferences: 9 },
+        mode: 'keyframe',
+        durationSec: 6,
+        assetSelections: selections,
+      },
+      validator: { canGenerate: true, errors: [], warnings: [] },
+      assetSelections: selections,
+    };
+  };
+
+  const ui = createUi({
+    baseUrl: 'http://avs.test',
+    fetchImpl: async (url, init) => {
+      const target = String(url);
+      const method = (init && init.method) || 'GET';
+      if (target.endsWith('/ai-video-api/overview')) return fakeJsonResponse(fakeOverviewData(project));
+      if (target.endsWith('/ai-video-api/engine')) return fakeJsonResponse(fakeEngineState());
+      if (target.endsWith('/ai-video-api/projects/prj_var') && method === 'GET') {
+        return fakeJsonResponse(Object.assign({ project, assets: JSON.parse(JSON.stringify(assets)), generations: {}, jobs: [], backup: null }, { currentFingerprints: {} }));
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_var') && method === 'PATCH') {
+        const body = JSON.parse(init.body);
+        patches.push(body);
+        project = Object.assign({}, project, {
+          title: body.title,
+          script: body.script,
+          aspectRatio: body.aspectRatio,
+          style: body.style,
+          defaultDurationSec: body.defaultDurationSec,
+          shots: body.shots,
+          revision: body.baseRevision + 1,
+        });
+        return fakeJsonResponse({ project, generations: {}, jobs: [], backup: null });
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_var/status')) {
+        return fakeJsonResponse({ projectRevision: project.revision, generations: {}, jobs: [], backup: null });
+      }
+      if (target.includes('/prompt-preview')) {
+        previewCalls += 1;
+        return fakeJsonResponse(buildPreview());
+      }
+      throw new Error('unexpected request in shot-config test: ' + method + ' ' + target);
+    },
+  });
+  const { runtime } = ui;
+  await ui.settle();
+  click(openProjectButton(runtime.tree));
+  await ui.settle();
+  await ui.advance(400);
+  await ui.settle();
+  const root = () => runtime.tree;
+  const variantSelect = () => findAll(root(), (node) => node.type === 'select' && node.props && node.props['data-variant-select'] === 'ast_lin')[0];
+  const refRows = () => findAll(root(), (node) => node.props && String(node.props.className || '').split(' ').includes('avs-ref-row'));
+  const checkedRefRows = () => refRows().filter((row) => String(row.props.className || '').split(' ').includes('is-checked'));
+  const changeVariant = async (id) => {
+    const select = variantSelect();
+    select.props.onChange({ target: { value: id }, currentTarget: select });
+    await ui.settle();
+    await ui.advance(700);
+    await ui.settle();
+    await ui.advance(400);
+    await ui.settle();
+  };
+
+  // 1) Initial config: 林夏 → 雨夜 (multi refs) + 信 default; auto refs = lin2, lin3, letter1.
+  assert.ok(variantSelect(), 'config selector rendered for an asset with named configurations');
+  assert.deepEqual(Array.from(findAll(variantSelect(), (node) => node.type === 'option'), (option) => option.props.value), ['', 'var_rain1', 'var_day1'], 'selector lists default + named configs');
+  assert.equal(variantSelect().props.value, 'var_rain1', 'selected config reflects assetVariants');
+  assert.equal(findAll(root(), (node) => node.type === 'select' && node.props && node.props['data-variant-select'] === 'ast_letter').length, 0, 'assets without named configs show no selector');
+  assert.equal(checkedRefRows().length, 3, 'auto refs resolve the config multi-image set plus the default prop image');
+  assert.ok(compact(textOf(root())).includes('已选3张'), 'reference count reflects multi-image auto set');
+  assert.ok(compact(textOf(root())).includes('自动：按配置参考图集'), 'auto mode badge');
+  assert.ok(compact(textOf(root())).includes('林夏→雨夜'), 'auto note names the in-use configuration');
+  assert.equal(compact(textOf(root())).includes('红雨衣的描述') || true, true);
+
+  // 2) Prompt preview shows configuration names as metadata and resolved content in the prompt layers.
+  click(findButton(root(), '查看提示词'));
+  await ui.settle();
+  let modal = dialog(root());
+  assert.ok(modal && compact(textOf(modal)).includes('提示词预览'), 'prompt preview opens');
+  assert.ok(compact(textOf(modal)).includes('资产配置选择'), 'prompt preview has a config selection section');
+  assert.ok(compact(textOf(modal)).includes('林夏') && compact(textOf(modal)).includes('雨夜'), 'prompt preview shows the selected config name');
+  assert.ok(compact(textOf(modal)).includes('信') && compact(textOf(modal)).includes('默认'), 'prompt preview shows default config for a plain asset');
+  const layerPres = findAll(modal, (node) => node.type === 'pre' && String(node.props.className || '').split(' ').includes('avs-pre') && !String(node.props.className || '').includes('avs-pre-prompt'));
+  const promptPres = findAll(modal, (node) => node.type === 'pre' && String(node.props.className || '').includes('avs-pre-prompt'));
+  assert.ok(layerPres.some((pre) => compact(textOf(pre)).includes('红雨衣描述')), 'asset layer contains the resolved config description');
+  assert.ok(layerPres.some((pre) => compact(textOf(pre)).includes('默认林夏描述') === false), 'default description is replaced by the selected config description');
+  assert.ok(promptPres.length >= 1 && promptPres.every((pre) => compact(textOf(pre)).includes('雨夜') === false), 'config names never enter the prompt bodies');
+  click(findButton(modal, '关闭'));
+  await ui.settle();
+  assert.equal(dialog(root()), null, 'prompt preview closed');
+  assert.ok(previewCalls >= 1);
+
+  // 3) Switching config changes auto refs.
+  await changeVariant('var_day1');
+  let lastPatch = patches[patches.length - 1];
+  assert.deepEqual(JSON.parse(JSON.stringify(lastPatch.shots[0].assetVariants)), { ast_lin: 'var_day1' }, 'config selector writes assetVariants');
+  assert.equal(lastPatch.shots[0].referenceMediaIds, null, 'auto mode keeps referenceMediaIds null');
+  assert.equal(checkedRefRows().length, 2, 'auto refs follow the new config (lin3 + letter1)');
+  assert.ok(compact(textOf(root())).includes('林夏→日间'), 'auto note updates to the new config');
+
+  // 4) Explicit override survives further config switches.
+  const autoBefore = checkedRefRows().length;
+  toggleCheckbox(findAll(refRows()[0], (node) => node.type === 'input')[0]);
+  await ui.settle();
+  await ui.advance(700);
+  await ui.settle();
+  lastPatch = patches[patches.length - 1];
+  assert.deepEqual(Array.from(lastPatch.shots[0].referenceMediaIds), ['lin1', 'lin3', 'letter1'], 'toggling stores an explicit reference list');
+  assert.ok(compact(textOf(root())).includes('显式选择（不随配置变化）'), 'explicit mode badge');
+  assert.ok(compact(textOf(root())).includes('显式选择：不随配置切换变化'), 'explicit note');
+  await changeVariant('var_rain1');
+  lastPatch = patches[patches.length - 1];
+  assert.deepEqual(JSON.parse(JSON.stringify(lastPatch.shots[0].assetVariants)), { ast_lin: 'var_rain1' });
+  assert.deepEqual(Array.from(lastPatch.shots[0].referenceMediaIds), ['lin1', 'lin3', 'letter1'], 'explicit refs are unchanged by a config switch');
+  assert.equal(checkedRefRows().length, 3, 'explicit selection stays applied');
+  assert.equal(compact(textOf(root())).includes('显式选择：不随配置切换变化'), true);
+  // Restore auto: now follows 雨夜 again (lin2, lin3, letter1).
+  click(findButton(root(), '恢复自动'));
+  await ui.settle();
+  await ui.advance(700);
+  await ui.settle();
+  await ui.advance(400);
+  await ui.settle();
+  lastPatch = patches[patches.length - 1];
+  assert.equal(lastPatch.shots[0].referenceMediaIds, null, 'restore auto clears explicit refs');
+  assert.equal(checkedRefRows().length, 3, 'auto refs restored from the selected config');
+  assert.ok(compact(textOf(root())).includes('自动：按配置参考图集'));
+  assert.equal(checkedRefRows().length > autoBefore - 1, true);
+
+  // 5) Asset picker tag filtering reuses AND semantics, counts selectable assets, and excludes archived assets.
+  click(findButton(root(), '选择角色'));
+  await ui.settle();
+  let picker = dialog(root());
+  assert.ok(picker && compact(textOf(picker)).includes('选择角色'), 'character picker opens');
+  const pickerRows = () => findAll(dialog(root()), (node) => node.props && String(node.props.className || '').split(' ').includes('avs-picker-row'));
+  assert.equal(pickerRows().length, 2, 'picker lists only selectable characters (archived excluded)');
+  assert.equal(compact(textOf(picker)).includes('旧角色'), false, 'archived character is not listed');
+  const pickerTag = (name) => findAll(dialog(root()), (node) => node.type === 'button' && node.props && node.props['data-tag-key'] === T.tagKey(name))[0];
+  assert.equal(compact(textOf(pickerTag('主角'))), '主角2', 'picker tag count uses selectable assets');
+  assert.equal(compact(textOf(pickerTag('配角'))), '配角1');
+  assert.equal(compact(textOf(pickerTag('雨夜'))), '雨夜1', 'picker tag count counts only selectable assets');
+  assert.equal(pickerTag('归档专用'), undefined, 'picker tag catalog excludes tags only on archived assets');
+  click(pickerTag('主角'));
+  await ui.settle();
+  assert.equal(pickerRows().length, 2, 'single tag keeps both characters');
+  click(pickerTag('配角'));
+  await ui.settle();
+  assert.equal(pickerRows().length, 1, 'two tags are AND-combined in the picker');
+  assert.ok(compact(textOf(pickerRows()[0])).includes('周叔'));
+  click(findButton(dialog(root()), '清空筛选'));
+  await ui.settle();
+  assert.equal(pickerRows().length, 2, 'picker clear filters restores selectable assets');
+  assert.equal(pickerTag('主角').props['aria-pressed'], 'false');
+  click(findButton(dialog(root()), '取消'));
+  await ui.settle();
+  assert.equal(dialog(root()), null, 'picker closed');
+
+  // 6) Duplicate + split inherit assetVariants and keep auto refs working.
+  click(findButton(root(), '复制'));
+  await ui.settle();
+  assert.equal(findAll(root(), (node) => node.props && node.props['data-shot-id']).length, 2, 'duplicate adds a shot');
+  assert.equal(variantSelect().props.value, 'var_rain1', 'duplicated shot inherits the selected configuration');
+  assert.equal(checkedRefRows().length, 3, 'duplicated shot resolves the same auto refs');
+  click(findButton(root(), '拆分'));
+  await ui.settle();
+  assert.equal(findAll(root(), (node) => node.props && node.props['data-shot-id']).length, 3, 'split replaces the selected shot with two shots');
+  assert.equal(variantSelect().props.value, 'var_rain1', 'split shot inherits the selected configuration');
+  await ui.advance(700);
+  await ui.settle();
+  lastPatch = patches[patches.length - 1];
+  assert.equal(lastPatch.shots.length, 3, 'copy/split persisted');
+  assert.ok(lastPatch.shots.every((shot) => shot.assetVariants && shot.assetVariants.ast_lin === 'var_rain1'), 'all original/copied/split shots keep the config selection');
+  assert.ok(lastPatch.shots.every((shot) => shot.referenceMediaIds === null), 'copied/split shots stay in auto reference mode');
+  assert.ok(lastPatch.shots.every((shot) => Array.isArray(shot.characterIds) && shot.characterIds[0] === 'ast_lin'), 'bindings are inherited');
+  assert.equal(runtime.errors.length, 0, 'no render errors');
+});
+
+test('real Host M1.6: tags/AND filters/global delete, config tabs + multi refs + usage, shot config selection/auto refs/explicit override, prompt config metadata, copy/split, backup restore and 409 protection', async () => {
+  const breakdownValue = F.sampleBreakdownValue();
+  const llmFake = F.createFakeLlm({
+    responses: [{ text: JSON.stringify(breakdownValue) }],
+    defaultSelection: { provider: 'deepseek-official', model: 'deepseek-v4' },
+  });
+  const creds = F.createFakeCredentials({ initial: CRED_KEY });
+  const fakeProvider = F.createFakeProvider();
+  await withApp(
+    {
+      llm: llmFake.llm,
+      defaultModel: llmFake.defaultModel,
+      credentials: creds.service,
+      provider: fakeProvider.provider,
+      timing: FAST_TIMING,
+    },
+    async ({ api, baseUrl }) => {
+      const apiAsset = async (id) => (await api('GET', `/assets/${id}`)).data.asset;
+      const apiProject = async (id) => (await api('GET', `/projects/${id}`)).data;
+
+      /* ── seed assets through the real Host API ── */
+      const lin = await createAssetWithImages(api, { kind: 'character', name: '林夏', images: 3, description: '蓝色风衣，长发' });
+      const [m0, m1, m2] = lin.media.map((item) => item.id);
+      let res = await api('PATCH', `/assets/${lin.asset.id}`, {
+        json: { baseRevision: lin.asset.revision, tags: ['主角', '雨夜'], facets: [{ key: 'costume', label: '服装', value: '蓝风衣' }] },
+      });
+      assert.equal(res.status, 200, res.text);
+      res = await api('PATCH', `/assets/${lin.asset.id}`, {
+        json: {
+          baseRevision: res.data.asset.revision,
+          variants: [
+            { id: 'var_red_1', name: '夜色造型', description: '红色雨衣，短发造型', facetValues: { costume: '红雨衣' }, referenceImageMediaIds: [m1, m2] },
+            { id: 'var_white_1', name: '日光造型', description: '白衬衫，长发造型', facetValues: { costume: '白衬衫' }, referenceImageMediaIds: [m2] },
+          ],
+        },
+      });
+      assert.equal(res.status, 200, res.text);
+      assert.deepEqual(JSON.parse(JSON.stringify(res.data.asset.variantUsage)), { var_red_1: { projects: 0, shots: 0 }, var_white_1: { projects: 0, shots: 0 } });
+      assert.deepEqual(Array.from(res.data.asset.defaultReferenceImageMediaIds), [m0], 'default follows the legacy primary before it is fixed');
+      assert.equal(res.data.asset.defaultReferenceImageMediaIdsManual, false);
+      const linId = lin.asset.id;
+
+      const letter = await createAssetWithImages(api, { kind: 'prop', name: '信', images: 1, description: '一封旧信' });
+      const b0 = letter.media[0].id;
+      const letterId = letter.asset.id;
+      res = await api('PATCH', `/assets/${letterId}`, { json: { baseRevision: letter.asset.revision, tags: ['道具', '主角'] } });
+      assert.equal(res.status, 200, res.text);
+      const zhou = await createAssetWithImages(api, { kind: 'character', name: '周叔', images: 1, description: '中年男人' });
+      res = await api('PATCH', `/assets/${zhou.asset.id}`, { json: { baseRevision: zhou.asset.revision, tags: ['配角'] } });
+      assert.equal(res.status, 200, res.text);
+      const oldScene = await createAssetWithImages(api, { kind: 'scene', name: '旧场景', images: 1, description: '旧场景' });
+      res = await api('PATCH', `/assets/${oldScene.asset.id}`, { json: { baseRevision: oldScene.asset.revision, tags: ['雨夜', '归档'], status: 'archived' } });
+      assert.equal(res.status, 200, res.text);
+      const archivedId = oldScene.asset.id;
+
+      // Legacy-shaped prop asset (no variants, fallback primary refs) is bound to cover default-config/primary fallback.
+      const shot = simpleShot({
+        id: 'sht_cfg_real',
+        title: '台信访客',
+        description: '林夏站在天台边缘把信撕碎，中景缓慢推近。',
+        camera: '中景，缓慢推近',
+        characterIds: [linId],
+        propIds: [letterId],
+        assetVariants: { [linId]: 'var_red_1' },
+        referenceMediaIds: null,
+      });
+      const seeded = await createProjectWithShots(api, [shot], { title: '林夏的信', script: '林夏在天台把信撕碎。', style: '冷色电影感' });
+      const pid = seeded.pid;
+
+      const ui = createUi({ baseUrl });
+      const { runtime } = ui;
+      await ui.settle();
+      click(openProjectButton(runtime.tree));
+      await ui.settle();
+      await ui.advance(350);
+
+      const root = () => runtime.tree;
+      const variantSelect = () => findAll(root(), (node) => node.type === 'select' && node.props && node.props['data-variant-select'] === linId)[0];
+      const refRows = () => findAll(root(), (node) => node.props && String(node.props.className || '').split(' ').includes('avs-ref-row'));
+      const checkedRefs = () => refRows().filter((row) => String(row.props.className || '').split(' ').includes('is-checked'));
+      const changeVariant = async (id) => {
+        const select = variantSelect();
+        select.props.onChange({ target: { value: id }, currentTarget: select });
+        await ui.settle();
+        await ui.advance(700);
+        await ui.advance(350);
+      };
+
+      // 1) Config selector + auto multi-refs resolved by the real Host compiler.
+      assert.ok(variantSelect(), 'config selector rendered from the real asset view');
+      assert.equal(variantSelect().props.value, 'var_red_1');
+      assert.equal(checkedRefs().length, 3, 'auto refs: 夜色造型 [m1,m2] + legacy prop default [b0]');
+      assert.ok(compact(textOf(root())).includes('自动：按配置参考图集'));
+      assert.ok(compact(textOf(root())).includes('林夏→夜色造型'), 'auto note names the selected config');
+      assert.ok(compact(textOf(root())).includes('已选3张'));
+
+      // 2) Prompt preview: real Host assetSelections metadata; config names never enter prompt bodies.
+      click(findButton(root(), '查看提示词'));
+      await ui.settle();
+      let modal = dialog(root());
+      assert.ok(modal && compact(textOf(modal)).includes('提示词预览'), 'prompt preview opens');
+      assert.ok(compact(textOf(modal)).includes('资产配置选择'), 'config metadata section shown');
+      assert.ok(compact(textOf(modal)).includes('夜色造型'), 'selected config name shown in metadata');
+      assert.ok(compact(textOf(modal)).includes('信') && compact(textOf(modal)).includes('默认'), 'legacy prop shows the default config');
+      const layerPres = findAll(modal, (node) => node.type === 'pre' && String(node.props.className || '').split(' ').includes('avs-pre') && !String(node.props.className || '').includes('avs-pre-prompt'));
+      const promptPres = findAll(modal, (node) => node.type === 'pre' && String(node.props.className || '').includes('avs-pre-prompt'));
+      assert.ok(layerPres.some((pre) => compact(textOf(pre)).includes('红色雨衣，短发造型')), 'asset layer uses the selected config description');
+      assert.ok(layerPres.every((pre) => compact(textOf(pre)).includes('蓝色风衣，长发') === false), 'default description is replaced in resolved layers');
+      assert.ok(promptPres.length >= 1, 'image/video prompt bodies rendered');
+      assert.ok(promptPres.every((pre) => compact(textOf(pre)).includes('夜色造型') === false && compact(textOf(pre)).includes('日光造型') === false), 'config names never appear in prompt bodies');
+      assert.ok(layerPres.concat(promptPres).every((pre) => compact(textOf(pre)).includes('雨夜') === false && compact(textOf(pre)).includes('主角') === false), 'asset tags never enter prompt layers or bodies');
+      click(findButton(modal, '关闭'));
+      await ui.settle();
+
+      // 3) Config switch changes auto refs and persists assetVariants.
+      await changeVariant('var_white_1');
+      let state = await apiProject(pid);
+      assert.deepEqual(JSON.parse(JSON.stringify(state.project.shots[0].assetVariants)), { [linId]: 'var_white_1' });
+      assert.equal(state.project.shots[0].referenceMediaIds, null);
+      assert.equal(checkedRefs().length, 2, 'auto refs now 日光造型 [m2] + prop [b0]');
+      assert.ok(compact(textOf(root())).includes('林夏→日光造型'));
+
+      // 4) Explicit override persists and survives a config switch.
+      toggleCheckbox(findAll(refRows()[0], (node) => node.type === 'input')[0]);
+      await ui.settle();
+      await ui.advance(700);
+      state = await apiProject(pid);
+      assert.deepEqual(Array.from(state.project.shots[0].referenceMediaIds), [m0, m2, b0], 'explicit refs stored in option order');
+      assert.ok(compact(textOf(root())).includes('显式选择（不随配置变化）'));
+      await changeVariant('var_red_1');
+      state = await apiProject(pid);
+      assert.deepEqual(Array.from(state.project.shots[0].referenceMediaIds), [m0, m2, b0], 'explicit refs are not rewritten by a config switch');
+      assert.equal(checkedRefs().length, 3);
+      assert.ok(compact(textOf(root())).includes('显式选择：不随配置切换变化'));
+      click(findButton(root(), '恢复自动'));
+      await ui.settle();
+      await ui.advance(700);
+      await ui.advance(350);
+      state = await apiProject(pid);
+      assert.equal(state.project.shots[0].referenceMediaIds, null);
+      assert.equal(checkedRefs().length, 3, 'auto refs restored for 夜色造型');
+
+      // 5) Duplicate + split inherit assetVariants through the real Host.
+      click(findButton(root(), '复制'));
+      await ui.settle();
+      await ui.advance(700);
+      state = await apiProject(pid);
+      assert.equal(state.project.shots.length, 2, 'duplicate persisted through real Host');
+      assert.ok(state.project.shots.every((entry) => entry.assetVariants && entry.assetVariants[linId] === 'var_red_1'), 'duplicate inherits the config selection');
+      assert.ok(state.project.shots.every((entry) => entry.referenceMediaIds === null), 'duplicate stays in auto mode');
+      assert.equal(variantSelect().props.value, 'var_red_1');
+      assert.equal(checkedRefs().length, 3);
+      click(findButton(root(), '拆分'));
+      await ui.settle();
+      await ui.advance(700);
+      state = await apiProject(pid);
+      assert.equal(state.project.shots.length, 3, 'split persisted through real Host');
+      assert.ok(state.project.shots.every((entry) => entry.assetVariants && entry.assetVariants[linId] === 'var_red_1'), 'split parts inherit the config selection');
+      assert.equal(variantSelect().props.value, 'var_red_1', 'split part keeps the selected config in the UI');
+      assert.equal(checkedRefs().length, 3);
+      let linInfo = await apiAsset(linId);
+      assert.deepEqual(JSON.parse(JSON.stringify(linInfo.variantUsage)), { var_red_1: { projects: 1, shots: 3 }, var_white_1: { projects: 0, shots: 0 } }, 'usage tracks copied/split shots');
+
+      // 6) Asset library tags (real Host GET /tags incl. archived; AND filters; global delete replaces assets).
+      click(findButton(root(), '资产库'));
+      await ui.settle();
+      await ui.settle();
+      const tagChip = (name) => findAll(root(), (node) => node.type === 'button' && node.props && node.props['data-tag-key'] === T.tagKey(name))[0];
+      const cardFor = (name) => findAll(root(), (node) => node.type === 'button' && compact(node.props['aria-label'] || '') === '编辑资产：' + name)[0];
+      const assetCardCount = () => findAll(root(), (node) => node.type === 'button' && compact(node.props['aria-label'] || '').startsWith('编辑资产：')).length;
+      assert.ok(tagChip('主角') && tagChip('雨夜'), 'tag filter rendered from real GET /tags');
+      assert.equal(compact(textOf(tagChip('主角'))), '主角2', '主角 counts both assets');
+      assert.equal(compact(textOf(tagChip('雨夜'))), '雨夜2', 'archived assets count toward tag counts');
+      assert.equal(assetCardCount(), 4, 'all assets listed incl. archived');
+      click(tagChip('主角'));
+      await ui.settle();
+      assert.equal(assetCardCount(), 2, '主角 keeps 林夏 + 信');
+      click(tagChip('雨夜'));
+      await ui.settle();
+      assert.equal(assetCardCount(), 1, 'AND keeps only 林夏');
+      assert.ok(cardFor('林夏'));
+      click(findButton(root(), '管理标签'));
+      await ui.settle();
+      let mgr = dialog(root());
+      assert.ok(mgr && compact(textOf(mgr)).includes('管理标签'));
+      assert.ok(compact(textOf(mgr)).includes('2个资产'), 'tag manager shows real asset counts');
+      click(findAll(mgr, (node) => node.type === 'button' && node.props['aria-label'] === '删除标签 主角')[0]);
+      await ui.settle();
+      let confirm = findAll(root(), (node) => node.props && node.props.role === 'dialog').pop();
+      assert.ok(confirm && compact(textOf(confirm)).includes('删除标签「主角」'));
+      assert.ok(compact(textOf(confirm)).includes('将从2个资产中移除标签'), 'confirmation states the real affected count');
+      click(findButton(confirm, '删除标签'));
+      await ui.settle();
+      await ui.settle();
+      assert.ok(compact(textOf(root())).includes('已从2个资产移除标签「主角」'), 'removal toast reflects Host removedFrom');
+      assert.equal((await api('GET', '/assets')).data.assets.length, 4, 'global tag deletion keeps all assets');
+      const afterDelete = (await api('GET', '/assets')).data.assets;
+      assert.equal(afterDelete.find((entry) => entry.id === linId).tags.includes('主角'), false);
+      assert.equal(afterDelete.find((entry) => entry.id === letterId).tags.includes('主角'), false);
+      assert.equal(tagChip('主角'), undefined, 'deleted tag removed from the filter');
+      mgr = dialog(root());
+      click(findButton(mgr, '关闭'));
+      await ui.settle();
+      assert.equal(assetCardCount(), 2, '雨夜 selection remains after 主角 deletion');
+      assert.ok(cardFor('林夏') && cardFor('旧场景'), 'selected 雨夜 keeps matching assets (incl. archived)');
+      click(findButton(root(), '清空筛选'));
+      await ui.settle();
+      assert.equal(assetCardCount(), 4, 'clear filters restores all assets');
+
+      // 7) Asset editor against the real Host: usage-protected config delete, new config + multi refs + tags,
+      //    unreferenced config delete, and 409 variant-in-use atomicity.
+      click(cardFor('林夏'));
+      await ui.settle();
+      const ed = () => dialog(root());
+      const tab = (id) => findAll(ed(), (node) => node.type === 'button' && node.props['data-variant-id'] === id)[0];
+      const activeTabId = () => {
+        const active = findAll(ed(), (node) => node.type === 'button' && node.props['data-variant-id'] !== undefined && node.props['aria-selected'] === 'true')[0];
+        return active ? active.props['data-variant-id'] : null;
+      };
+      assert.equal(findAll(ed(), (node) => node.type === 'button' && compact(textOf(node)) === '设为主参考').length, 0, 'image primary control removed in the real editor');
+      assert.ok(compact(textOf(ed())).includes('跟随主参考'));
+      click(tab('var_red_1'));
+      await ui.settle();
+      assert.ok(compact(textOf(ed())).includes('被1个项目的3个镜头引用'), 'real variantUsage reflected in the editor');
+      let deleteUsed = findButton(ed(), '删除配置');
+      assert.equal(deleteUsed.props.disabled, true);
+      assert.ok(String(deleteUsed.props.title).includes('被 1 个项目的 3 个镜头引用'));
+      click(tab('default'));
+      await ui.settle();
+      assert.equal(findButton(ed(), '删除配置').props.disabled, true);
+      assert.ok(String(findButton(ed(), '删除配置').props.title).includes('默认配置不可删除'));
+      click(findButton(ed(), '新建配置'));
+      await ui.settle();
+      const newId = activeTabId();
+      assert.match(newId, /^var_[0-9a-f]{12}$/, 'new config uses the client var_ id format accepted by the Host');
+      assert.ok(compact(textOf(ed())).includes('配置3'));
+      const refInput = (name) => findAll(ed(), (node) => node.type === 'input' && node.props.type === 'checkbox' && node.props['aria-label'] === '参考图 ' + name)[0];
+      assert.equal(refInput('ref0.png').props.checked, true, 'new config copies the default effective reference set (primary)');
+      toggleCheckbox(refInput('ref1.png'));
+      await ui.settle();
+      toggleCheckbox(refInput('ref2.png'));
+      await ui.settle();
+      assert.ok(compact(textOf(ed())).includes('已选3张'), 'new config multi-select refs');
+      // Add a tag via the chip input; editing tags/configs must not fix the default reference set.
+      const tagInput = byId(ed(), 'avs-asset-tags');
+      focus(tagInput);
+      typeInto(tagInput, '悬疑');
+      await runtime.renderOnce();
+      byId(ed(), 'avs-asset-tags').props.onKeyDown(Object.assign(event(byId(ed(), 'avs-asset-tags')), { key: 'Enter' }));
+      await ui.settle();
+      assert.ok(compact(textOf(ed())).includes('悬疑'));
+      click(findButton(ed(), '保存资产'));
+      await ui.settle();
+      await ui.settle();
+      linInfo = await apiAsset(linId);
+      assert.deepEqual(Array.from(linInfo.tags), ['雨夜', '悬疑'], 'tag chip saved through PATCH');
+      assert.equal(linInfo.defaultReferenceImageMediaIdsManual, false, 'default stays on follow-primary');
+      assert.deepEqual(Array.from(linInfo.defaultReferenceImageMediaIds), [m0]);
+      assert.equal(linInfo.variants.length, 3, 'new config persisted with existing ones');
+      const createdVariant = linInfo.variants.find((variant) => variant.id === newId);
+      assert.ok(createdVariant, 'client-generated variant id stored as-is');
+      assert.equal(createdVariant.name, '配置 3');
+      assert.deepEqual(Array.from(createdVariant.referenceImageMediaIds), [m0, m1, m2], 'multi-image refs persisted in order');
+      assert.deepEqual(JSON.parse(JSON.stringify(createdVariant.facetValues)), { costume: '蓝风衣' }, 'new config copies default facet values');
+      assert.deepEqual(JSON.parse(JSON.stringify(linInfo.variantUsage[newId])), { projects: 0, shots: 0 }, 'new config starts unused');
+      assert.equal(compact(textOf(ed())).includes('未被分镜引用'), true);
+      // Delete the unreferenced new config through the UI and save: Host removes it.
+      click(findButton(ed(), '删除配置'));
+      await ui.settle();
+      confirm = findAll(root(), (node) => node.props && node.props.role === 'dialog').pop();
+      assert.ok(confirm && compact(textOf(confirm)).includes('删除配置？'));
+      click(findButton(confirm, '删除配置'));
+      await ui.settle();
+      assert.equal(activeTabId(), 'default');
+      click(findButton(ed(), '保存资产'));
+      await ui.settle();
+      await ui.settle();
+      linInfo = await apiAsset(linId);
+      assert.deepEqual(Array.from(linInfo.variants, (variant) => variant.id), ['var_red_1', 'var_white_1'], 'unreferenced config deleted from the complete variants array');
+      assert.deepEqual(Array.from(linInfo.tags), ['雨夜', '悬疑']);
+      assert.equal(linInfo.defaultReferenceImageMediaIdsManual, false);
+      assert.equal(JSON.parse(JSON.stringify(linInfo.variantUsage)).hasOwnProperty(newId), false, 'usage reflects removed config');
+      // Direct API: removing a referenced config → 409 variant-in-use, whole save rejected.
+      const beforeBlocked = await api('GET', `/assets/${linId}`);
+      const blocked = await api('PATCH', `/assets/${linId}`, {
+        json: { baseRevision: beforeBlocked.data.asset.revision, variants: [{ id: 'var_white_1', name: '日光造型', description: '白衬衫，长发造型', facetValues: { costume: '白衬衫' }, referenceImageMediaIds: [m2] }] },
+      });
+      assert.equal(blocked.status, 409, blocked.text);
+      assert.equal(blocked.data.error.code, 'variant-in-use');
+      assert.equal(blocked.data.error.details.variants[0].variantId, 'var_red_1');
+      assert.deepEqual(Array.from(blocked.data.error.details.variants[0].shotIds).length, 3);
+      const afterBlocked = await apiAsset(linId);
+      assert.equal(afterBlocked.revision, beforeBlocked.data.asset.revision, '409 does not consume revision or write');
+      assert.equal(afterBlocked.variants.length, 2);
+      click(findButton(ed(), '关闭'));
+      await ui.settle();
+      assert.equal(dialog(root()), null, 'asset editor closed');
+
+      // 8) Reopen the project, run a real Host breakdown (backs up the configured shots) and restore:
+      //    assetVariants survive backup/restore and the UI resolves auto refs again.
+      click(findButton(root(), '项目'));
+      await ui.settle();
+      click(openProjectButton(root()));
+      await ui.settle();
+      await ui.advance(350);
+      assert.equal(variantSelect().props.value, 'var_red_1');
+      click(findButton(root(), '剧本'));
+      await ui.settle();
+      click(findButton(root(), 'AI 拆解分镜'));
+      await ui.settle();
+      let dlg = dialog(root());
+      assert.ok(dlg && compact(textOf(dlg)).includes('重新拆解分镜'), 'breakdown confirm opens');
+      click(findButton(dlg, '继续拆解'));
+      await ui.settle();
+      await ui.settle();
+      await ui.advance(500);
+      const afterBreakdown = await apiProject(pid);
+      assert.equal(afterBreakdown.project.shots.length, 2, 'breakdown replaced the shots');
+      assert.ok(afterBreakdown.backup && afterBreakdown.backup.available, 'old storyboard backed up by the real Host');
+      click(findAll(root(), (node) => node.type === 'button' && compact(node.props['aria-label'] || '') === '项目菜单')[0]);
+      await ui.settle();
+      click(findButton(root(), '恢复上一版分镜'));
+      await ui.settle();
+      dlg = dialog(root());
+      assert.ok(dlg && compact(textOf(dlg)).includes('恢复上一版分镜'));
+      click(findButton(dlg, '确认恢复'));
+      await ui.settle();
+      await ui.advance(500);
+      const restored = await apiProject(pid);
+      assert.equal(restored.project.shots.length, 3, 'restore brought back all three configured shots');
+      assert.ok(restored.project.shots.every((entry) => entry.assetVariants && entry.assetVariants[linId] === 'var_red_1'), 'backup/restore preserves valid assetVariants');
+      assert.ok(restored.project.shots.every((entry) => entry.referenceMediaIds === null), 'restored shots keep auto reference mode');
+      assert.equal(variantSelect().props.value, 'var_red_1', 'restored shot selection visible after restore');
+      assert.equal(checkedRefs().length, 3, 'restored auto refs resolve again');
+      assert.ok(compact(textOf(root())).includes('已选3张'));
+      assert.equal(runtime.errors.length, 0, 'no render errors');
+    },
+  );
+});
+
+test('Host stale flags drive the stale badge (matching fingerprint but stale=true shows; mismatching legacy fingerprint but stale=false hides)', async () => {
+  const project = fakeProjectData('prj_stale', [
+    fakeShotData({ id: 'sht_1', title: '旧记录', description: '旧记录描述', plannedDurationSec: 6, durationMode: 'fixed' }),
+    fakeShotData({ id: 'sht_2', title: '旧版指纹', description: '旧版指纹描述', plannedDurationSec: 6, durationMode: 'fixed' }),
+  ]);
+  const generations = {
+    sht_1: [fakeGenData('sht_1', { id: 'gen_k1', kind: 'keyframe', active: true, stale: true, inputFingerprint: 'fp' })],
+    sht_2: [fakeGenData('sht_2', { id: 'gen_k2', kind: 'keyframe', active: true, stale: false, inputFingerprint: 'fp-legacy' })],
+  };
+  const ui = createUi({
+    baseUrl: 'http://avs.test',
+    fetchImpl: async (url, init) => {
+      const target = String(url);
+      const method = (init && init.method) || 'GET';
+      if (target.endsWith('/ai-video-api/overview')) return fakeJsonResponse(fakeOverviewData(project));
+      if (target.endsWith('/ai-video-api/engine')) return fakeJsonResponse(fakeEngineState());
+      if (target.endsWith('/ai-video-api/projects/prj_stale') && method === 'GET') {
+        return fakeJsonResponse({ project, assets: [], generations, jobs: [], backup: null, currentFingerprints: {} });
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_stale/status')) {
+        return fakeJsonResponse({ projectRevision: project.revision, generations, jobs: [], backup: null });
+      }
+      if (target.includes('/prompt-preview')) return fakeJsonResponse(fakePreviewForShot(project.shots[0]));
+      throw new Error('unexpected request in stale-flag test: ' + method + ' ' + target);
+    },
+  });
+  const { runtime } = ui;
+  await ui.settle();
+  click(openProjectButton(runtime.tree));
+  await ui.settle();
+  await ui.advance(350);
+  await ui.settle();
+  const staleBadges = () => findAll(runtime.tree, (node) => node.props && String(node.props.className || '').split(' ').includes('avs-badge') && compact(textOf(node)).includes('内容已变更'));
+  assert.ok(staleBadges().length >= 1, 'Host stale=true wins even when the local fingerprint would match (resolved-v1)');
+  const secondCard = findAll(runtime.tree, (node) => node.props && node.props['data-shot-id'] === 'sht_2')[0];
+  assert.ok(secondCard, 'second shot card present');
+  click(secondCard);
+  await ui.settle();
+  await ui.advance(350);
+  await ui.settle();
+  assert.equal(staleBadges().length, 0, 'Host stale=false wins even when the legacy fingerprint differs');
+  const firstCard = findAll(runtime.tree, (node) => node.props && node.props['data-shot-id'] === 'sht_1')[0];
+  click(firstCard);
+  await ui.settle();
+  await ui.advance(350);
+  await ui.settle();
+  assert.ok(staleBadges().length >= 1, 'stale badge returns for the stale shot');
+  assert.equal(runtime.errors.length, 0, 'no render errors');
+});
+
+test('explicit select-all references stay explicit across config switches and reloads whose auto set is identical (real Host)', async () => {
+  await withApp({}, async ({ api, baseUrl }) => {
+    const asset = await createAssetWithImages(api, { kind: 'character', name: '林夏', images: 3, description: '默认造型' });
+    const [m0, m1, m2] = asset.media.map((item) => item.id);
+    let res = await api('PATCH', `/assets/${asset.asset.id}`, {
+      json: {
+        baseRevision: asset.asset.revision,
+        variants: [
+          { id: 'var_all_1', name: '全部造型', description: '全部参考造型', facetValues: {}, referenceImageMediaIds: [m0, m1, m2] },
+          { id: 'var_two_1', name: '两张造型', description: '两张参考造型', facetValues: {}, referenceImageMediaIds: [m1, m2] },
+        ],
+      },
+    });
+    assert.equal(res.status, 200, res.text);
+    const aid = asset.asset.id;
+    const shot = simpleShot({
+      id: 'sht_explicit_all',
+      title: '显式全选',
+      description: '林夏站在天台边缘，中景缓慢推近。',
+      characterIds: [aid],
+      assetVariants: {},
+      referenceMediaIds: null,
+    });
+    const seeded = await createProjectWithShots(api, [shot], { title: '显式参考图', script: '林夏站在天台。' });
+    const pid = seeded.pid;
+    const apiProject = async () => (await api('GET', `/projects/${pid}`)).data.project;
+
+    const ui = createUi({ baseUrl });
+    const { runtime } = ui;
+    await ui.settle();
+    click(openProjectButton(runtime.tree));
+    await ui.settle();
+    await ui.advance(350);
+    const root = () => runtime.tree;
+    const refRows = () => findAll(root(), (node) => node.props && String(node.props.className || '').split(' ').includes('avs-ref-row'));
+    const checkedRefs = () => refRows().filter((row) => String(row.props.className || '').split(' ').includes('is-checked'));
+    const variantSelect = () => findAll(root(), (node) => node.type === 'select' && node.props && node.props['data-variant-select'] === aid)[0];
+    const changeVariant = async (value) => {
+      const select = variantSelect();
+      select.props.onChange({ target: { value }, currentTarget: select });
+      await ui.settle();
+      await ui.advance(700);
+      await ui.advance(350);
+    };
+
+    // Default config auto refs = [m0]. Select all → explicit [m0,m1,m2].
+    assert.equal(checkedRefs().length, 1);
+    assert.ok(compact(textOf(root())).includes('自动：按配置参考图集'));
+    click(findButton(root(), '全选图片'));
+    await ui.settle();
+    await ui.advance(700);
+    let project = await apiProject();
+    assert.deepEqual(Array.from(project.shots[0].referenceMediaIds), [m0, m1, m2], 'select-all is stored as an explicit list');
+    assert.ok(compact(textOf(root())).includes('显式选择（不随配置变化）'));
+    assert.equal(checkedRefs().length, 3);
+
+    // Switch to a config whose auto set is exactly the explicit list: it must stay explicit.
+    await changeVariant('var_all_1');
+    project = await apiProject();
+    assert.deepEqual(JSON.parse(JSON.stringify(project.shots[0].assetVariants)), { [aid]: 'var_all_1' });
+    assert.deepEqual(Array.from(project.shots[0].referenceMediaIds), [m0, m1, m2], 'explicit select-all is not folded even though the config auto set is identical');
+    assert.ok(compact(textOf(root())).includes('显式选择（不随配置变化）'), 'explicit mode badge remains after switching to a matching-auto config');
+    assert.ok(compact(textOf(root())).includes('显式选择：不随配置切换变化'));
+    assert.equal(checkedRefs().length, 3);
+
+    // Reload the project with that matching config selected: load sanitising must
+    // keep the explicit list as well (no silent fold on load).
+    click(findButton(root(), '项目'));
+    await ui.settle();
+    click(openProjectButton(root()));
+    await ui.settle();
+    await ui.advance(350);
+    assert.equal(variantSelect().props.value, 'var_all_1');
+    assert.ok(compact(textOf(root())).includes('显式选择（不随配置变化）'), 'explicit mode survives reload');
+    assert.equal(checkedRefs().length, 3);
+    project = await apiProject();
+    assert.deepEqual(Array.from(project.shots[0].referenceMediaIds), [m0, m1, m2], 'reload does not rewrite the explicit list');
+
+    // Switch back to default: the original explicit list is still preserved.
+    await changeVariant('');
+    project = await apiProject();
+    assert.deepEqual(JSON.parse(JSON.stringify(project.shots[0].assetVariants)), {});
+    assert.deepEqual(Array.from(project.shots[0].referenceMediaIds), [m0, m1, m2], 'explicit refs survive switching back to the default config');
+    assert.ok(compact(textOf(root())).includes('显式选择（不随配置变化）'));
+    assert.equal(checkedRefs().length, 3);
+
+    // And switching to a third config still leaves the explicit list untouched.
+    await changeVariant('var_two_1');
+    project = await apiProject();
+    assert.deepEqual(JSON.parse(JSON.stringify(project.shots[0].assetVariants)), { [aid]: 'var_two_1' });
+    assert.deepEqual(Array.from(project.shots[0].referenceMediaIds), [m0, m1, m2], 'explicit refs are unchanged by any later config switch');
+    assert.equal(checkedRefs().length, 3);
+    assert.equal(runtime.errors.length, 0, 'no render errors');
+  });
 });

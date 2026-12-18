@@ -12,9 +12,12 @@ import {
   IMAGE_PROMPT_MAX,
   MAX_IMAGE_REFERENCES,
   MAX_VIDEO_REFERENCES,
+  RESOLVED_FINGERPRINT_SCHEME,
   VIDEO_PROMPT_MAX,
   stableStringify,
 } from './common.js';
+import { resolveAssetConfig } from './assetconfig.js';
+export { resolveAssetConfig };
 import {
   imageSpec,
   isH3Video,
@@ -40,6 +43,9 @@ export const TITLES = Object.freeze({
   firstFrame: '首帧生视频',
 });
 
+/** M1.6 resolved content fingerprint scheme (persisted on generation meta). */
+export const FINGERPRINT_SCHEME = RESOLVED_FINGERPRINT_SCHEME;
+
 export function assetMap(assetsById) {
   if (assetsById instanceof Map) return assetsById;
   return new Map(Object.entries(assetsById || {}));
@@ -58,9 +64,17 @@ export function getAsset(assetsById, assetId) {
 export function boundAssetEntries(shot, assetsById) {
   const map = assetMap(assetsById);
   const entries = [];
+  const variants =
+    shot?.assetVariants && typeof shot.assetVariants === 'object' && !Array.isArray(shot.assetVariants)
+      ? shot.assetVariants
+      : {};
   const add = (slot, id) => {
     if (typeof id !== 'string' || !id) return;
-    entries.push({ slot, id, asset: map.get(id) || null });
+    const asset = map.get(id) || null;
+    const requestedVariantId =
+      typeof variants[id] === 'string' && variants[id] && variants[id] !== 'default' ? variants[id] : null;
+    const config = asset ? resolveAssetConfig(asset, requestedVariantId) : null;
+    entries.push({ slot, id, asset, requestedVariantId, config });
   };
   for (const id of Array.isArray(shot.characterIds) ? shot.characterIds : []) add('character', id);
   add('scene', shot.sceneId);
@@ -83,7 +97,12 @@ function referenceFrom(asset, media) {
   };
 }
 
-/** Select reference images per contract 6.1 (auto primary or explicit IDs). */
+/**
+ * Select reference images per contract 6.1 / M1.6 §6.3: in auto mode
+ * (`referenceMediaIds` null/undefined) concatenate each bound asset's selected
+ * config effective reference set in binding order, de-duplicating by media id;
+ * an explicit array still overrides and may pick any image of any bound asset.
+ */
 export function selectReferences({ shot, bound, warnings }) {
   const refs = [];
   const seen = new Set();
@@ -96,11 +115,14 @@ export function selectReferences({ shot, bound, warnings }) {
   const explicit = shot.referenceMediaIds;
   if (explicit === null || explicit === undefined) {
     for (const entry of bound) {
-      if (!entry.asset) continue;
-      const media = (Array.isArray(entry.asset.media) ? entry.asset.media : []).find(
-        (item) => item && item.kind === 'image' && item.primary === true,
-      );
-      if (media) push(entry.asset, media);
+      if (!entry.asset || !entry.config) continue;
+      const mediaList = Array.isArray(entry.asset.media) ? entry.asset.media : [];
+      for (const mediaId of Array.isArray(entry.config.referenceImageMediaIds)
+        ? entry.config.referenceImageMediaIds
+        : []) {
+        const media = mediaList.find((item) => item && item.id === mediaId && item.kind === 'image');
+        if (media) push(entry.asset, media);
+      }
     }
     return refs;
   }
@@ -136,7 +158,9 @@ export function selectReferences({ shot, bound, warnings }) {
 /* ── fingerprint ─────────────────────────────────────────────────────── */
 
 /**
- * SHA-256 of the normalized creative inputs (contract 6.2). Covers project
+ * LEGACY (M1/M1.5) revision-based fingerprint, kept for old generation records
+ * that have no `fingerprintScheme` (see M1.6 §6.5 compatibility rules). New
+ * generations use `computeResolvedInputFingerprint` instead. Covers project
  * aspectRatio/style, the shot's visible content and bindings, and every bound
  * asset's id/kind/revision. Deliberately excludes titles, model names, and
  * the project revision.
@@ -168,6 +192,101 @@ export function computeInputFingerprint({ project, shot, assetsById }) {
         ? { id: entry.asset.id, kind: entry.asset.kind, revision: entry.asset.revision }
         : { id: entry.id, kind: null, revision: null },
     ),
+  };
+  return createHash('sha256').update(stableStringify(payload)).digest('hex');
+}
+
+/** Explicit alias for the legacy revision fingerprint (M1.6 compatibility). */
+export const computeLegacyInputFingerprint = computeInputFingerprint;
+
+/**
+ * M1.6 `resolved-v1` content fingerprint: SHA-256 over only the content that
+ * actually reaches the prompt.
+ *
+ * Included: project aspect/style (trimmed), shot description/camera (trimmed),
+ * planned duration, generation mode, resolved dialogue lines (speaker display
+ * name/text/delivery), bound assets in binding order (slot, id/kind/name,
+ * resolved non-empty description, resolved non-empty key/label/value facets),
+ * and the actual resolved reference list (media id, asset identity, role,
+ * caption, order).
+ *
+ * Excluded on purpose: tags, aliases, summary, status, asset revision,
+ * variant/config names, variant ids, unselected variants, raw
+ * `referenceMediaIds` selection mode, `assetVariants` raw map, raw binding id
+ * arrays (captured through the resolved asset list), empty facet values and
+ * whitespace-only descriptions that the prompt never prints.
+ */
+export function computeResolvedInputFingerprint({ project, shot, assetsById }) {
+  const bound = boundAssetEntries(shot, assetsById);
+  const warnings = [];
+  const references = selectReferences({ shot, bound, warnings });
+
+  const characterNames = new Map();
+  for (const entry of bound) {
+    if (entry.slot === 'character' && entry.asset) {
+      characterNames.set(
+        entry.asset.id,
+        typeof entry.asset.name === 'string' && entry.asset.name ? entry.asset.name : entry.asset.id,
+      );
+    }
+  }
+  const dialogue = [];
+  for (const item of Array.isArray(shot?.dialogue) ? shot.dialogue : []) {
+    const text = typeof item?.text === 'string' ? item.text.trim() : '';
+    if (!text) continue;
+    const speakerId = typeof item?.speakerId === 'string' && item.speakerId ? item.speakerId : null;
+    let speaker = '旁白';
+    if (speakerId) speaker = characterNames.get(speakerId) || '未知角色';
+    const delivery = typeof item?.delivery === 'string' ? item.delivery.trim() : '';
+    dialogue.push({ speaker, text, delivery });
+  }
+
+  const assets = [];
+  for (const entry of bound) {
+    if (!entry.asset) {
+      assets.push({ slot: entry.slot, id: entry.id, missing: true });
+      continue;
+    }
+    const asset = entry.asset;
+    const config = entry.config;
+    const description = typeof config?.description === 'string' ? config.description.trim() : '';
+    const facets = [];
+    for (const facet of Array.isArray(config?.facets) ? config.facets : []) {
+      const value = typeof facet?.value === 'string' ? facet.value.trim() : '';
+      if (!value) continue;
+      facets.push({ key: facet.key, label: facet.label || facet.key, value });
+    }
+    assets.push({
+      slot: entry.slot,
+      id: asset.id,
+      kind: asset.kind,
+      name: typeof asset.name === 'string' && asset.name ? asset.name : asset.id,
+      description,
+      facets,
+    });
+  }
+
+  const payload = {
+    scheme: RESOLVED_FINGERPRINT_SCHEME,
+    aspectRatio: project?.aspectRatio ?? '16:9',
+    style: typeof project?.style === 'string' ? project.style.trim() : '',
+    shot: {
+      description: typeof shot?.description === 'string' ? shot.description.trim() : '',
+      camera: typeof shot?.camera === 'string' ? shot.camera.trim() : '',
+      // Same fallback as the L0 spec/prompt: a malformed duration prints as 6.
+      plannedDurationSec: Number.isInteger(shot?.plannedDurationSec) ? shot.plannedDurationSec : 6,
+      generationMode: shot?.generationMode === 'direct' ? 'direct' : 'keyframe',
+      dialogue,
+      references: references.map((ref) => ({
+        mediaId: ref.mediaId,
+        assetId: ref.assetId,
+        assetKind: ref.assetKind,
+        assetName: ref.assetName,
+        role: ref.role,
+        caption: ref.caption,
+      })),
+    },
+    assets,
   };
   return createHash('sha256').update(stableStringify(payload)).digest('hex');
 }
@@ -228,12 +347,13 @@ function buildAssetsLayer({ bound }) {
   for (const entry of bound) {
     if (!entry.asset) continue;
     const asset = entry.asset;
+    const config = entry.config;
     const label = ASSET_KIND_LABELS[asset.kind] || '资产';
     lines.push('', `【${label}】${typeof asset.name === 'string' && asset.name ? asset.name : asset.id}`);
-    sources.push(`asset:${asset.id}@${asset.revision}`);
-    const description = typeof asset.description === 'string' ? asset.description.trim() : '';
+    sources.push(`asset:${asset.id}@${asset.revision}${config && !config.isDefault ? `#${config.id}` : ''}`);
+    const description = typeof config?.description === 'string' ? config.description.trim() : '';
     if (description) lines.push(`描述：${description}`);
-    for (const facet of Array.isArray(asset.facets) ? asset.facets : []) {
+    for (const facet of Array.isArray(config?.facets) ? config.facets : []) {
       if (!facet || typeof facet !== 'object') continue;
       const value = typeof facet.value === 'string' ? facet.value.trim() : '';
       if (!value) continue;
@@ -380,6 +500,30 @@ export function compileShot({ project, shot, assetsById, settings }) {
         message: `资产「${entry.asset.name || entry.asset.id}」已归档，仍可用于生成。`,
       });
     }
+    if (entry.asset && entry.config?.variantMissing) {
+      warnings.push({
+        code: 'variant-missing',
+        message: `资产「${entry.asset.name || entry.asset.id}」所选配置 ${entry.requestedVariantId} 不存在，已回退默认配置。`,
+      });
+    }
+  }
+
+  const assetSelections = [];
+  for (const entry of bound) {
+    if (!entry.asset || !entry.config) continue;
+    const config = entry.config;
+    assetSelections.push({
+      assetId: entry.asset.id,
+      assetName: typeof entry.asset.name === 'string' && entry.asset.name ? entry.asset.name : entry.asset.id,
+      assetKind: entry.asset.kind,
+      slot: entry.slot,
+      variantId: config.isDefault ? null : config.id,
+      variantName: config.name,
+      isDefault: config.isDefault,
+      description: config.description,
+      facets: config.facets.map((facet) => ({ key: facet.key, label: facet.label, value: facet.value })),
+      referenceImageMediaIds: [...config.referenceImageMediaIds],
+    });
   }
 
   const references = selectReferences({ shot, bound, warnings });
@@ -455,10 +599,12 @@ export function compileShot({ project, shot, assetsById, settings }) {
   const videoPrompt = assemblePrompt(videoSegments, VIDEO_PROMPT_MAX, warnings, 'video');
 
   return {
-    inputFingerprint: computeInputFingerprint({ project, shot, assetsById: map }),
+    inputFingerprint: computeResolvedInputFingerprint({ project, shot, assetsById: map }),
+    fingerprintScheme: RESOLVED_FINGERPRINT_SCHEME,
     layers,
     prompts: { image: imagePrompt, video: videoPrompt },
     references: indexedRefs,
+    assetSelections,
     warnings,
     limits: {
       imagePromptMax: IMAGE_PROMPT_MAX,

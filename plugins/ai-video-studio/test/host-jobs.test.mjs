@@ -16,6 +16,7 @@ import {
   randomUUID,
 } from './host-harness.mjs';
 import { ProviderCallError } from '../src/host/minimax.js';
+import { computeInputFingerprint } from '../src/host/compiler.js';
 
 const { createTestHost, tempWorkspace, removeWorkspace, waitUntil } = F;
 
@@ -1299,6 +1300,378 @@ test('jobs: a 402 plan restriction keeps the keyframe and passes the provider me
     const storedJob = await readWorkspaceJson(workspace, `jobs/${jobId}.json`);
     assert.ok(storedJob.error.includes('Token Plan'));
     assert.ok(!JSON.stringify(storedJob).includes(CRED_KEY));
+  });
+});
+
+/* ── M1.6: resolved fingerprint, legacy compatibility, and scheme-aware reuse ── */
+
+test('jobs: resolved-v1 generations ignore tag/unused-config edits but track selected config, references and primary fallback', async () => {
+  const fake = F.createFakeProvider({ generateImage: async () => imageResult() });
+  await withJobApp({ provider: fake.provider }, async ({ api, host, workspace }) => {
+    const { asset: created, media } = await createAssetWithImages(api, {
+      kind: 'character',
+      name: '林夏',
+      images: 2,
+      description: '蓝色风衣。',
+    });
+    const [m0, m1] = media.map((item) => item.id);
+    const rain = { id: 'var_rain00000001', name: '雨夜红雨衣', description: '红色雨衣。', facetValues: { costume: '红色雨衣' }, referenceImageMediaIds: [m1] };
+    const same = { id: 'var_same00000001', name: '同内容配置', description: created.description, facetValues: {}, referenceImageMediaIds: [m0] };
+    const unused = { id: 'var_unused000001', name: '未选配置', description: '未选描述。', facetValues: { costume: '白衬衫' }, referenceImageMediaIds: [m0] };
+    let patched = await api('PATCH', `/assets/${created.id}`, { json: { baseRevision: created.revision, variants: [rain, same, unused] } });
+    assert.equal(patched.status, 200, patched.text);
+    let asset = patched.data.asset;
+    const { pid } = await createProjectWithShots(api, [simpleShot({ id: 'sht_stale_v16', characterIds: [asset.id] })]);
+    const generate = async () => {
+      const start = await api('POST', `/projects/${pid}/generations`, { json: { shotIds: ['sht_stale_v16'] } });
+      assert.equal(start.status, 202, start.text);
+      await host.jobs.waitForIdle({ timeoutMs: 5000 });
+      return (await api('GET', `/projects/${pid}/status`)).data;
+    };
+    const patchShot = async (changes) => {
+      const project = (await api('GET', `/projects/${pid}`)).data.project;
+      const response = await api('PATCH', `/projects/${pid}`, {
+        json: { baseRevision: project.revision, shots: [{ ...project.shots[0], ...changes }] },
+      });
+      assert.equal(response.status, 200, response.text);
+      return response.data.project.shots[0];
+    };
+
+    let status = await generate();
+    let gens = status.generations.sht_stale_v16;
+    assert.equal(gens.length, 2);
+    const defaultGenIds = new Set(gens.map((gen) => gen.id));
+    for (const gen of gens) {
+      assert.equal(gen.fingerprintScheme, 'resolved-v1');
+      assert.equal(gen.stale, false);
+      assert.equal(gen.inputFingerprint, status.currentFingerprints.sht_stale_v16);
+    }
+    const fp0 = status.currentFingerprints.sht_stale_v16;
+    const meta = await readWorkspaceJson(workspace, `projects/${pid}/generations/sht_stale_v16/${gens[0].id}/meta.json`);
+    assert.equal(meta.fingerprintScheme, 'resolved-v1');
+    assert.equal(meta.inputFingerprint, fp0);
+    const firstPrompt = gens.find((gen) => gen.kind === 'video').prompt;
+    assert.ok(firstPrompt.includes('蓝色风衣。'));
+    assert.ok(!firstPrompt.includes('雨夜红雨衣'));
+
+    // Tag/alias/summary + unused-config edits bump the asset revision, but never stale resolved records.
+    patched = await api('PATCH', `/assets/${asset.id}`, {
+      json: { baseRevision: asset.revision, tags: ['主角', '雨夜'], aliases: ['夏夏'], summary: '新概要' },
+    });
+    assert.equal(patched.status, 200, patched.text);
+    asset = patched.data.asset;
+    status = (await api('GET', `/projects/${pid}/status`)).data;
+    assert.equal(status.currentFingerprints.sht_stale_v16, fp0);
+    assert.ok(status.generations.sht_stale_v16.every((gen) => gen.stale === false));
+    patched = await api('PATCH', `/assets/${asset.id}`, {
+      json: {
+        baseRevision: asset.revision,
+        variants: [rain, same, { ...unused, description: '未选配置改描述', facetValues: { costume: '改成别的' }, referenceImageMediaIds: [m0] }],
+      },
+    });
+    assert.equal(patched.status, 200, patched.text);
+    asset = patched.data.asset;
+    status = (await api('GET', `/projects/${pid}/status`)).data;
+    assert.equal(status.currentFingerprints.sht_stale_v16, fp0);
+    assert.ok(status.generations.sht_stale_v16.every((gen) => gen.stale === false), 'editing an unselected config does not stale resolved generations');
+
+    // A config with identical resolved content → same fingerprint, still not stale.
+    await patchShot({ assetVariants: { [asset.id]: 'var_same00000001' } });
+    status = (await api('GET', `/projects/${pid}/status`)).data;
+    assert.equal(status.currentFingerprints.sht_stale_v16, fp0);
+    assert.ok(status.generations.sht_stale_v16.every((gen) => gen.stale === false));
+
+    // Explicit reference mode resolving to the same actual list → same fingerprint.
+    await patchShot({ assetVariants: {}, referenceMediaIds: [m0] });
+    status = (await api('GET', `/projects/${pid}/status`)).data;
+    assert.equal(status.currentFingerprints.sht_stale_v16, fp0);
+    assert.ok(status.generations.sht_stale_v16.every((gen) => gen.stale === false));
+
+    // Explicit reference change → stale; reverting → not stale.
+    await patchShot({ referenceMediaIds: [m1] });
+    status = (await api('GET', `/projects/${pid}/status`)).data;
+    assert.notEqual(status.currentFingerprints.sht_stale_v16, fp0);
+    assert.ok(status.generations.sht_stale_v16.every((gen) => gen.stale === true));
+    await patchShot({ referenceMediaIds: [m0] });
+    status = (await api('GET', `/projects/${pid}/status`)).data;
+    assert.equal(status.currentFingerprints.sht_stale_v16, fp0);
+    assert.ok(status.generations.sht_stale_v16.every((gen) => gen.stale === false));
+
+    // Selecting the rain config (different description/facets/refs) → stale; a new generation uses it.
+    await patchShot({ assetVariants: { [asset.id]: 'var_rain00000001' }, referenceMediaIds: null });
+    status = (await api('GET', `/projects/${pid}/status`)).data;
+    const rainFp = status.currentFingerprints.sht_stale_v16;
+    assert.notEqual(rainFp, fp0);
+    assert.ok(status.generations.sht_stale_v16.every((gen) => gen.stale === true));
+    status = await generate();
+    gens = status.generations.sht_stale_v16;
+    assert.equal(gens.length, 4);
+    const rainGenIds = new Set(gens.filter((gen) => gen.inputFingerprint === rainFp).map((gen) => gen.id));
+    assert.equal(rainGenIds.size, 2);
+    const staleOf = (group) => status.generations.sht_stale_v16.filter((gen) => group.has(gen.id));
+    const newVideo = gens.find((gen) => gen.kind === 'video' && gen.active);
+    const oldVideo = gens.find((gen) => gen.kind === 'video' && !gen.active);
+    assert.equal(newVideo.fingerprintScheme, 'resolved-v1');
+    assert.equal(newVideo.stale, false);
+    assert.equal(newVideo.inputFingerprint, rainFp);
+    assert.ok(newVideo.prompt.includes('描述：红色雨衣。'));
+    assert.ok(newVideo.prompt.includes('服装：红色雨衣'));
+    assert.ok(!newVideo.prompt.includes('雨夜红雨衣'), 'config name is not sent to the model');
+    assert.ok(!newVideo.prompt.includes('蓝色风衣。'));
+    assert.equal(oldVideo.stale, true);
+    assert.equal(oldVideo.prompt, firstPrompt, 'old snapshot is immutable');
+    assert.equal(fake.state.imageCalls.length, 2);
+    assert.equal(fake.state.startCalls.length, 2);
+
+    // Editing the selected config's description → stale; reverting → not stale.
+    patched = await api('PATCH', `/assets/${asset.id}`, {
+      json: { baseRevision: asset.revision, variants: [{ ...rain, description: '红色雨衣，改了描述。' }, same, unused] },
+    });
+    assert.equal(patched.status, 200, patched.text);
+    asset = patched.data.asset;
+    status = (await api('GET', `/projects/${pid}/status`)).data;
+    assert.ok(status.generations.sht_stale_v16.every((gen) => gen.stale === true));
+    patched = await api('PATCH', `/assets/${asset.id}`, {
+      json: { baseRevision: asset.revision, variants: [rain, same, unused] },
+    });
+    asset = patched.data.asset;
+    status = (await api('GET', `/projects/${pid}/status`)).data;
+    assert.equal(status.currentFingerprints.sht_stale_v16, rainFp);
+    assert.ok(staleOf(rainGenIds).every((gen) => gen.stale === false), 'reverting the selected config restores the fingerprint');
+    assert.ok(staleOf(defaultGenIds).every((gen) => gen.stale === true), 'default-config generations remain stale while rain is selected');
+
+    // Editing the selected config's reference set in auto mode → stale; reverting → not stale.
+    patched = await api('PATCH', `/assets/${asset.id}`, {
+      json: { baseRevision: asset.revision, variants: [{ ...rain, referenceImageMediaIds: [m0, m1] }, same, unused] },
+    });
+    assert.equal(patched.status, 200, patched.text);
+    asset = patched.data.asset;
+    status = (await api('GET', `/projects/${pid}/status`)).data;
+    assert.notEqual(status.currentFingerprints.sht_stale_v16, rainFp);
+    assert.ok(status.generations.sht_stale_v16.every((gen) => gen.stale === true));
+    patched = await api('PATCH', `/assets/${asset.id}`, {
+      json: { baseRevision: asset.revision, variants: [rain, same, unused] },
+    });
+    asset = patched.data.asset;
+    status = (await api('GET', `/projects/${pid}/status`)).data;
+    assert.equal(status.currentFingerprints.sht_stale_v16, rainFp);
+    assert.ok(staleOf(rainGenIds).every((gen) => gen.stale === false));
+    assert.ok(staleOf(defaultGenIds).every((gen) => gen.stale === true));
+
+    // Back to the default config: manual default refs / primary fallback semantics.
+    await patchShot({ assetVariants: {}, referenceMediaIds: null });
+    status = (await api('GET', `/projects/${pid}/status`)).data;
+    assert.equal(status.currentFingerprints.sht_stale_v16, fp0);
+    assert.ok(staleOf(defaultGenIds).every((gen) => gen.stale === false));
+    assert.ok(staleOf(rainGenIds).every((gen) => gen.stale === true));
+    patched = await api('PATCH', `/assets/${asset.id}`, {
+      json: { baseRevision: asset.revision, defaultReferenceImageMediaIds: [m0, m1] },
+    });
+    assert.equal(patched.status, 200, patched.text);
+    asset = patched.data.asset;
+    status = (await api('GET', `/projects/${pid}/status`)).data;
+    assert.notEqual(status.currentFingerprints.sht_stale_v16, fp0, 'multi-image manual default refs change automatic references');
+    const manualFp = status.currentFingerprints.sht_stale_v16;
+    assert.ok(status.generations.sht_stale_v16.every((gen) => gen.stale === true));
+    // Primary changes are irrelevant while the default set is manually fixed.
+    let mediaPatch = await api('PATCH', `/assets/${asset.id}/media/${m1}`, { json: { baseRevision: asset.revision, primary: true } });
+    assert.equal(mediaPatch.status, 200, mediaPatch.text);
+    asset = mediaPatch.data.asset;
+    status = (await api('GET', `/projects/${pid}/status`)).data;
+    assert.equal(status.currentFingerprints.sht_stale_v16, manualFp, 'primary is irrelevant while the default set is manually fixed');
+    // Clearing manual fixation falls back to the current primary (m1) → different from fp0.
+    patched = await api('PATCH', `/assets/${asset.id}`, { json: { baseRevision: asset.revision, defaultReferenceImageMediaIds: null } });
+    assert.equal(patched.status, 200, patched.text);
+    asset = patched.data.asset;
+    status = (await api('GET', `/projects/${pid}/status`)).data;
+    assert.notEqual(status.currentFingerprints.sht_stale_v16, fp0, 'clearing manual fixation falls back to the new primary');
+    // Restore primary m0 → back to fp0 and old generations stop being stale.
+    mediaPatch = await api('PATCH', `/assets/${asset.id}/media/${m0}`, { json: { baseRevision: asset.revision, primary: true } });
+    assert.equal(mediaPatch.status, 200, mediaPatch.text);
+    asset = mediaPatch.data.asset;
+    status = (await api('GET', `/projects/${pid}/status`)).data;
+    assert.equal(status.currentFingerprints.sht_stale_v16, fp0);
+    assert.ok(staleOf(defaultGenIds).every((gen) => gen.stale === false));
+    assert.ok(staleOf(rainGenIds).every((gen) => gen.stale === true));
+    assert.ok(asset);
+  });
+});
+
+test('jobs: legacy records keep the revision fingerprint and become stale when a non-default config is selected', async () => {
+  const fake = F.createFakeProvider({ generateImage: async () => imageResult() });
+  await withJobApp({ provider: fake.provider }, async ({ api, host }) => {
+    const { asset: created } = await createAssetWithImages(api, { kind: 'character', name: '林夏', images: 1 });
+    let patched = await api('PATCH', `/assets/${created.id}`, {
+      json: {
+        baseRevision: created.revision,
+        variants: [{ id: 'var_rain00000001', name: '雨夜红雨衣', description: '红色雨衣', facetValues: {}, referenceImageMediaIds: [] }],
+      },
+    });
+    assert.equal(patched.status, 200, patched.text);
+    let asset = patched.data.asset;
+    const { pid } = await createProjectWithShots(api, [simpleShot({ id: 'sht_legacy_a', characterIds: [asset.id] })]);
+    const start = await api('POST', `/projects/${pid}/generations`, { json: { shotIds: ['sht_legacy_a'] } });
+    assert.equal(start.status, 202, start.text);
+    await host.jobs.waitForIdle({ timeoutMs: 5000 });
+    let status = (await api('GET', `/projects/${pid}/status`)).data;
+    const projectA = (await api('GET', `/projects/${pid}`)).data.project;
+    const assetsById = new Map((await host.store.listAssets()).map((entry) => [entry.id, entry]));
+    const legacyFp = computeInputFingerprint({ project: projectA, shot: projectA.shots[0], assetsById });
+    let gens = status.generations.sht_legacy_a;
+    assert.equal(gens.length, 2);
+    assert.ok(gens.every((gen) => gen.fingerprintScheme === 'resolved-v1'));
+    assert.notEqual(legacyFp, status.currentFingerprints.sht_legacy_a, 'legacy and resolved fingerprints differ');
+    // Downgrade the real records to legacy (no scheme) carrying the current legacy revision fingerprint.
+    for (const gen of gens) {
+      // eslint-disable-next-line no-await-in-loop
+      const meta = await host.store.readGeneration(pid, 'sht_legacy_a', gen.id);
+      delete meta.fingerprintScheme;
+      meta.inputFingerprint = legacyFp;
+      // eslint-disable-next-line no-await-in-loop
+      await host.store.writeGenerationMeta(pid, 'sht_legacy_a', gen.id, meta);
+    }
+    status = (await api('GET', `/projects/${pid}/status`)).data;
+    gens = status.generations.sht_legacy_a;
+    assert.ok(gens.every((gen) => gen.fingerprintScheme === 'legacy'));
+    assert.ok(gens.every((gen) => gen.stale === false), 'upgrading does not stale legacy records by itself');
+    // Old revision rule: a tag edit bumps the asset revision → legacy records stale.
+    patched = await api('PATCH', `/assets/${asset.id}`, { json: { baseRevision: asset.revision, tags: ['新标签'] } });
+    assert.equal(patched.status, 200, patched.text);
+    asset = patched.data.asset;
+    status = (await api('GET', `/projects/${pid}/status`)).data;
+    assert.ok(
+      status.generations.sht_legacy_a.every((gen) => gen.fingerprintScheme === 'legacy' && gen.stale === true),
+      'legacy records still follow revision-based staleness',
+    );
+    // A new generation is resolved-v1 and current; legacy records stay stale and inactive.
+    const startNew = await api('POST', `/projects/${pid}/generations`, { json: { shotIds: ['sht_legacy_a'] } });
+    assert.equal(startNew.status, 202, startNew.text);
+    await host.jobs.waitForIdle({ timeoutMs: 5000 });
+    status = (await api('GET', `/projects/${pid}/status`)).data;
+    const resolvedGens = status.generations.sht_legacy_a.filter((gen) => gen.fingerprintScheme === 'resolved-v1');
+    assert.equal(resolvedGens.length, 2);
+    assert.ok(resolvedGens.every((gen) => gen.active === true && gen.stale === false));
+    assert.ok(status.generations.sht_legacy_a.filter((gen) => gen.fingerprintScheme === 'legacy').every((gen) => gen.active === false && gen.stale === true));
+
+    // Fresh project with legacy records matching the current legacy fingerprint: selecting a
+    // non-default config forces stale even though legacy fingerprints ignore assetVariants.
+    const { pid: pid2 } = await createProjectWithShots(api, [simpleShot({ id: 'sht_legacy_b', characterIds: [asset.id] })]);
+    const startB = await api('POST', `/projects/${pid2}/generations`, { json: { shotIds: ['sht_legacy_b'] } });
+    assert.equal(startB.status, 202, startB.text);
+    await host.jobs.waitForIdle({ timeoutMs: 5000 });
+    const projectB = (await api('GET', `/projects/${pid2}`)).data.project;
+    const assets2 = new Map((await host.store.listAssets()).map((entry) => [entry.id, entry]));
+    const legacyB = computeInputFingerprint({ project: projectB, shot: projectB.shots[0], assetsById: assets2 });
+    for (const gen of (await api('GET', `/projects/${pid2}/status`)).data.generations.sht_legacy_b) {
+      // eslint-disable-next-line no-await-in-loop
+      const meta = await host.store.readGeneration(pid2, 'sht_legacy_b', gen.id);
+      delete meta.fingerprintScheme;
+      meta.inputFingerprint = legacyB;
+      // eslint-disable-next-line no-await-in-loop
+      await host.store.writeGenerationMeta(pid2, 'sht_legacy_b', gen.id, meta);
+    }
+    status = (await api('GET', `/projects/${pid2}/status`)).data;
+    assert.ok(status.generations.sht_legacy_b.every((gen) => gen.fingerprintScheme === 'legacy' && gen.stale === false));
+    const selectVariant = await api('PATCH', `/projects/${pid2}`, {
+      json: { baseRevision: projectB.revision, shots: [{ ...projectB.shots[0], assetVariants: { [asset.id]: 'var_rain00000001' } }] },
+    });
+    assert.equal(selectVariant.status, 200, selectVariant.text);
+    const projectBSelected = (await api('GET', `/projects/${pid2}`)).data.project;
+    const legacyBAfter = computeInputFingerprint({ project: projectBSelected, shot: projectBSelected.shots[0], assetsById: assets2 });
+    assert.equal(legacyBAfter, legacyB, 'legacy fingerprint ignores assetVariants');
+    status = (await api('GET', `/projects/${pid2}/status`)).data;
+    assert.ok(status.generations.sht_legacy_b.every((gen) => gen.stale === true), 'selecting a non-default config forces legacy records stale');
+    const unselect = await api('PATCH', `/projects/${pid2}`, {
+      json: { baseRevision: projectBSelected.revision, shots: [{ ...projectBSelected.shots[0], assetVariants: {} }] },
+    });
+    assert.equal(unselect.status, 200, unselect.text);
+    status = (await api('GET', `/projects/${pid2}/status`)).data;
+    assert.ok(status.generations.sht_legacy_b.every((gen) => gen.stale === false), 'clearing the selection restores the legacy match');
+  });
+});
+
+test('jobs: keyframe reuse only matches the same fingerprint scheme; legacy keyframes are regenerated', async () => {
+  const fake = F.createFakeProvider({
+    generateImage: async () => imageResult(),
+    waitVideoTask: async (args, state) => {
+      if (state.waitCalls.length === 1) throw new ProviderCallError('视频生成失败：first', { code: 'provider' });
+      return videoResult(args);
+    },
+  });
+  await withJobApp({ provider: fake.provider }, async ({ api, host }) => {
+    const { pid } = await createProjectWithShots(api, [simpleShot({ id: 'sht_scheme_gate' })]);
+    const started = await api('POST', `/projects/${pid}/generations`, { json: { shotIds: ['sht_scheme_gate'] } });
+    assert.equal(started.status, 202, started.text);
+    const jobId = started.data.jobs[0].id;
+    await host.jobs.waitForIdle({ timeoutMs: 5000 });
+    let status = (await api('GET', `/projects/${pid}/status`)).data;
+    const keyframe = status.generations.sht_scheme_gate.find((gen) => gen.kind === 'keyframe');
+    assert.ok(keyframe);
+    assert.equal(keyframe.fingerprintScheme, 'resolved-v1');
+    assert.equal(keyframe.stale, false);
+    // Downgrade to a legacy keyframe while keeping the SAME inputFingerprint as the current resolved one.
+    const meta = await host.store.readGeneration(pid, 'sht_scheme_gate', keyframe.id);
+    delete meta.fingerprintScheme;
+    await host.store.writeGenerationMeta(pid, 'sht_scheme_gate', keyframe.id, meta);
+    // Retry: the resolved-v1 job must not reuse a legacy keyframe even with a matching fingerprint.
+    const retry = await api('POST', `/jobs/${jobId}/retry`, { json: {} });
+    assert.equal(retry.status, 200, retry.text);
+    assert.equal(retry.data.job.stage, 'keyframe', 'legacy keyframe is not reused');
+    assert.equal(retry.data.job.keyframeGenerationId, null);
+    await host.jobs.waitForIdle({ timeoutMs: 5000 });
+    status = (await api('GET', `/projects/${pid}/status`)).data;
+    assert.equal(fake.state.imageCalls.length, 2, 'a new keyframe was generated instead of reusing the legacy one');
+    const keyframes = status.generations.sht_scheme_gate.filter((gen) => gen.kind === 'keyframe');
+    assert.equal(keyframes.length, 2);
+    const newKeyframe = keyframes.find((gen) => gen.fingerprintScheme === 'resolved-v1');
+    assert.ok(newKeyframe);
+    assert.notEqual(newKeyframe.id, keyframe.id);
+    assert.equal(newKeyframe.active, true);
+    assert.equal(newKeyframe.stale, false);
+    const oldKeyframe = keyframes.find((gen) => gen.id === keyframe.id);
+    assert.equal(oldKeyframe.fingerprintScheme, 'legacy');
+    assert.equal(oldKeyframe.active, false);
+    const video = status.generations.sht_scheme_gate.find((gen) => gen.kind === 'video');
+    assert.equal(video.parentId, newKeyframe.id);
+    assert.equal(video.fingerprintScheme, 'resolved-v1');
+    assert.equal(video.stale, false);
+    assert.equal(status.jobs.find((job) => job.id === jobId).status, 'succeeded');
+  });
+});
+
+test('jobs: a pre-M1.6 job snapshot without a scheme finishes as a legacy record', async () => {
+  const fake = F.createFakeProvider({ generateImage: async () => imageResult() });
+  await withJobApp({ provider: fake.provider }, async ({ api, host, workspace }) => {
+    const { pid } = await createProjectWithShots(api, [simpleShot({ id: 'sht_inflight_legacy' })]);
+    const project = (await api('GET', `/projects/${pid}`)).data.project;
+    const assetsById = new Map((await host.store.listAssets()).map((entry) => [entry.id, entry]));
+    const legacyFp = computeInputFingerprint({ project, shot: project.shots[0], assetsById });
+    // Simulate an in-flight pre-upgrade job: its compiled snapshot has no scheme
+    // and carries only the legacy revision fingerprint.
+    const meta = await host.jobs.recordGeneration({
+      projectId: pid,
+      shotId: 'sht_inflight_legacy',
+      kind: 'keyframe',
+      mode: 'keyframe',
+      parentId: null,
+      compiled: { inputFingerprint: legacyFp, mode: 'keyframe', prompts: {}, layers: [], references: [], assetSelections: [] },
+      prompt: 'legacy prompt',
+      engineSnapshot: { imageModel: 'MiniMax-H3-Image', videoResolution: '768P', imageArea: '2K' },
+      aspectRatio: '16:9',
+      plannedDurationSec: 6,
+      imageResult: imageResult(),
+    });
+    assert.equal(meta.fingerprintScheme, 'legacy');
+    assert.equal(meta.inputFingerprint, legacyFp);
+    const raw = await readWorkspaceJson(workspace, `projects/${pid}/generations/sht_inflight_legacy/${meta.id}/meta.json`);
+    assert.equal(raw.fingerprintScheme, 'legacy');
+    const status = (await api('GET', `/projects/${pid}/status`)).data;
+    const view = status.generations.sht_inflight_legacy.find((gen) => gen.id === meta.id);
+    assert.equal(view.fingerprintScheme, 'legacy');
+    assert.equal(view.stale, false, 'legacy comparison matches the current legacy fingerprint');
+    // Including a non-default selection forces it stale (it was generated before that config could apply).
+    const current = status.generations.sht_inflight_legacy;
+    assert.equal(current.length, 1);
   });
 });
 

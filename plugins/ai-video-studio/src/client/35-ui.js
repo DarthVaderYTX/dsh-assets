@@ -254,3 +254,40 @@ function ConfirmDialog({ title, message, confirmLabel, cancelLabel, danger = fal
     h('div', { className: 'avs-confirm-copy' }, message),
   );
 }
+
+/** Reusable tag filter bar (AND multi-select): used by the asset library and the shot asset picker. */
+function TagFilterBar({ t, catalog, selected, onToggle, onClear, onManage }) {
+  const list = Array.isArray(catalog) ? catalog : [];
+  const selectedKeys = new Set((Array.isArray(selected) ? selected : []).map((entry) => tagKey(entry)));
+  if (!list.length && !selectedKeys.size && !onManage) return null;
+  return h(
+    'div',
+    { className: 'avs-tagfilter', role: 'group', 'aria-label': t('tagFilterLabel') },
+    h('span', { className: 'avs-tagfilter-label' }, h(Glyph, { name: 'layers', size: 13 }), t('tagFilterLabel')),
+    h(
+      'div',
+      { className: 'avs-tagfilter-chips' },
+      list.length
+        ? list.map((entry) => {
+        const key = tagKey(entry.name);
+        const active = selectedKeys.has(key);
+        return h(
+          'button',
+          {
+            key,
+            type: 'button',
+            className: 'avs-tagfilter-chip' + (active ? ' is-active' : ''),
+            'aria-pressed': active ? 'true' : 'false',
+            'data-tag-key': key,
+            onClick: () => onToggle(entry.name),
+          },
+          entry.name,
+          h('span', { className: 'avs-tagfilter-count' }, entry.count),
+        );
+          })
+        : h('span', { className: 'avs-hint' }, t('tagFilterEmpty')),
+    ),
+    selectedKeys.size && onClear ? h(Btn, { size: 'sm', variant: 'ghost', icon: 'close', onClick: onClear }, t('clearTagFilter')) : null,
+    onManage ? h(Btn, { size: 'sm', variant: 'ghost', icon: 'folder', onClick: onManage }, t('manageTags')) : null,
+  );
+}

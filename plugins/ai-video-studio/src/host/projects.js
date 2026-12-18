@@ -19,6 +19,7 @@ import {
   nowIso,
   revisionConflict,
 } from './common.js';
+import { findVariant } from './assetconfig.js';
 
 const MAX_SHOTS = 1000;
 
@@ -188,6 +189,65 @@ function parseReferenceMediaIds(value, { field, boundAssets }) {
 }
 
 /**
+ * Parse/normalize a shot's `assetVariants` selection map (M1.6 §6.4).
+ *   - undefined → keep existing selection, cleaned to current bindings/variants
+ *   - null      → clear to `{}`
+ *   - object    → unbound keys are ignored/cleaned; values must be an existing
+ *                 named variant of a bound asset (or default/empty = default);
+ *                 an invalid value for a bound asset is a 400.
+ * Only non-default selections of currently bound assets are stored, in binding
+ * order (characters → scene → props → extra). Old shots without the field
+ * default to `{}` (default config for every asset).
+ */
+function parseAssetVariants(value, { boundAssets, index, existingAssetVariants }) {
+  const field = `shots[${index}].assetVariants`;
+  const boundById = new Map(boundAssets.map((asset) => [asset.id, asset]));
+  const normalizeValue = (asset, rawVariantId, { strict }) => {
+    if (rawVariantId === undefined || rawVariantId === null || rawVariantId === '' || rawVariantId === 'default') {
+      return null;
+    }
+    if (typeof rawVariantId !== 'string') {
+      if (strict) throw badRequest(`${field} 的值必须是配置 ID 字符串（或 'default'/空）。`, { field, assetId: asset.id });
+      return null;
+    }
+    if (!findVariant(asset, rawVariantId)) {
+      if (strict) {
+        throw badRequest(`资产「${asset.name || asset.id}」不存在配置 ${rawVariantId}。`, {
+          field,
+          assetId: asset.id,
+          variantId: rawVariantId,
+        });
+      }
+      return null;
+    }
+    return rawVariantId;
+  };
+  if (value === null) return {};
+  if (value === undefined) {
+    const existing = isPlainObject(existingAssetVariants) ? existingAssetVariants : {};
+    const cleaned = {};
+    for (const asset of boundAssets) {
+      const normalized = normalizeValue(asset, existing[asset.id], { strict: false });
+      if (normalized) cleaned[asset.id] = normalized;
+    }
+    return cleaned;
+  }
+  if (!isPlainObject(value)) throw badRequest(`${field} 必须是对象。`, { field });
+  const explicit = {};
+  for (const [assetId, rawVariantId] of Object.entries(value)) {
+    const asset = boundById.get(assetId);
+    if (!asset) continue; // unbound keys are cleaned/ignored
+    const normalized = normalizeValue(asset, rawVariantId, { strict: true });
+    if (normalized) explicit[assetId] = normalized;
+  }
+  const ordered = {};
+  for (const asset of boundAssets) {
+    if (Object.prototype.hasOwnProperty.call(explicit, asset.id)) ordered[asset.id] = explicit[asset.id];
+  }
+  return ordered;
+}
+
+/**
  * Validate/normalize a full shots array. Existing shots keep their createdAt
  * and, when unchanged, their updatedAt; new shots get a fresh ID when omitted.
  */
@@ -219,6 +279,7 @@ export function validateShots(rawShots, { existingShots = [], assetsById, defaul
       characterIds: [],
       propIds: [],
       extraAssetIds: [],
+      assetVariants: {},
       dialogue: [],
       generationMode: 'keyframe',
       referenceMediaIds: null,
@@ -292,6 +353,11 @@ export function validateShots(rawShots, { existingShots = [], assetsById, defaul
           ? null
           : base.referenceMediaIds
         : referenceMediaIds;
+    const assetVariants = parseAssetVariants(raw.assetVariants, {
+      boundAssets,
+      index,
+      existingAssetVariants: base.assetVariants,
+    });
 
     const content = {
       title,
@@ -303,6 +369,7 @@ export function validateShots(rawShots, { existingShots = [], assetsById, defaul
       characterIds,
       propIds,
       extraAssetIds,
+      assetVariants,
       dialogue,
       generationMode,
       referenceMediaIds: effectiveReferenceMediaIds,
@@ -321,6 +388,7 @@ export function validateShots(rawShots, { existingShots = [], assetsById, defaul
         JSON.stringify(existing.characterIds ?? []) === JSON.stringify(characterIds) &&
         JSON.stringify(existing.propIds ?? []) === JSON.stringify(propIds) &&
         JSON.stringify(existing.extraAssetIds ?? []) === JSON.stringify(extraAssetIds) &&
+        JSON.stringify(existing.assetVariants ?? {}) === JSON.stringify(assetVariants) &&
         JSON.stringify(existing.dialogue ?? []) === JSON.stringify(dialogue) &&
         (existing.generationMode ?? 'keyframe') === generationMode &&
         JSON.stringify(existing.referenceMediaIds ?? null) === JSON.stringify(effectiveReferenceMediaIds);
@@ -377,6 +445,13 @@ export function sanitizeRestoredShots(shots, { assetsById, defaultDurationSec, n
       });
     }
     const boundAssets = boundAssetEntriesForValidation({ characterIds, sceneId, propIds, extraAssetIds }, assetsById);
+    const assetVariants = {};
+    const rawVariants = isPlainObject(raw.assetVariants) ? raw.assetVariants : {};
+    for (const asset of boundAssets) {
+      const rawVariantId = rawVariants[asset.id];
+      if (typeof rawVariantId !== 'string' || !rawVariantId || rawVariantId === 'default') continue;
+      if (findVariant(asset, rawVariantId)) assetVariants[asset.id] = rawVariantId;
+    }
     const mediaIds = new Set();
     for (const asset of boundAssets) {
       for (const item of Array.isArray(asset.media) ? asset.media : []) {
@@ -408,6 +483,7 @@ export function sanitizeRestoredShots(shots, { assetsById, defaultDurationSec, n
       characterIds,
       propIds,
       extraAssetIds,
+      assetVariants,
       dialogue,
       generationMode: GENERATION_MODES.includes(raw.generationMode) ? raw.generationMode : 'keyframe',
       referenceMediaIds,
