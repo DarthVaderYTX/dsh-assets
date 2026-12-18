@@ -68,9 +68,13 @@ const api = {
   restoreStoryboard: (id) => apiSend('POST', '/projects/' + enc(id) + '/restore-storyboard', {}),
   promptPreview: (projectId, shotId) =>
     apiSend('POST', '/projects/' + enc(projectId) + '/shots/' + enc(shotId) + '/prompt-preview', {}),
+  planDurations: (projectId, shotIds) =>
+    apiSend('POST', '/projects/' + enc(projectId) + '/durations/plan', { shotIds: Array.isArray(shotIds) ? shotIds : [] }),
   createGenerations: (projectId, shotIds) => apiSend('POST', '/projects/' + enc(projectId) + '/generations', { shotIds }),
   activateGeneration: (projectId, shotId, generationId, kind) =>
     apiSend('POST', '/projects/' + enc(projectId) + '/shots/' + enc(shotId) + '/generations/' + enc(generationId) + '/activate', kind ? { kind } : {}),
+  deleteGeneration: (projectId, shotId, generationId) =>
+    apiSend('DELETE', '/projects/' + enc(projectId) + '/shots/' + enc(shotId) + '/generations/' + enc(generationId)),
   cancelJob: (jobId) => apiSend('POST', '/jobs/' + enc(jobId) + '/cancel', {}),
   retryJob: (jobId) => apiSend('POST', '/jobs/' + enc(jobId) + '/retry', {}),
   assets: () => apiGet('/assets'),

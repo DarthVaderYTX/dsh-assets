@@ -19,13 +19,21 @@ import {
   notFound,
   nowIso,
   providerError,
-  unprocessable,
   assetKindLabel,
 } from './common.js';
 import { withDefaultFacets } from './assets.js';
 import { videoSpec } from './minimax.js';
+import {
+  LLM_TIMEOUT_MS,
+  buildRepairPrompt,
+  callLlmStream,
+  extractJsonObject,
+  resolveLlmRoute,
+} from './llm.js';
 
-export const BREAKDOWN_LLM_TIMEOUT_MS = 180 * 1000;
+export { extractJsonObject };
+
+export const BREAKDOWN_LLM_TIMEOUT_MS = LLM_TIMEOUT_MS;
 
 export const BREAKDOWN_SYSTEM_PROMPT = `你是「AI 视频工坊」的分镜拆解助手。你的任务是把用户提供的剧本拆解成可直接用于 AI 视频生成的结构化分镜与资产候选。
 
@@ -107,69 +115,7 @@ export function buildBreakdownUserPrompt({ project, assets, settings }) {
   return lines.join('\n');
 }
 
-/* ── JSON extraction & shape validation ──────────────────────────────── */
-
-/** Extract the first balanced JSON object from model text (fences/explanations tolerated). */
-export function extractJsonObject(text) {
-  const raw = typeof text === 'string' ? text : '';
-  if (!raw.trim()) return { ok: false, error: 'AI 返回内容为空' };
-  const candidates = [];
-  // Prefer fenced content when present.
-  const fence = /```(?:json)?\s*([\s\S]*?)```/i.exec(raw);
-  if (fence && fence[1]) candidates.push(fence[1].trim());
-  candidates.push(raw.trim());
-  for (const candidate of candidates) {
-    const direct = tryParse(candidate);
-    if (direct.ok) return direct;
-    const scanned = scanBalancedObject(candidate);
-    if (scanned) {
-      const parsed = tryParse(scanned);
-      if (parsed.ok) return parsed;
-    }
-    const single = /^[^{]*(\{[\s\S]*\})[^}]*$/.exec(candidate);
-    if (single) {
-      const parsed = tryParse(single[1]);
-      if (parsed.ok) return parsed;
-    }
-  }
-  return { ok: false, error: '无法从返回内容中解析出 JSON 对象' };
-}
-
-function tryParse(text) {
-  try {
-    const value = JSON.parse(text);
-    return { ok: true, value };
-  } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : String(error) };
-  }
-}
-
-function scanBalancedObject(text) {
-  const start = text.indexOf('{');
-  if (start === -1) return '';
-  let depth = 0;
-  let inString = false;
-  let escaped = false;
-  for (let index = start; index < text.length; index += 1) {
-    const char = text[index];
-    if (inString) {
-      if (escaped) escaped = false;
-      else if (char === '\\') escaped = true;
-      else if (char === '"') inString = false;
-      continue;
-    }
-    if (char === '"') {
-      inString = true;
-      continue;
-    }
-    if (char === '{') depth += 1;
-    else if (char === '}') {
-      depth -= 1;
-      if (depth === 0) return text.slice(start, index + 1);
-    }
-  }
-  return '';
-}
+/* ── shape validation ────────────────────────────────────────────────── */
 
 /** Validate the model output's shape; returns a list of repairable errors. */
 export function checkBreakdownShape(value) {
@@ -471,6 +417,7 @@ export function buildBreakdownPlan({ value, project, assets, settings, now = () 
       extraAssetIds: [],
       dialogue,
       generationMode: 'keyframe',
+      durationMode: 'auto',
       referenceMediaIds: null,
       createdAt: at,
       updatedAt: at,
@@ -499,31 +446,6 @@ export function buildBreakdownPlan({ value, project, assets, settings, now = () 
   return { ok: true, errors: [], warnings, newAssets, shots, style };
 }
 
-/* ── LLM call plumbing ───────────────────────────────────────────────── */
-
-const CONFIG_FAILURE_CODES = new Set(['NO_ADAPTER', 'MISSING_CREDENTIAL', 'INVALID_CREDENTIAL', 'AUTH', 'UNAUTHORIZED']);
-
-function failureToApiError(failure) {
-  const code = typeof failure?.code === 'string' ? failure.code : '';
-  const message = typeof failure?.message === 'string' && failure.message ? failure.message : '模型调用失败';
-  if (code === 'CONTEXT_WINDOW_EXCEEDED') {
-    return unprocessable(`剧本超出模型上下文长度：${message}。请缩短剧本或拆成更短的片段后重试。`, { code }, 'llm-context-exceeded');
-  }
-  if (CONFIG_FAILURE_CODES.has(code)) {
-    return unprocessable(`AI 拆镜模型不可用：${message}。请在「引擎」页选择可用模型，或在 DSH 中检查模型与凭据配置。`, { code }, 'llm-unavailable');
-  }
-  return providerError(`AI 拆镜调用失败：${message}${code ? `（${code}）` : ''}`, { code }, 'llm-failed');
-}
-
-function thrownToApiError(error) {
-  if (error instanceof ApiError) return error;
-  const code = typeof error?.code === 'string' ? error.code : '';
-  if (CONFIG_FAILURE_CODES.has(code) || code === 'CONTEXT_WINDOW_EXCEEDED') {
-    return failureToApiError({ code, message: error?.message });
-  }
-  return providerError(`AI 拆镜调用失败：${error instanceof Error ? error.message : String(error)}`, undefined, 'llm-failed');
-}
-
 export function createBreakdownService({
   store,
   engine,
@@ -533,85 +455,6 @@ export function createBreakdownService({
 }) {
   const now = store.now || (() => new Date());
   const llmTimeoutMs = Number.isFinite(timing.llmTimeoutMs) ? timing.llmTimeoutMs : BREAKDOWN_LLM_TIMEOUT_MS;
-
-  async function callLlm({ llm, route, system, user, signal, timeoutMs }) {
-    const controller = new AbortController();
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-    }, Math.max(1, timeoutMs));
-    const onAbort = () => controller.abort();
-    if (signal) {
-      if (signal.aborted) controller.abort();
-      else signal.addEventListener('abort', onAbort, { once: true });
-    }
-    try {
-      if (signal?.aborted) throw new ApiError(499, 'client-aborted', '拆镜请求已取消。');
-      let stream;
-      try {
-        stream = await llm.stream({
-          provider: route.provider,
-          model: route.model,
-          system,
-          messages: [{ role: 'user', content: [{ type: 'text', text: user }] }],
-          signal: controller.signal,
-        });
-      } catch (error) {
-        throw thrownToApiError(error);
-      }
-      if (!stream || typeof stream[Symbol.asyncIterator] !== 'function') {
-        throw providerError('AI 拆镜服务没有返回可读取的输出流。', undefined, 'llm-failed');
-      }
-      let text = '';
-      try {
-        for await (const chunk of stream) {
-          if (!chunk || typeof chunk !== 'object') continue;
-          if (chunk.type === 'text-delta' && typeof chunk.text === 'string') {
-            text += chunk.text;
-          } else if (chunk.type === 'finish') {
-            const reason = chunk.reason && typeof chunk.reason === 'object' ? chunk.reason : {};
-            if (reason.kind === 'error') throw failureToApiError(reason.failure || {});
-            if (reason.kind === 'aborted') {
-              if (signal?.aborted) throw new ApiError(499, 'client-aborted', '拆镜请求已取消。');
-              if (timedOut) throw new ApiError(504, 'llm-timeout', 'AI 拆镜超时（180 秒），请稍后重试。');
-              throw providerError('AI 模型调用被中断，请重试。', undefined, 'llm-failed');
-            }
-          }
-        }
-      } catch (error) {
-        if (error instanceof ApiError) throw error;
-        if (signal?.aborted || timedOut || error?.name === 'AbortError') throw error;
-        throw thrownToApiError(error);
-      }
-      return text;
-    } catch (error) {
-      if (error instanceof ApiError) throw error;
-      if (signal?.aborted) throw new ApiError(499, 'client-aborted', '拆镜请求已取消。');
-      if (timedOut) throw new ApiError(504, 'llm-timeout', 'AI 拆镜超时（180 秒），请稍后重试。');
-      if (error?.name === 'AbortError' || error?.name === 'TimeoutError') {
-        throw providerError('AI 模型调用被中断，请重试。', undefined, 'llm-failed');
-      }
-      throw thrownToApiError(error);
-    } finally {
-      clearTimeout(timer);
-      if (signal) signal.removeEventListener('abort', onAbort);
-    }
-  }
-
-  function buildRepairPrompt({ rawOutput, errors }) {
-    const lines = [];
-    lines.push('上一次输出无法通过校验，请修正后只返回一个合法 JSON 对象（不要 Markdown 代码围栏，不要解释文字）。');
-    lines.push('');
-    lines.push('校验错误：');
-    for (const error of errors) lines.push(`- ${error}`);
-    lines.push('');
-    lines.push('上一次输出：');
-    lines.push(String(rawOutput ?? '').slice(0, 24000));
-    lines.push('');
-    lines.push('请重新输出符合系统要求与上述校验约束的完整 JSON。');
-    return lines.join('\n');
-  }
 
   /**
    * Run the breakdown. Returns `{ project, warnings }`; throws ApiError on any
@@ -633,62 +476,30 @@ export function createBreakdownService({
     }
     if (signal?.aborted) throw new ApiError(499, 'client-aborted', '拆镜请求已取消。');
 
-    const llm = service('llm');
-    if (!llm || typeof llm.stream !== 'function') {
-      throw unprocessable('DSH LLM 服务不可用，无法进行 AI 拆镜。请确认 DSH 已加载模型服务。', undefined, 'llm-unavailable');
-    }
-    const settings = await engine.readSettings();
-    let route = null;
-    if (settings.model.provider && settings.model.model) {
-      route = { provider: settings.model.provider, model: settings.model.model };
-    } else {
-      try {
-        const defaultModel = service('agentDefaultModel');
-        if (defaultModel && typeof defaultModel.currentSelection === 'function') {
-          const selection = defaultModel.currentSelection();
-          if (selection && typeof selection.provider === 'string' && typeof selection.model === 'string' && selection.provider && selection.model) {
-            route = { provider: selection.provider, model: selection.model };
-          }
-        }
-      } catch {
-        route = null;
-      }
-    }
-    if (!route) {
-      throw unprocessable('尚未配置可用的拆镜模型：请在「引擎」页选择 DSH 模型，或在 DSH 中设置默认模型。', undefined, 'llm-model-missing');
-    }
-    // Best-effort availability check against the live catalog. Missing catalog
-    // support degrades to letting the stream attempt the configured route.
-    try {
-      const catalog = await engine.listLlmCatalog();
-      if (catalog.providers.length > 0) {
-        const provider = catalog.providers.find((entry) => entry.id === route.provider);
-        if (!provider) {
-          throw unprocessable(`拆镜模型 provider「${route.provider}」当前不在 DSH 可选模型中，请到「引擎」页重新选择。`, { provider: route.provider }, 'llm-unavailable');
-        }
-        const models = catalog.models.filter((entry) => entry.provider === route.provider);
-        if (models.length > 0 && !models.some((entry) => entry.id === route.model)) {
-          throw unprocessable(`拆镜模型「${route.provider}/${route.model}」当前不在 DSH 可选模型中，请到「引擎」页重新选择。`, {
-            provider: route.provider,
-            model: route.model,
-          }, 'llm-unavailable');
-        }
-      }
-    } catch (error) {
-      if (error instanceof ApiError) throw error;
-      /* catalog unavailable → let the stream decide */
-    }
+    const { llm, route, settings } = await resolveLlmRoute({
+      engine,
+      service,
+      feature: '拆镜',
+      modelLabel: '拆镜模型',
+    });
 
     const assetsSnapshot = await store.listAssets();
     const userPrompt = buildBreakdownUserPrompt({ project: initialProject, assets: assetsSnapshot, settings });
     const deadline = Date.now() + llmTimeoutMs;
-
-    const rawText = await callLlm({
+    const callOptions = {
       llm,
       route,
       system: BREAKDOWN_SYSTEM_PROMPT,
-      user: userPrompt,
       signal,
+      feature: '拆镜',
+      subject: '剧本',
+      contextHint: '请缩短剧本或拆成更短的片段后重试。',
+      timeoutStatus: 504,
+    };
+
+    const rawText = await callLlmStream({
+      ...callOptions,
+      user: userPrompt,
       timeoutMs: Math.max(10, deadline - Date.now()),
     });
     if (signal?.aborted) throw new ApiError(499, 'client-aborted', '拆镜请求已取消。');
@@ -707,12 +518,9 @@ export function createBreakdownService({
       } else {
         // One repair attempt: send the raw output and validation errors back.
         const repairPrompt = buildRepairPrompt({ rawOutput: rawText, errors });
-        const repairedText = await callLlm({
-          llm,
-          route,
-          system: BREAKDOWN_SYSTEM_PROMPT,
+        const repairedText = await callLlmStream({
+          ...callOptions,
           user: repairPrompt,
-          signal,
           timeoutMs: Math.max(10, deadline - Date.now()),
         });
         if (signal?.aborted) throw new ApiError(499, 'client-aborted', '拆镜请求已取消。');

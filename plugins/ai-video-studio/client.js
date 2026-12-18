@@ -267,7 +267,7 @@ const MESSAGES = {
     subtabsScript: '剧本',
     subtabsStoryboard: '分镜',
     projectMenu: '项目菜单',
-    projectMeta: '{shots} 镜 · 共 {seconds} 秒 · {ratio}',
+    projectMeta: '{shots} 镜 · 共 {seconds} · {ratio}',
     projectReloadedToast: '已重新加载项目',
     restoring: '恢复中…',
     reloadFromServer: '重新加载',
@@ -355,10 +355,8 @@ const MESSAGES = {
     generateSelectedHint: '确认后生成当前选中的分镜',
     generateAll: '生成全部',
     generateAllHint: '确认后批量生成全部分镜',
-    previewSequence: '顺序预览',
-    previewSequenceHint: '按分镜顺序播放当前采用视频',
     timelineLabel: '分镜时间轴',
-    timelineSummary: '{n} 镜 · 总时长 {seconds} 秒',
+    timelineSummary: '{n} 镜 · 总时长 {seconds}',
     selectedShot: '选中：镜头 {n}',
     zoomLabel: '时间轴缩放（像素/秒）',
     zoomIn: '放大时间轴',
@@ -440,6 +438,20 @@ const MESSAGES = {
     activating: '切换中…',
     versionActivatedToast: '已切换当前版本',
     activateFailed: '切换版本失败：{message}',
+    deleteVersion: '删除版本',
+    deleteVersionTitle: '删除这个版本？',
+    deleteVersionMessage: '将永久删除该{kind}版本（{time}）及其文件，无法恢复。',
+    versionKindVideo: '视频',
+    versionKindKeyframe: '首帧',
+    deleteVersionConfirm: '确认删除',
+    deleteVersionDeleting: '删除中…',
+    deleteVersionActiveNote: '这是当前版本；删除后将自动把剩余最新版本设为当前。',
+    deleteVersionActiveLastNote: '这是该分镜最后一个{kind}版本；删除后该分镜将没有此类型版本。',
+    deleteVersionLastVideoNote: '这是该分镜最后一个视频版本；删除后播放器/预览会回退到首帧或占位。',
+    versionDeleteBlockedVideo: '被同镜视频版本引用，请先删除对应视频',
+    versionDeleteBlockedJob: '被进行中的任务引用，请等待任务完成',
+    versionDeletedToast: '版本已删除',
+    deleteVersionFailed: '删除版本失败：{message}',
 
     /* job progress */
     jobQueued: '排队中',
@@ -476,6 +488,36 @@ const MESSAGES = {
     durationHint: '计划时长 1–30 秒整数；生成时会校验当前视频模型支持的时长。',
     durationAllowedHint: '当前视频模型支持 {min}–{max} 秒；不支持的时长会导致无法生成。',
     durationUnsupportedBadge: '当前模型不支持该时长',
+    fieldDurationMode: '时长模式',
+    durationModeAutoShort: '自动',
+    durationModeFixedShort: '定长',
+    durationModeHint: '自动：每次生成前按当前提示词重新估算时长；定长：使用指定时长。切换只修改模式，保留当前值。',
+    autoEstimateCurrent: '当前估算：{seconds}',
+    autoEstimateHint: '生成前会按当前提示词重新估算；每次估算会调用拆镜模型，可能产生少量模型费用。',
+    autoDurationInvalidHint: '当前估算不在当前视频模型允许时长内；生成前会自动重新估算。',
+    reestimate: '重新估算',
+    reestimating: '估算中…',
+    reestimateBlockedActiveJob: '该分镜有进行中的生成任务，完成后再重新估算。',
+    generateAutoPlanHint: '自动时长：生成前会额外调用一次拆镜模型估算时长（可能产生少量模型费用）。',
+    planBusy: '正在估算自动时长…',
+    planLockHint: '估算期间已暂时锁定编辑、时间轴与播放操作，完成后自动恢复；仍可离开项目。',
+    planFailed: '自动时长估算失败：{message}',
+    planConflictReloaded: '项目已在其他位置更新，已重新加载；请重试生成。',
+    planWarningsTitle: '自动时长提示（{n}）',
+    autoDurationToast: '自动时长：{list}',
+    autoDurationEntry: '镜 {n} → {seconds}',
+    autoDurationEntrySkipped: '镜 {n} → {seconds}（有活动任务，跳过）',
+    listSeparator: '，',
+    planActualBadge: '实际 {actual} · 计划 {planned}',
+    planActualHint: '当前视频实际时长与计划时长不一致；时间轴按实际时长计算。',
+    resizeDisabledAutoHint: '自动时长由 AI 估算；请在右侧使用「重新估算」。',
+    resizeDisabledVideoHint: '已有当前视频；请在右侧修改计划时长后重新生成。',
+    resizeDisabledAutoVideoHint: '自动时长且已有当前视频；请在右侧重新估算或修改计划后重新生成。',
+    resizeDisabledPlanHint: '正在估算自动时长；完成后再调整时长。',
+    timelineScrubLabel: '时间轴播放头（拖动或用左右方向键定位）',
+    batchAutoCount: '其中 {n} 个为自动时长；',
+    batchAutoHint: '每次生成前都会调用拆镜模型估算时长（可能产生少量模型费用）。',
+    batchDurationTitle: '计划/估算时长',
     dialogueSectionTitle: '台词 / 旁白',
     dialogueSectionHint: 'M1 不生成配音；台词只作为表演与情境参考进入提示词。',
     dialogueEmpty: '暂无台词；可添加旁白或角色台词（M1 只编辑与展示，不生成配音）。',
@@ -622,24 +664,16 @@ const MESSAGES = {
     unknownAsset: '未知资产',
     assetCreateFailed: '创建资产失败',
 
-    /* sequential preview */
-    playerTitle: '顺序预览',
-    playerSubtitle: '镜头 {n}/{total} · {title}',
-    playerPosition: '第 {n} / {total} 镜',
-    playerRestart: '从头播放',
-    playerReplay: '重新播放',
-    playerEndedTitle: '顺序预览结束',
-    playerEndedHint: '已按顺序播放完 {n} 个镜头。',
-    playerMissingTitle: '镜头 {n} 尚未生成视频',
-    playerMissingHint: '该镜头还没有当前采用（active）的视频。请先关闭预览并生成此镜，或跳过继续。',
-    playerMissingKeyframeOnly: '该镜头只有首帧，尚未生成视频；可先关闭预览并生成视频，或跳过继续。',
-    playerSkipShot: '跳过此镜',
-    playerAutoAdvanceHint: '播放结束后自动进入下一镜',
+    /* timeline player */
+    playerAria: '时间轴播放器',
+    playerPlay: '播放',
+    playerPause: '暂停',
+    playerMute: '静音',
+    playerUnmute: '取消静音',
+    playerScrubHint: '拖动时间尺或播放头可定位并预览；拖动时会暂停播放，无视频的分镜在播放中会自动跳过。',
+    playerMissingVideo: '此分镜尚未生成视频',
+    playerTimelineLabel: '时间轴时长',
     playerVideoError: '视频无法播放，可能文件缺失或格式不受支持。',
-    playerStripLabel: '镜头列表',
-    playerChipReady: '该镜头有当前视频',
-    playerChipMissing: '该镜头缺少当前视频',
-    playerNote: '顺序预览按分镜顺序播放当前采用（active）的视频；缺失镜头会暂停并提示，不会用其他素材替代。M1 不混音、不合成整片。',
 
     /* asset library */
     assetsTitle: '数字资产库',
@@ -950,7 +984,7 @@ const MESSAGES = {
     subtabsScript: 'Script',
     subtabsStoryboard: 'Storyboard',
     projectMenu: 'Project menu',
-    projectMeta: '{shots} shots · {seconds}s total · {ratio}',
+    projectMeta: '{shots} shots · {seconds} total · {ratio}',
     projectReloadedToast: 'Project reloaded',
     restoring: 'Restoring…',
     reloadFromServer: 'Reload',
@@ -1035,10 +1069,8 @@ const MESSAGES = {
     generateSelectedHint: 'Confirm and generate the selected shot',
     generateAll: 'Generate all',
     generateAllHint: 'Confirm and generate every shot',
-    previewSequence: 'Preview sequence',
-    previewSequenceHint: 'Play active videos in shot order',
     timelineLabel: 'Storyboard timeline',
-    timelineSummary: '{n} shots · {seconds}s total',
+    timelineSummary: '{n} shots · {seconds} total',
     selectedShot: 'Selected: shot {n}',
     zoomLabel: 'Timeline zoom (pixels per second)',
     zoomIn: 'Zoom in timeline',
@@ -1117,6 +1149,20 @@ const MESSAGES = {
     activating: 'Switching…',
     versionActivatedToast: 'Active version switched',
     activateFailed: 'Could not switch version: {message}',
+    deleteVersion: 'Delete version',
+    deleteVersionTitle: 'Delete this version?',
+    deleteVersionMessage: 'This permanently deletes the {kind} version ({time}) and its files; it cannot be undone.',
+    versionKindVideo: 'video',
+    versionKindKeyframe: 'keyframe',
+    deleteVersionConfirm: 'Delete',
+    deleteVersionDeleting: 'Deleting…',
+    deleteVersionActiveNote: 'This is the active version; the newest remaining version becomes active after deletion.',
+    deleteVersionActiveLastNote: 'This is the last {kind} version for this shot; afterwards the shot has no version of this kind.',
+    deleteVersionLastVideoNote: 'This is the last video version for this shot; the player/preview falls back to the keyframe or a placeholder afterwards.',
+    versionDeleteBlockedVideo: 'Used by a video version of this shot; delete that video first',
+    versionDeleteBlockedJob: 'Used by an active job; wait for it to finish',
+    versionDeletedToast: 'Version deleted',
+    deleteVersionFailed: 'Could not delete the version: {message}',
 
     jobQueued: 'Queued',
     jobKeyframe: 'Generating keyframe',
@@ -1151,6 +1197,36 @@ const MESSAGES = {
     durationHint: 'Integer 1–30 seconds; generation validates against the current video model.',
     durationAllowedHint: 'The current video model supports {min}–{max}s; unsupported durations cannot be generated.',
     durationUnsupportedBadge: 'Duration unsupported by current model',
+    fieldDurationMode: 'Duration mode',
+    durationModeAutoShort: 'Auto',
+    durationModeFixedShort: 'Fixed',
+    durationModeHint: 'Auto: re-estimate duration from the current prompt before each generation; Fixed: use the specified duration. Switching only changes the mode and keeps the current value.',
+    autoEstimateCurrent: 'Current estimate: {seconds}',
+    autoEstimateHint: 'Re-estimated from the current prompt before each generation; each estimate calls the breakdown model and may incur a small model fee.',
+    autoDurationInvalidHint: 'The current estimate is outside the current video model range; it will be re-estimated before generation.',
+    reestimate: 'Re-estimate',
+    reestimating: 'Estimating…',
+    reestimateBlockedActiveJob: 'This shot has an active generation job; re-estimate after it finishes.',
+    generateAutoPlanHint: 'Auto duration: one extra breakdown-model call estimates the duration before generation (may incur a small model fee).',
+    planBusy: 'Estimating auto durations…',
+    planLockHint: 'Editing, timeline and playback controls are temporarily locked while estimating; they unlock when it finishes. You can still leave the project.',
+    planFailed: 'Auto-duration estimate failed: {message}',
+    planConflictReloaded: 'The project changed elsewhere and was reloaded; please retry generation.',
+    planWarningsTitle: 'Auto-duration notes ({n})',
+    autoDurationToast: 'Auto durations: {list}',
+    autoDurationEntry: 'shot {n} → {seconds}',
+    autoDurationEntrySkipped: 'shot {n} → {seconds} (active job, skipped)',
+    listSeparator: ', ',
+    planActualBadge: 'actual {actual} · planned {planned}',
+    planActualHint: 'The active video actual duration differs from the planned duration; the timeline uses the actual length.',
+    resizeDisabledAutoHint: 'Auto duration is chosen by AI; use “Re-estimate” in the panel.',
+    resizeDisabledVideoHint: 'An active video exists; change the planned duration in the panel and regenerate.',
+    resizeDisabledAutoVideoHint: 'Auto duration with an active video; re-estimate or change the plan in the panel and regenerate.',
+    resizeDisabledPlanHint: 'Estimating auto durations; adjust the duration after it finishes.',
+    timelineScrubLabel: 'Timeline playhead (drag or use left/right arrow keys)',
+    batchAutoCount: 'Of these, {n} use auto duration;',
+    batchAutoHint: 'Each generation re-estimates the duration with the breakdown model (may incur a small model fee).',
+    batchDurationTitle: 'Planned / estimated duration',
     dialogueSectionTitle: 'Dialogue / narration',
     dialogueSectionHint: 'M1 does not generate voice; dialogue only enters the prompt as performance and context reference.',
     dialogueEmpty: 'No dialogue yet; add narration or character lines (M1 edits and displays only, no voice).',
@@ -1293,23 +1369,15 @@ const MESSAGES = {
     unknownAsset: 'Unknown asset',
     assetCreateFailed: 'Could not create the asset',
 
-    playerTitle: 'Sequence preview',
-    playerSubtitle: 'Shot {n}/{total} · {title}',
-    playerPosition: 'Shot {n} / {total}',
-    playerRestart: 'Play from start',
-    playerReplay: 'Play again',
-    playerEndedTitle: 'Sequence preview finished',
-    playerEndedHint: 'Played all {n} shots in order.',
-    playerMissingTitle: 'Shot {n} has no video yet',
-    playerMissingHint: 'This shot has no active video. Close the preview and generate this shot, or skip ahead.',
-    playerMissingKeyframeOnly: 'This shot only has a keyframe and no video yet; close the preview and generate a video, or skip ahead.',
-    playerSkipShot: 'Skip this shot',
-    playerAutoAdvanceHint: 'Advances to the next shot when playback ends',
+    playerAria: 'Timeline player',
+    playerPlay: 'Play',
+    playerPause: 'Pause',
+    playerMute: 'Mute',
+    playerUnmute: 'Unmute',
+    playerScrubHint: 'Drag the ruler or playhead to seek and preview; dragging pauses playback, and shots without video are skipped during playback.',
+    playerMissingVideo: 'This shot has no video yet',
+    playerTimelineLabel: 'Timeline duration',
     playerVideoError: 'The video could not be played; the file may be missing or unsupported.',
-    playerStripLabel: 'Shot list',
-    playerChipReady: 'This shot has an active video',
-    playerChipMissing: 'This shot is missing an active video',
-    playerNote: 'Sequence preview plays the active video of each shot in order; a missing shot pauses with a hint and is never replaced by other media. M1 does not mix audio or assemble a final cut.',
 
     assetsTitle: 'Digital asset library',
     assetsSubtitle: 'Characters, scenes, props, styles, and other material shared across projects; only the name is required, and text-only assets work too.',
@@ -1762,6 +1830,10 @@ body[data-ds-dark-theme] .avs-root {
 .avs-banner-copy { min-width: 0; flex: 1 1 auto; }
 .avs-banner-copy p { margin: 2px 0 0; }
 .avs-banner-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; flex-wrap: wrap; }
+.avs-planbusy { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 28%, var(--dsw-alias-border-l1)); border-radius: 9px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 6%, var(--dsw-alias-bg-layer-1)); color: var(--dsw-alias-label-primary); }
+.avs-planbusy .avs-banner-copy { min-width: 0; flex: 1 1 auto; }
+.avs-planbusy strong { font-size: 12px; font-weight: 600; }
+.avs-planbusy .avs-hint { margin: 1px 0 0; }
 
 /* ── projects ── */
 .avs-project-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
@@ -1842,10 +1914,17 @@ body[data-ds-dark-theme] .avs-root {
 .avs-ruler-tick.is-zero { border-left-color: var(--dsw-alias-brand-primary); }
 .avs-ruler-tick em { position: absolute; top: 3px; left: 4px; font-style: normal; font-size: 10px; color: var(--dsw-alias-label-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .avs-ruler-tick.is-zero em { left: 0; }
+.avs-ruler.is-scrubbable { cursor: pointer; touch-action: none; }
+.avs-ruler.is-scrubbable:focus-visible { outline: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, transparent); outline-offset: -2px; border-radius: 4px; }
+.avs-ruler.is-scrubbable[aria-disabled='true'] { cursor: default; }
+.avs-playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--dsw-alias-brand-primary); pointer-events: none; z-index: 6; box-shadow: 0 0 0 1px color-mix(in srgb, var(--dsw-alias-brand-primary) 18%, transparent); }
+.avs-playhead-handle { position: absolute; top: -1px; left: 50%; transform: translateX(-50%); width: 12px; height: 12px; border-radius: 3px; background: var(--dsw-alias-brand-primary); box-shadow: 0 1px 3px rgb(var(--avs-shadow-rgb) / 28%); }
+.avs-timeline-scroll.is-scrubbing { cursor: grabbing; user-select: none; }
 .avs-shots { display: flex; align-items: stretch; gap: 6px; }
 .avs-shot { position: relative; flex: 0 0 auto; min-height: 118px; display: flex; flex-direction: column; gap: 5px; padding: 7px 13px 7px 9px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: var(--dsw-alias-bg-layer-1); color: inherit; cursor: pointer; text-align: left; user-select: none; box-shadow: 0 1px 2px rgb(var(--avs-shadow-rgb) / 5%); transition: border-color .12s ease, box-shadow .12s ease, opacity .12s ease; overflow: hidden; }
 .avs-shot:hover { border-color: var(--dsw-alias-border-l2); }
 .avs-shot.is-selected { border-color: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 22%, transparent); }
+.avs-shot.is-locked { cursor: default; }
 .avs-shot.is-dragging { opacity: .45; }
 .avs-shot.is-drop-before::before, .avs-shot.is-drop-after::after { content: ''; position: absolute; top: 2px; bottom: 2px; width: 3px; border-radius: 3px; background: var(--dsw-alias-brand-primary); z-index: 2; }
 .avs-shot.is-drop-before::before { left: -1px; }
@@ -1867,10 +1946,13 @@ body[data-ds-dark-theme] .avs-root {
 .avs-shot-chip { font-size: 9.5px; line-height: 1.6; padding: 0 5px; border-radius: 3px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 90px; flex: 0 1 auto; }
 .avs-shot-chip.is-empty { background: transparent; padding: 0; font-style: italic; }
 .avs-shot-chip.is-more { flex: 0 0 auto; }
+.avs-shot-chip.is-diff { flex: 0 0 auto; max-width: none; background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 12%, transparent); color: var(--dsw-alias-state-warn-primary); font-weight: 600; }
 .avs-shot-resize { position: absolute; top: 0; right: 0; bottom: 0; width: 11px; display: flex; align-items: center; justify-content: center; cursor: ew-resize; touch-action: none; z-index: 3; }
 .avs-shot-resize-grip { width: 3px; height: 26px; border-radius: 2px; background: var(--dsw-alias-border-l2); opacity: .65; transition: background .12s ease, opacity .12s ease, height .12s ease; }
 .avs-shot:hover .avs-shot-resize-grip, .avs-shot.is-selected .avs-shot-resize-grip, .avs-shot.is-resizing .avs-shot-resize-grip { background: var(--dsw-alias-brand-primary); opacity: 1; height: 38px; }
 .avs-shot.is-resizing { border-color: var(--dsw-alias-brand-primary); }
+.avs-shot-resize.is-disabled { cursor: not-allowed; }
+.avs-shot .avs-shot-resize.is-disabled .avs-shot-resize-grip { background: var(--dsw-alias-border-l2); opacity: .28; height: 26px; }
 .avs-timeline-empty { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; padding: 26px 18px; overflow-y: auto; }
 .avs-timeline-empty .avs-empty { width: 100%; max-width: 560px; }
 
@@ -1919,6 +2001,7 @@ body[data-ds-dark-theme] .avs-root {
 .avs-version-line { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; min-width: 0; }
 .avs-version-line strong { font-size: 11px; font-weight: 600; white-space: nowrap; }
 .avs-version-meta { font-size: 10px; color: var(--dsw-alias-label-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.avs-version-blocked { font-size: 9.5px; color: var(--dsw-alias-state-warn-primary); line-height: 1.35; }
 .avs-version-actions { display: flex; align-items: center; gap: 1px; flex: 0 0 auto; flex-wrap: wrap; justify-content: flex-end; }
 .avs-version-actions .avs-btn { padding: 3px 5px; font-size: 10.5px; }
 .avs-jobcard { margin: 0 14px 10px; padding: 9px 10px; border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 26%, var(--dsw-alias-border-l1)); border-radius: 10px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 5%, var(--dsw-alias-bg-layer-1)); display: flex; flex-direction: column; gap: 6px; }
@@ -1938,6 +2021,15 @@ body[data-ds-dark-theme] .avs-root {
 .avs-joberror-body p { margin: 3px 0 2px; font-size: 11.5px; }
 .avs-joberror-body strong { font-size: 12px; }
 .avs-duration-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.avs-duration-modes { display: inline-flex; gap: 3px; padding: 2px; border-radius: 8px; background: var(--dsw-alias-bg-layer-2); width: fit-content; margin-bottom: 7px; }
+.avs-duration-mode { appearance: none; border: 1px solid transparent; background: transparent; color: var(--dsw-alias-label-secondary); font-size: 11px; padding: 3px 13px; border-radius: 6px; cursor: pointer; font-family: inherit; }
+.avs-duration-mode:hover { color: var(--dsw-alias-label-primary); }
+.avs-duration-mode.is-active { background: var(--dsw-alias-bg-base); border-color: var(--dsw-alias-border-l1); color: var(--dsw-alias-label-primary); font-weight: 600; }
+.avs-auto-duration { display: flex; flex-direction: column; gap: 5px; padding: 8px 9px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--dsw-alias-bg-base); }
+.avs-auto-duration-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.avs-auto-duration-value { font-size: 12px; font-variant-numeric: tabular-nums; }
+.avs-auto-duration .avs-hint { margin: 0; }
+.avs-auto-invalid, .avs-auto-blocked { display: flex; align-items: flex-start; gap: 5px; color: var(--dsw-alias-state-warn-primary); }
 .avs-dialogues { display: flex; flex-direction: column; gap: 7px; }
 .avs-dialogue-row { display: flex; flex-direction: column; gap: 4px; padding: 7px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--dsw-alias-bg-base); }
 .avs-dialogue-head { display: flex; align-items: center; gap: 5px; min-width: 0; }
@@ -2175,32 +2267,28 @@ body[data-ds-dark-theme] .avs-root {
 .avs-cap-card .avs-kv span { font-size: 10.5px; }
 
 /* ── player ── */
-.avs-player { display: flex; flex-direction: column; gap: 9px; }
-.avs-player-stage { border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: var(--dsw-alias-bg-layer-2); overflow: hidden; min-height: 200px; display: flex; flex-direction: column; }
-.avs-player-video-wrap { display: flex; flex-direction: column; background: #000; }
-.avs-player-video { display: block; width: 100%; max-height: 58vh; background: #000; margin: 0 auto; }
-.avs-player-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 9px; background: var(--dsw-alias-bg-layer-2); }
-.avs-player-video-error { display: flex; align-items: center; gap: 7px; padding: 6px 9px; font-size: 11.5px; color: var(--dsw-alias-state-error-primary); background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, transparent); flex-wrap: wrap; }
-.avs-player-video-error .avs-btn { margin-left: auto; }
-.avs-player-message { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 26px 18px; min-height: 220px; }
-.avs-player-message strong { font-size: 13.5px; }
-.avs-player-message p { max-width: 480px; }
-.avs-player-message-icon { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 12px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent); color: var(--dsw-alias-brand-primary); }
-.avs-player-message.is-missing .avs-player-message-icon { background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 12%, transparent); color: var(--dsw-alias-state-warn-primary); }
-.avs-player-message.is-done .avs-player-message-icon { background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 12%, transparent); color: var(--dsw-alias-state-success-primary); }
-.avs-player-message-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
-.avs-player-keyframe { max-width: 100%; max-height: 200px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l1); object-fit: contain; display: block; }
-.avs-player-strip { display: flex; align-items: stretch; gap: 5px; overflow-x: auto; padding: 2px 1px 5px; }
-.avs-player-chip { appearance: none; flex: 0 0 auto; max-width: 160px; display: inline-flex; align-items: center; gap: 5px; padding: 5px 7px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 7px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font-size: 10.5px; cursor: pointer; }
-.avs-player-chip:hover { border-color: var(--dsw-alias-border-l2); }
-.avs-player-chip.is-active { border-color: var(--dsw-alias-brand-primary); background: var(--avs-brand-soft); }
-.avs-player-chip.is-missing { border-style: dashed; }
-.avs-player-chip-n { font-weight: 700; color: var(--dsw-alias-brand-primary); font-variant-numeric: tabular-nums; }
-.avs-player-chip-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.avs-player-chip-dot { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 50%; flex: 0 0 auto; }
-.avs-player-chip.is-ready .avs-player-chip-dot { background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 14%, transparent); color: var(--dsw-alias-state-success-primary); }
-.avs-player-chip.is-missing .avs-player-chip-dot { background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 14%, transparent); color: var(--dsw-alias-state-warn-primary); }
-.avs-player-note { margin-top: 2px; }
+/* ── inline timeline player ── */
+.avs-tplayer { flex: 0 0 auto; margin: 10px 14px 0; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: var(--dsw-alias-bg-layer-1); overflow: hidden; }
+.avs-tplayer-main { display: flex; align-items: stretch; gap: 12px; padding: 9px; }
+.avs-tplayer-stage { position: relative; flex: 0 0 auto; width: min(42%, 320px); aspect-ratio: 16 / 9; max-height: 176px; border-radius: 8px; overflow: hidden; background: #000; display: flex; align-items: center; justify-content: center; }
+.avs-tplayer-stage.is-missing { background: var(--dsw-alias-bg-layer-2); border: 1px dashed var(--dsw-alias-border-l2); }
+.avs-tplayer-video { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
+.avs-tplayer-keyframe { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .5; }
+.avs-tplayer-placeholder { color: var(--dsw-alias-label-secondary); }
+.avs-tplayer-missing-tag { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); font-size: 10.5px; padding: 2px 8px; border-radius: 999px; background: rgba(0, 0, 0, .62); color: #fff; white-space: nowrap; max-width: 92%; overflow: hidden; text-overflow: ellipsis; }
+.avs-tplayer-stage.is-missing .avs-tplayer-missing-tag { background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); border: 1px solid var(--dsw-alias-border-l1); }
+.avs-tplayer-error { position: absolute; left: 6px; right: 6px; bottom: 6px; display: flex; align-items: center; gap: 6px; padding: 5px 7px; border-radius: 6px; background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 70%, #000); color: #fff; font-size: 10.5px; line-height: 1.35; }
+.avs-tplayer-side { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.avs-tplayer-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.avs-tplayer-index { font-size: 10.5px; font-weight: 700; color: var(--dsw-alias-brand-primary); font-variant-numeric: tabular-nums; }
+.avs-tplayer-title { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.avs-tplayer-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 10.5px; color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; }
+.avs-tplayer-dur.is-diff { color: var(--dsw-alias-state-warn-primary); font-weight: 600; }
+.avs-tplayer-controls { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.avs-tplayer-time { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--dsw-alias-label-secondary); white-space: nowrap; }
+.avs-tplayer-spacer { flex: 1 1 auto; }
+.avs-tplayer-hint { margin: 0; font-size: 10px; }
+.avs-tplayer.is-locked .avs-tplayer-stage { opacity: .92; }
 
 /* ── batch dialog ── */
 .avs-batch-summary { padding: 8px 10px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 9px; background: var(--dsw-alias-bg-layer-2); margin-bottom: 9px; }
@@ -2210,6 +2298,8 @@ body[data-ds-dark-theme] .avs-root {
 .avs-batch-item { display: flex; align-items: center; gap: 7px; padding: 5px 7px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 7px; background: var(--dsw-alias-bg-base); font-size: 11.5px; min-width: 0; }
 .avs-batch-index { font-weight: 700; color: var(--dsw-alias-brand-primary); font-variant-numeric: tabular-nums; flex: 0 0 auto; }
 .avs-batch-name { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.avs-batch-duration { flex: 0 0 auto; font-size: 10.5px; color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; }
+.avs-batch-auto-hint { margin-top: 4px; }
 .avs-batch-calls { font-size: 10px; color: var(--dsw-alias-label-secondary); white-space: nowrap; flex: 0 0 auto; }
 
 /* ── toast ── */
@@ -2249,6 +2339,8 @@ body[data-ds-dark-theme] .avs-root {
   .avs-storyboard { flex-direction: column; overflow-y: auto; }
   .avs-timeline-col { flex: 0 0 auto; min-height: 0; overflow: visible; }
   .avs-timeline-scroll { flex: 0 0 auto; overflow-x: auto; overflow-y: hidden; }
+  .avs-tplayer-main { flex-direction: column; }
+  .avs-tplayer-stage { width: 100%; max-height: 220px; }
   .avs-shot-panel { flex: 0 0 auto; width: auto; border-left: 0; border-top: 1px solid var(--dsw-alias-border-l1); overflow: visible; }
   .avs-shot-panel.is-empty { min-height: 180px; }
   .avs-panel-foot { position: static; box-shadow: none; }
@@ -2352,9 +2444,13 @@ const api = {
   restoreStoryboard: (id) => apiSend('POST', '/projects/' + enc(id) + '/restore-storyboard', {}),
   promptPreview: (projectId, shotId) =>
     apiSend('POST', '/projects/' + enc(projectId) + '/shots/' + enc(shotId) + '/prompt-preview', {}),
+  planDurations: (projectId, shotIds) =>
+    apiSend('POST', '/projects/' + enc(projectId) + '/durations/plan', { shotIds: Array.isArray(shotIds) ? shotIds : [] }),
   createGenerations: (projectId, shotIds) => apiSend('POST', '/projects/' + enc(projectId) + '/generations', { shotIds }),
   activateGeneration: (projectId, shotId, generationId, kind) =>
     apiSend('POST', '/projects/' + enc(projectId) + '/shots/' + enc(shotId) + '/generations/' + enc(generationId) + '/activate', kind ? { kind } : {}),
+  deleteGeneration: (projectId, shotId, generationId) =>
+    apiSend('DELETE', '/projects/' + enc(projectId) + '/shots/' + enc(shotId) + '/generations/' + enc(generationId)),
   cancelJob: (jobId) => apiSend('POST', '/jobs/' + enc(jobId) + '/cancel', {}),
   retryJob: (jobId) => apiSend('POST', '/jobs/' + enc(jobId) + '/retry', {}),
   assets: () => apiGet('/assets'),
@@ -2694,6 +2790,105 @@ function generationThumbUrl(generation) {
   return generationImageUrl(generation);
 }
 
+/* ── M1.5 duration modes + effective timeline duration ───────────────── */
+function shotDurationMode(shot) {
+  return shot && shot.durationMode === 'auto' ? 'auto' : 'fixed';
+}
+
+function normalizeShotDurationMode(shot) {
+  if (!shot) return shot;
+  const mode = shotDurationMode(shot);
+  return shot.durationMode === mode ? shot : Object.assign({}, shot, { durationMode: mode });
+}
+
+/** Actual duration of a video generation, from its video file metadata (seconds > 0) or null. */
+function activeVideoFileDuration(generation) {
+  if (!generation || generation.kind !== 'video' || !Array.isArray(generation.files)) return null;
+  const file = generation.files.find((entry) => entry && entry.kind === 'video') || generation.files[0];
+  if (!file) return null;
+  const seconds = Number(file.durationSec);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
+}
+
+/**
+ * Timeline duration info for a shot. The active video's actual length wins;
+ * otherwise the planned (or auto-estimated) duration is used.
+ * `differs` surfaces a plan/actual mismatch on the card.
+ */
+function shotDurationInfo(shot, generations) {
+  const video = activeGeneration(generations, shot && shot.id, 'video');
+  const actual = activeVideoFileDuration(video);
+  const planned = clampNumber(Math.round(Number(shot && shot.plannedDurationSec) || AVS_SHOT_MIN), AVS_SHOT_MIN, AVS_SHOT_MAX);
+  const effective = actual !== null ? actual : planned;
+  return {
+    mode: shotDurationMode(shot),
+    planned,
+    actual,
+    effective,
+    hasActiveVideo: Boolean(video),
+    differs: actual !== null && Math.abs(actual - planned) > 1e-6,
+    video,
+  };
+}
+
+function timelineDurationSec(shot, generations) {
+  return shotDurationInfo(shot, generations).effective;
+}
+
+/** Effective timeline layout: segments accumulate effective durations (may be fractional). */
+function computeTimelineSegments(shots, generations) {
+  const list = Array.isArray(shots) ? shots : [];
+  const segments = [];
+  let start = 0;
+  for (let index = 0; index < list.length; index += 1) {
+    const shot = list[index];
+    const info = shotDurationInfo(shot, generations);
+    const duration = Math.max(0.1, info.effective);
+    segments.push({ shot, index, start, end: start + duration, duration, info });
+    start += duration;
+  }
+  return { segments, totalDuration: start };
+}
+
+/** Segment containing `time`: [start, end); exactly `total` maps to the last segment. */
+function segmentAtTime(segments, time) {
+  const list = Array.isArray(segments) ? segments : [];
+  if (!list.length) return null;
+  const target = Math.max(0, Number(time) || 0);
+  for (const segment of list) {
+    if (target < segment.end - 1e-9) return segment;
+  }
+  return list[list.length - 1];
+}
+
+/** First segment with an active video at/after `fromTime` (used for auto-skip + wrap-around play). */
+function nextPlayableSegment(segments, generations, fromTime) {
+  const list = Array.isArray(segments) ? segments : [];
+  const from = Number(fromTime);
+  for (const segment of list) {
+    if (segment.end <= from + 1e-6) continue;
+    if (!activeGeneration(generations, segment.shot.id, 'video')) continue;
+    const offset = Math.max(0, from - segment.start);
+    if (offset >= segment.duration - 0.02) continue;
+    return { segment, offset };
+  }
+  return null;
+}
+
+/** Resize is only allowed for fixed-duration shots that have no active video yet. */
+function canResizeShot(shot, generations) {
+  if (shotDurationMode(shot) !== 'fixed') return false;
+  return !activeGeneration(generations, shot && shot.id, 'video');
+}
+
+/** Compact duration label, e.g. 6s / 6.4s. */
+function fmtSeconds(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number) || number <= 0) return '0s';
+  const rounded = Math.round(number * 10) / 10;
+  return (Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)) + 's';
+}
+
 /* ── asset library helpers ───────────────────────────────────────────── */
 const AVS_ASSET_KINDS = ['character', 'scene', 'prop', 'style', 'other'];
 
@@ -2924,6 +3119,7 @@ function newShot(durationSec) {
     dialogue: [],
     generationMode: 'keyframe',
     referenceMediaIds: null,
+    durationMode: 'fixed',
     createdAt: now,
     updatedAt: now,
   };
@@ -2934,6 +3130,7 @@ function duplicateShot(shot) {
   return Object.assign({}, clone(shot), {
     id: uid('sht_'),
     dialogue: cloneDialogueWithNewIds(shot.dialogue),
+    durationMode: shotDurationMode(shot),
     createdAt: now,
     updatedAt: now,
   });
@@ -2950,6 +3147,7 @@ function splitShot(shot) {
       id: uid('sht_'),
       plannedDurationSec,
       dialogue: cloneDialogueWithNewIds(shot.dialogue),
+      durationMode: shotDurationMode(shot),
       createdAt: now,
       updatedAt: now,
     });
@@ -2982,13 +3180,18 @@ function computeLayout(shots, pxPerSec, options) {
   const opts = options || {};
   const minWidth = opts.minWidth || 64;
   const gap = opts.gap === undefined ? 6 : opts.gap;
+  const durations = Array.isArray(opts.durations) ? opts.durations : null;
   const list = Array.isArray(shots) ? shots : [];
   const items = [];
   let x = 0;
   let total = 0;
   for (let index = 0; index < list.length; index += 1) {
     const shot = list[index] || {};
-    const duration = clampNumber(Math.round(Number(shot.plannedDurationSec) || AVS_SHOT_MIN), AVS_SHOT_MIN, AVS_SHOT_MAX);
+    // Effective durations may be fractional (actual video length) and are not
+    // rounded here; planned durations are already integers 1–30.
+    const raw = durations ? durations[index] : shot.plannedDurationSec;
+    const numeric = Number(raw);
+    const duration = Number.isFinite(numeric) && numeric > 0 ? numeric : AVS_SHOT_MIN;
     const width = Math.max(minWidth, duration * pxPerSec);
     items.push({ id: shot.id, index, start: x, width, duration, startTime: total });
     x += width + gap;
@@ -3008,6 +3211,19 @@ function timeToX(layout, time) {
     }
   }
   return layout.contentWidth;
+}
+
+/** Inverse of timeToX: map an x offset inside the track back to timeline seconds. */
+function xToTime(layout, x) {
+  if (!layout || !Array.isArray(layout.items) || !layout.items.length) return 0;
+  const target = clampNumber(Number(x) || 0, 0, layout.contentWidth);
+  for (const item of layout.items) {
+    if (target <= item.start + item.width) {
+      const local = item.width > 0 ? (target - item.start) / item.width : 0;
+      return item.startTime + clampNumber(local, 0, 1) * item.duration;
+    }
+  }
+  return layout.totalDuration;
 }
 
 function rulerStepFor(pxPerSec, totalDuration) {
@@ -3811,7 +4027,8 @@ function ProjectsTab({ t, overview, phase, error, onReload, onOpenProject, onCha
 // ── client/45-timeline.js ──
 /* ── timeline ──────────────────────────────────────────────────────────
  * Storyboard toolbar, the horizontal timeline (ruler, proportional cards,
- * drag reorder, edge resize) and the batch-generation confirmation dialog.
+ * drag reorder, edge resize, playhead scrub) and the batch-generation
+ * confirmation dialog.
  */
 function TimelineToolbar({
   t,
@@ -3829,29 +4046,33 @@ function TimelineToolbar({
   onRedo,
   onGenerateSelected,
   onGenerateAll,
-  onPreview,
   pxPerSec,
   onZoom,
+  planning,
+  planningMode,
 }) {
   const hasSelection = Boolean(selectedShot);
   const hasShots = shots.length > 0;
+  const busy = Boolean(planning);
+  const selectedBusy = planningMode === 'selected';
+  const allBusy = planningMode === 'all';
   return h(
     'div',
     { className: 'avs-toolbar', role: 'toolbar', 'aria-label': t('toolbarLabel') },
     h(
       'div',
       { className: 'avs-toolbar-group' },
-      h(Btn, { size: 'sm', icon: 'plus', onClick: onAdd, title: t('addShotHint') }, t('addShot')),
-      h(Btn, { size: 'sm', icon: 'copy', onClick: onDuplicate, disabled: !hasSelection, title: t('duplicateShotHint') }, t('duplicateShot')),
-      h(Btn, { size: 'sm', icon: 'split', onClick: onSplit, disabled: !hasSelection, title: t('splitShotHint') }, t('splitShot')),
-      h(Btn, { size: 'sm', variant: 'ghost', icon: 'trash', onClick: onDelete, disabled: !hasSelection, title: t('deleteShotHint') }, t('deleteShot')),
+      h(Btn, { size: 'sm', icon: 'plus', onClick: onAdd, disabled: busy, title: t('addShotHint') }, t('addShot')),
+      h(Btn, { size: 'sm', icon: 'copy', onClick: onDuplicate, disabled: !hasSelection || busy, title: t('duplicateShotHint') }, t('duplicateShot')),
+      h(Btn, { size: 'sm', icon: 'split', onClick: onSplit, disabled: !hasSelection || busy, title: t('splitShotHint') }, t('splitShot')),
+      h(Btn, { size: 'sm', variant: 'ghost', icon: 'trash', onClick: onDelete, disabled: !hasSelection || busy, title: t('deleteShotHint') }, t('deleteShot')),
     ),
     h('span', { className: 'avs-toolbar-sep', 'aria-hidden': 'true' }),
     h(
       'div',
       { className: 'avs-toolbar-group' },
-      h(Btn, { size: 'sm', variant: 'ghost', icon: 'undo', onClick: onUndo, disabled: !canUndo, title: t('undoHint') }, t('undo')),
-      h(Btn, { size: 'sm', variant: 'ghost', icon: 'redo', onClick: onRedo, disabled: !canRedo, title: t('redoHint') }, t('redo')),
+      h(Btn, { size: 'sm', variant: 'ghost', icon: 'undo', onClick: onUndo, disabled: !canUndo || busy, title: t('undoHint') }, t('undo')),
+      h(Btn, { size: 'sm', variant: 'ghost', icon: 'redo', onClick: onRedo, disabled: !canRedo || busy, title: t('redoHint') }, t('redo')),
     ),
     h('span', { className: 'avs-toolbar-sep', 'aria-hidden': 'true' }),
     h(
@@ -3859,16 +4080,21 @@ function TimelineToolbar({
       { className: 'avs-toolbar-group' },
       h(
         Btn,
-        { size: 'sm', variant: 'primary', icon: 'spark', onClick: onGenerateSelected, disabled: !hasSelection, title: t('generateSelectedHint') },
-        t('generateSelected'),
+        { size: 'sm', variant: 'primary', icon: 'spark', onClick: onGenerateSelected, disabled: !hasSelection || busy, title: t('generateSelectedHint') },
+        selectedBusy ? h('span', { className: 'avs-btn-spinner', 'aria-hidden': 'true' }) : null,
+        selectedBusy ? t('planBusy') : t('generateSelected'),
       ),
-      h(Btn, { size: 'sm', icon: 'spark', onClick: onGenerateAll, disabled: !hasShots, title: t('generateAllHint') }, t('generateAll')),
-      h(Btn, { size: 'sm', icon: 'play', onClick: onPreview, disabled: !hasShots, title: t('previewSequenceHint') }, t('previewSequence')),
+      h(
+        Btn,
+        { size: 'sm', icon: 'spark', onClick: onGenerateAll, disabled: !hasShots || busy, title: t('generateAllHint') },
+        allBusy ? h('span', { className: 'avs-btn-spinner', 'aria-hidden': 'true' }) : null,
+        allBusy ? t('planBusy') : t('generateAll'),
+      ),
     ),
     h(
       'div',
       { className: 'avs-toolbar-right' },
-      h('span', { className: 'avs-toolbar-count' }, tr(t, 'timelineSummary', { n: shots.length, seconds: totalDuration })),
+      h('span', { className: 'avs-toolbar-count' }, tr(t, 'timelineSummary', { n: shots.length, seconds: fmtSeconds(totalDuration) })),
       selectedShot
         ? h('span', { className: 'avs-toolbar-count avs-toolbar-selected' }, tr(t, 'selectedShot', { n: String(selectedIndex + 1).padStart(2, '0') }))
         : null,
@@ -3894,32 +4120,64 @@ function TimelineToolbar({
   );
 }
 
-function ShotCard({ t, shot, index, item, selected, status, assetNames, dragState, resizing, onSelect, onDragStart, onDragOver, onDrop, onDragEnd, onResizeStart, onResizeKey }) {
+function ShotCard({
+  t,
+  shot,
+  index,
+  item,
+  selected,
+  status,
+  assetNames,
+  durationInfo,
+  canResize,
+  resizeDisabledReason,
+  locked,
+  dragState,
+  resizing,
+  onSelect,
+  onDragStart,
+  onDragOver,
+  onDrop,
+  onDragEnd,
+  onResizeStart,
+  onResizeKey,
+}) {
   const title = (shot.title || '').trim() || t('shotUntitled');
   const summary = (shot.description || '').trim() || t('shotNoDescription');
-  const duration = resizing ? resizing.duration : shot.plannedDurationSec;
+  // While a fixed shot without active video is being resized we preview the
+  // draft duration; otherwise the effective duration (active video wins).
+  const duration = resizing ? resizing.duration : durationInfo.effective;
   const thumb = (status.video && status.video.posterUrl) || (status.keyframe ? generationImageUrl(status.keyframe) : '');
   const spinning = status.key === 'queued' || status.key === 'keyframe' || status.key === 'video';
   let dragClass = '';
   if (dragState && dragState.overIndex === index) dragClass = ' is-drop-' + dragState.side;
   if (dragState && dragState.from === index) dragClass += ' is-dragging';
   const className =
-    'avs-shot' + (selected ? ' is-selected' : '') + dragClass + (resizing ? ' is-resizing' : '') + ' is-tone-' + shotStatusTone(status.key);
+    'avs-shot' + (selected ? ' is-selected' : '') + dragClass + (resizing ? ' is-resizing' : '') + (locked ? ' is-locked' : '') + ' is-tone-' + shotStatusTone(status.key);
+  const auto = durationInfo.mode === 'auto';
   return h(
     'div',
     {
       className,
       role: 'button',
-      tabIndex: 0,
-      draggable: true,
+      tabIndex: locked ? -1 : 0,
+      draggable: !locked,
+      'aria-disabled': locked ? 'true' : undefined,
       'data-shot-id': shot.id,
       'data-shot-index': index,
       'data-status': status.key,
+      'data-duration-mode': durationInfo.mode,
+      'data-can-resize': canResize ? 'true' : 'false',
+      'data-effective-duration': String(durationInfo.effective),
+      'data-locked': locked ? 'true' : undefined,
       'aria-pressed': selected ? 'true' : 'false',
       'aria-label': tr(t, 'shotCardLabel', { n: index + 1, title, status: shotStatusLabel(t, status.key) }),
       style: { width: item.width + 'px' },
-      onClick: () => onSelect(shot.id),
+      onClick: () => {
+        if (!locked) onSelect(shot.id);
+      },
       onKeyDown: (event) => {
+        if (locked) return;
         if (event.target !== event.currentTarget) return;
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
@@ -3935,7 +4193,8 @@ function ShotCard({ t, shot, index, item, selected, status, assetNames, dragStat
       'div',
       { className: 'avs-shot-head' },
       h('span', { className: 'avs-shot-index' }, String(index + 1).padStart(2, '0')),
-      h('span', { className: 'avs-shot-dur' }, duration + 's'),
+      h('span', { className: 'avs-shot-dur', title: durationInfo.differs ? tr(t, 'planActualBadge', { actual: fmtSeconds(durationInfo.actual), planned: fmtSeconds(durationInfo.planned) }) : undefined }, fmtSeconds(duration)),
+      auto ? h(Badge, { tone: 'warn' }, t('durationModeAutoShort')) : null,
       h(Badge, { tone: shotStatusTone(status.key), spin: spinning }, shotStatusLabel(t, status.key)),
     ),
     h(
@@ -3973,49 +4232,90 @@ function ShotCard({ t, shot, index, item, selected, status, assetNames, dragStat
           )
         : h('span', { className: 'avs-shot-chip is-empty' }, t('shotNoAssets')),
       assetNames.length > 4 ? h('span', { className: 'avs-shot-chip is-more' }, '+' + (assetNames.length - 4)) : null,
+      durationInfo.differs
+        ? h('span', { className: 'avs-shot-chip is-diff', title: t('planActualHint') }, tr(t, 'planActualBadge', { actual: fmtSeconds(durationInfo.actual), planned: fmtSeconds(durationInfo.planned) }))
+        : null,
     ),
-    h(
-      'div',
-      {
-        className: 'avs-shot-resize',
-        role: 'slider',
-        tabIndex: 0,
-        'aria-label': tr(t, 'resizeHandleLabel', { n: index + 1 }),
-        'aria-valuemin': AVS_SHOT_MIN,
-        'aria-valuemax': AVS_SHOT_MAX,
-        'aria-valuenow': duration,
-        'aria-orientation': 'horizontal',
-        title: t('resizeHandleTitle'),
-        onClick: (event) => event.stopPropagation(),
-        onMouseDown: (event) => onResizeStart(event, shot),
-        onKeyDown: (event) => onResizeKey(event, shot),
-      },
-      h('span', { className: 'avs-shot-resize-grip', 'aria-hidden': 'true' }),
-    ),
+    canResize
+      ? h(
+          'div',
+          {
+            className: 'avs-shot-resize',
+            role: 'slider',
+            tabIndex: 0,
+            'aria-label': tr(t, 'resizeHandleLabel', { n: index + 1 }),
+            'aria-valuemin': AVS_SHOT_MIN,
+            'aria-valuemax': AVS_SHOT_MAX,
+            'aria-valuenow': duration,
+            'aria-orientation': 'horizontal',
+            title: t('resizeHandleTitle'),
+            onClick: (event) => event.stopPropagation(),
+            onMouseDown: (event) => onResizeStart(event, shot),
+            onKeyDown: (event) => onResizeKey(event, shot),
+          },
+          h('span', { className: 'avs-shot-resize-grip', 'aria-hidden': 'true' }),
+        )
+      : h(
+          'div',
+          {
+            className: 'avs-shot-resize is-disabled',
+            role: 'slider',
+            'aria-disabled': 'true',
+            'aria-valuemin': AVS_SHOT_MIN,
+            'aria-valuemax': AVS_SHOT_MAX,
+            'aria-valuenow': duration,
+            'aria-orientation': 'horizontal',
+            'aria-label': tr(t, 'resizeHandleLabel', { n: index + 1 }) + ' — ' + resizeDisabledReason,
+            title: resizeDisabledReason,
+            'data-resize-disabled': 'true',
+            onClick: (event) => event.stopPropagation(),
+          },
+          h('span', { className: 'avs-shot-resize-grip', 'aria-hidden': 'true' }),
+        ),
   );
 }
 
-function Timeline({ t, shots, assetsById, generations, jobs, selectedShotId, pxPerSec, onSelect, onReorder, onResize }) {
+function Timeline({
+  t,
+  shots,
+  assetsById,
+  generations,
+  jobs,
+  selectedShotId,
+  pxPerSec,
+  playheadSec,
+  showPlayhead,
+  locked,
+  onScrub,
+  onSelect,
+  onReorder,
+  onResize,
+}) {
   const containerRef = useRef(null);
   const [dragState, setDragState] = useState(null);
   const dragRef = useRef(null);
   const [resizing, setResizing] = useState(null);
   const resizeRef = useRef(null);
   const resizeCleanupRef = useRef(null);
+  const scrubCleanupRef = useRef(null);
+  const [scrubbing, setScrubbing] = useState(false);
 
   useEffect(
     () => () => {
       if (resizeCleanupRef.current) resizeCleanupRef.current();
+      if (scrubCleanupRef.current) scrubCleanupRef.current();
     },
     [],
   );
 
-  const baseLayout = useMemo(() => computeLayout(shots, pxPerSec, { minWidth: 64 }), [shots, pxPerSec]);
-  const previewShots = useMemo(() => {
-    if (!resizing) return shots;
-    return shots.map((shot) => (shot.id === resizing.shotId ? Object.assign({}, shot, { plannedDurationSec: resizing.duration }) : shot));
-  }, [shots, resizing]);
-  const layout = useMemo(() => computeLayout(previewShots, pxPerSec, { minWidth: 64 }), [previewShots, pxPerSec]);
+  const durationInfos = useMemo(() => shots.map((shot) => shotDurationInfo(shot, generations)), [shots, generations]);
+  const effectiveDurations = useMemo(() => durationInfos.map((info) => info.effective), [durationInfos]);
+  const baseLayout = useMemo(() => computeLayout(shots, pxPerSec, { minWidth: 64, durations: effectiveDurations }), [shots, pxPerSec, effectiveDurations]);
+  const previewDurations = useMemo(() => {
+    if (!resizing) return effectiveDurations;
+    return effectiveDurations.map((duration, index) => (shots[index] && shots[index].id === resizing.shotId ? resizing.duration : duration));
+  }, [effectiveDurations, resizing, shots]);
+  const layout = useMemo(() => computeLayout(shots, pxPerSec, { minWidth: 64, durations: previewDurations }), [shots, pxPerSec, previewDurations]);
   const ruler = useMemo(() => computeRuler(layout), [layout]);
 
   useEffect(() => {
@@ -4042,7 +4342,7 @@ function Timeline({ t, shots, assetsById, generations, jobs, selectedShotId, pxP
   };
 
   const handleDragStart = (event, index) => {
-    if (resizeRef.current) {
+    if (locked || resizeRef.current || scrubCleanupRef.current) {
       event.preventDefault();
       return;
     }
@@ -4059,7 +4359,7 @@ function Timeline({ t, shots, assetsById, generations, jobs, selectedShotId, pxP
   };
 
   const handleDragOver = (event, index) => {
-    if (!dragRef.current || resizeRef.current) return;
+    if (locked || !dragRef.current || resizeRef.current) return;
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
     const rect = event.currentTarget.getBoundingClientRect();
@@ -4070,6 +4370,11 @@ function Timeline({ t, shots, assetsById, generations, jobs, selectedShotId, pxP
 
   const handleDrop = (event, index) => {
     event.preventDefault();
+    if (locked) {
+      dragRef.current = null;
+      setDragState(null);
+      return;
+    }
     const current = dragRef.current;
     dragRef.current = null;
     setDragState(null);
@@ -4084,6 +4389,7 @@ function Timeline({ t, shots, assetsById, generations, jobs, selectedShotId, pxP
 
   const handleResizeStart = (event, shot) => {
     if (event.button !== undefined && event.button !== 0) return;
+    if (locked || !canResizeShot(shot, generations)) return;
     event.preventDefault();
     event.stopPropagation();
     onSelect(shot.id);
@@ -4124,6 +4430,7 @@ function Timeline({ t, shots, assetsById, generations, jobs, selectedShotId, pxP
 
   const handleResizeKey = (event, shot) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    if (locked || !canResizeShot(shot, generations)) return;
     event.preventDefault();
     event.stopPropagation();
     const delta = event.key === 'ArrowRight' ? 1 : -1;
@@ -4131,12 +4438,56 @@ function Timeline({ t, shots, assetsById, generations, jobs, selectedShotId, pxP
     if (next !== shot.plannedDurationSec) onResize(shot.id, next);
   };
 
+  const timeFromClientX = (clientX, rect) => {
+    const x = Number(clientX) - Number(rect.left);
+    return xToTime(baseLayout, x);
+  };
+
+  const handleRulerMouseDown = (event) => {
+    if (locked || !showPlayhead || typeof onScrub !== 'function') return;
+    if (event.button !== undefined && event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (scrubCleanupRef.current) scrubCleanupRef.current();
+    const emit = (clientX) => onScrub(timeFromClientX(clientX, rect));
+    emit(event.clientX);
+    setScrubbing(true);
+    const onMove = (moveEvent) => emit(moveEvent.clientX);
+    const cleanup = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      window.removeEventListener('blur', onUp);
+      scrubCleanupRef.current = null;
+    };
+    const onUp = (upEvent) => {
+      if (upEvent && Number.isFinite(upEvent.clientX)) emit(upEvent.clientX);
+      cleanup();
+      setScrubbing(false);
+    };
+    scrubCleanupRef.current = cleanup;
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    window.addEventListener('blur', onUp);
+  };
+
+  const handleRulerKey = (event) => {
+    if (locked || !showPlayhead || typeof onScrub !== 'function') return;
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    event.stopPropagation();
+    const delta = event.key === 'ArrowRight' ? 1 : -1;
+    const next = Math.min(baseLayout.totalDuration, Math.max(0, (Number(playheadSec) || 0) + delta));
+    onScrub(next);
+  };
+
   const itemById = new Map(layout.items.map((item) => [item.id, item]));
+  const playheadX = showPlayhead ? timeToX(layout, playheadSec) : 0;
 
   return h(
     'div',
     {
-      className: 'avs-timeline-scroll' + (resizing ? ' is-resizing' : '') + (dragState ? ' is-dragging' : ''),
+      className: 'avs-timeline-scroll' + (resizing ? ' is-resizing' : '') + (dragState ? ' is-dragging' : '') + (scrubbing ? ' is-scrubbing' : ''),
       ref: containerRef,
       'aria-label': t('timelineLabel'),
       role: 'group',
@@ -4146,7 +4497,20 @@ function Timeline({ t, shots, assetsById, generations, jobs, selectedShotId, pxP
       { className: 'avs-timeline-track', style: { width: Math.max(layout.contentWidth, 0) + 'px' } },
       h(
         'div',
-        { className: 'avs-ruler', 'aria-hidden': 'true' },
+        {
+          className: 'avs-ruler' + (showPlayhead && !locked ? ' is-scrubbable' : ''),
+          role: 'slider',
+          tabIndex: showPlayhead && !locked ? 0 : -1,
+          'aria-label': t('timelineScrubLabel'),
+          'aria-valuemin': 0,
+          'aria-valuemax': Math.round((baseLayout.totalDuration || 0) * 10) / 10,
+          'aria-valuenow': Math.round((Number(playheadSec) || 0) * 10) / 10,
+          'aria-valuetext': fmtClock(playheadSec) + ' / ' + fmtClock(baseLayout.totalDuration || 0),
+          'aria-disabled': showPlayhead && !locked ? 'false' : 'true',
+          title: showPlayhead && !locked ? t('playerScrubHint') : undefined,
+          onMouseDown: handleRulerMouseDown,
+          onKeyDown: handleRulerKey,
+        },
         ruler.ticks.map((tick) =>
           h(
             'span',
@@ -4164,6 +4528,15 @@ function Timeline({ t, shots, assetsById, generations, jobs, selectedShotId, pxP
           const names = boundAssetsInOrder(shot, assetsById)
             .map((entry) => entry.asset && entry.asset.name)
             .filter(Boolean);
+          const durationInfo = durationInfos[index] || shotDurationInfo(shot, generations);
+          const canResize = !locked && canResizeShot(shot, generations);
+          let resizeDisabledReason = '';
+          if (!canResize) {
+            if (locked) resizeDisabledReason = t('resizeDisabledPlanHint');
+            else if (durationInfo.mode === 'auto' && durationInfo.hasActiveVideo) resizeDisabledReason = t('resizeDisabledAutoVideoHint');
+            else if (durationInfo.hasActiveVideo) resizeDisabledReason = t('resizeDisabledVideoHint');
+            else resizeDisabledReason = t('resizeDisabledAutoHint');
+          }
           return h(ShotCard, {
             key: shot.id,
             t,
@@ -4173,6 +4546,10 @@ function Timeline({ t, shots, assetsById, generations, jobs, selectedShotId, pxP
             selected: shot.id === selectedShotId,
             status,
             assetNames: names,
+            durationInfo,
+            canResize,
+            resizeDisabledReason,
+            locked,
             dragState,
             resizing: resizing && resizing.shotId === shot.id ? resizing : null,
             onSelect,
@@ -4185,6 +4562,13 @@ function Timeline({ t, shots, assetsById, generations, jobs, selectedShotId, pxP
           });
         }),
       ),
+      showPlayhead
+        ? h(
+            'div',
+            { className: 'avs-playhead' + (scrubbing ? ' is-scrubbing' : ''), style: { left: playheadX + 'px' }, 'aria-hidden': 'true' },
+            h('span', { className: 'avs-playhead-handle' }),
+          )
+        : null,
     ),
   );
 }
@@ -4195,21 +4579,29 @@ function BatchGenerateModal({ t, shots, targetIds, engineState, mode, busy, erro
   let calls = 0;
   let keyframeCount = 0;
   let directCount = 0;
+  let autoCount = 0;
+  let fixedCount = 0;
   const issues = [];
   const capabilities = videoCapabilitiesOf(engineState);
   for (const id of ids) {
     const index = shots.findIndex((shot) => shot.id === id);
     if (index === -1) continue;
     const shot = shots[index];
-    const shotMode = shot.generationMode === 'direct' ? 'direct' : 'keyframe';
-    const shotCalls = shotMode === 'keyframe' ? 2 : 1;
+    const genMode = shot.generationMode === 'direct' ? 'direct' : 'keyframe';
+    const durationMode = shotDurationMode(shot);
+    const shotCalls = genMode === 'keyframe' ? 2 : 1;
     calls += shotCalls;
-    if (shotMode === 'keyframe') keyframeCount += 1;
+    if (genMode === 'keyframe') keyframeCount += 1;
     else directCount += 1;
-    entries.push({ shot, index, mode: shotMode, calls: shotCalls });
+    if (durationMode === 'auto') autoCount += 1;
+    else fixedCount += 1;
+    entries.push({ shot, index, genMode, durationMode, calls: shotCalls });
     if (!(shot.description || '').trim()) {
       issues.push({ key: 'description-' + shot.id, text: tr(t, 'batchIssueNoDescription', { n: index + 1 }) });
-    } else if (!durationSupported(engineState, shot.plannedDurationSec)) {
+    } else if (durationMode === 'fixed' && !durationSupported(engineState, shot.plannedDurationSec)) {
+      // AUTO shots must never be blocked just because the current estimate is
+      // outside the model range: they are re-estimated right before generation
+      // (and the server emits a warning instead of a blocking error).
       const min = capabilities && Number.isFinite(capabilities.minDuration) ? capabilities.minDuration : 4;
       const max = capabilities && Number.isFinite(capabilities.maxDuration) ? capabilities.maxDuration : 15;
       issues.push({
@@ -4244,6 +4636,9 @@ function BatchGenerateModal({ t, shots, targetIds, engineState, mode, busy, erro
       { className: 'avs-batch-summary' },
       h('div', { className: 'avs-batch-summary-head' }, h('strong', null, tr(t, 'batchTotals', { shots: entries.length, keyframe: keyframeCount, direct: directCount, calls }))),
       h('p', { className: 'avs-hint' }, t('batchFeeHint')),
+      autoCount
+        ? h('p', { className: 'avs-hint avs-batch-auto-hint' }, tr(t, 'batchAutoCount', { n: autoCount }), ' ', t('batchAutoHint'))
+        : null,
     ),
     h(
       'ul',
@@ -4251,11 +4646,17 @@ function BatchGenerateModal({ t, shots, targetIds, engineState, mode, busy, erro
       entries.map((entry) =>
         h(
           'li',
-          { key: entry.shot.id, className: 'avs-batch-item' },
+          { key: entry.shot.id, className: 'avs-batch-item', 'data-duration-mode': entry.durationMode },
           h('span', { className: 'avs-batch-index' }, String(entry.index + 1).padStart(2, '0')),
           h('span', { className: 'avs-batch-name' }, (entry.shot.title || '').trim() || t('shotUntitled')),
-          h(Badge, { tone: entry.mode === 'direct' ? 'brand' : 'idle' }, generationModeLabel(t, entry.mode)),
-          h('span', { className: 'avs-batch-calls' }, entry.mode === 'keyframe' ? t('callsTwo') : t('callsOne')),
+          h(Badge, { tone: entry.genMode === 'direct' ? 'brand' : 'idle' }, generationModeLabel(t, entry.genMode)),
+          h(
+            Badge,
+            { tone: entry.durationMode === 'auto' ? 'warn' : 'idle' },
+            entry.durationMode === 'auto' ? t('durationModeAutoShort') : t('durationModeFixedShort'),
+          ),
+          h('span', { className: 'avs-batch-duration', title: t('batchDurationTitle') }, fmtSeconds(entry.shot.plannedDurationSec)),
+          h('span', { className: 'avs-batch-calls' }, entry.genMode === 'keyframe' ? t('callsTwo') : t('callsOne')),
         ),
       ),
     ),
@@ -4291,7 +4692,7 @@ function PanelSection({ title, hint, actions, children }) {
   );
 }
 
-function AssetBindingField({ t, label, hint, ids, assetsById, onPick, onRemove, onMove, pickLabel, emptyText, reorder = false }) {
+function AssetBindingField({ t, label, hint, ids, assetsById, onPick, onRemove, onMove, pickLabel, emptyText, reorder = false, locked = false }) {
   const entries = (Array.isArray(ids) ? ids : []).map((id) => ({ id, asset: assetsById[id] || null }));
   return h(
     'div',
@@ -4300,7 +4701,7 @@ function AssetBindingField({ t, label, hint, ids, assetsById, onPick, onRemove, 
       'div',
       { className: 'avs-binding-head' },
       h('span', { className: 'avs-field-label' }, label),
-      h('button', { type: 'button', className: 'avs-linkbtn', onClick: onPick }, h(Glyph, { name: 'plus', size: 12 }), pickLabel),
+      h('button', { type: 'button', className: 'avs-linkbtn', onClick: () => { if (!locked) onPick(); }, disabled: Boolean(locked) }, h(Glyph, { name: 'plus', size: 12 }), pickLabel),
     ),
     entries.length
       ? h(
@@ -4326,7 +4727,7 @@ function AssetBindingField({ t, label, hint, ids, assetsById, onPick, onRemove, 
                         className: 'avs-chip-btn',
                         'aria-label': tr(t, 'moveUpLabel', { name: asset ? asset.name : entry.id }),
                         title: t('moveUp'),
-                        disabled: index === 0,
+                        disabled: locked || index === 0,
                         onClick: () => onMove(entry.id, -1),
                       },
                       h(Glyph, { name: 'arrowUp', size: 11 }),
@@ -4338,7 +4739,7 @@ function AssetBindingField({ t, label, hint, ids, assetsById, onPick, onRemove, 
                         className: 'avs-chip-btn',
                         'aria-label': tr(t, 'moveDownLabel', { name: asset ? asset.name : entry.id }),
                         title: t('moveDown'),
-                        disabled: index === entries.length - 1,
+                        disabled: locked || index === entries.length - 1,
                         onClick: () => onMove(entry.id, 1),
                       },
                       h(Glyph, { name: 'arrowDown', size: 11 }),
@@ -4352,7 +4753,10 @@ function AssetBindingField({ t, label, hint, ids, assetsById, onPick, onRemove, 
                   className: 'avs-chip-btn avs-chip-remove',
                   'aria-label': tr(t, 'removeBindingLabel', { name: asset ? asset.name : entry.id }),
                   title: t('remove'),
-                  onClick: () => onRemove(entry.id),
+                  disabled: locked,
+                  onClick: () => {
+                    if (!locked) onRemove(entry.id);
+                  },
                 },
                 h(Glyph, { name: 'close', size: 11 }),
               ),
@@ -4722,7 +5126,7 @@ function PromptPreviewModal({ t, data, shotIndex, onClose }) {
   );
 }
 
-function VersionRow({ t, generation, active, stale, previewing, busy, onPreview, onActivate }) {
+function VersionRow({ t, generation, active, stale, previewing, busy, canDelete, deleteBlockedReason, locked, onPreview, onActivate, onDelete }) {
   const thumb = generationThumbUrl(generation);
   const params = generation.params || {};
   const meta = [generation.model || '', generationModeLabel(t, generation.mode || (generation.kind === 'keyframe' ? 'keyframe' : 'video')), params.durationSec ? params.durationSec + 's' : '', params.resolution || '']
@@ -4757,19 +5161,28 @@ function VersionRow({ t, generation, active, stale, previewing, busy, onPreview,
         stale ? h(Badge, { tone: 'warn', icon: 'warning' }, t('statusChanged')) : null,
       ),
       h('span', { className: 'avs-version-meta', title: meta }, meta || t('versionMetaUnknown')),
+      !canDelete && deleteBlockedReason ? h('span', { className: 'avs-version-blocked', title: deleteBlockedReason }, deleteBlockedReason) : null,
     ),
     h(
       'span',
       { className: 'avs-version-actions' },
-      h(Btn, { size: 'sm', variant: 'ghost', icon: 'eye', onClick: onPreview, disabled: previewing }, previewing ? t('versionPreviewing') : t('preview')),
+      h(Btn, { size: 'sm', variant: 'ghost', icon: 'eye', onClick: onPreview, disabled: previewing || Boolean(locked) }, previewing ? t('versionPreviewing') : t('preview')),
       active
         ? null
         : h(
             Btn,
-            { size: 'sm', icon: 'check', onClick: onActivate, disabled: busy },
+            { size: 'sm', icon: 'check', onClick: onActivate, disabled: busy || Boolean(locked) },
             busy ? h('span', { className: 'avs-btn-spinner', 'aria-hidden': 'true' }) : null,
             busy ? t('activating') : t('setActiveVersion'),
           ),
+      h(IconBtn, {
+        name: 'trash',
+        tone: 'danger',
+        label: canDelete ? t('deleteVersion') : deleteBlockedReason || t('deleteVersion'),
+        title: canDelete ? t('deleteVersion') : deleteBlockedReason,
+        disabled: !canDelete || Boolean(locked),
+        onClick: onDelete,
+      }),
     ),
   );
 }
@@ -4801,6 +5214,11 @@ function ShotPanel({
   actionError,
   onCreateDraftAsset,
   onRecheckPreview,
+  onReestimate,
+  reestimating,
+  planBusy,
+  onDeleteVersion,
+  locked,
 }) {
   const [picker, setPicker] = useState(null);
   const [viewGenId, setViewGenId] = useState(null);
@@ -4809,6 +5227,7 @@ function ShotPanel({
   // committed only when the draft is a valid integer, and normalised on blur.
   const [durationDraft, setDurationDraft] = useState(() => String(shot.plannedDurationSec));
   const durationFocusedRef = useRef(false);
+  const shotId = shot.id;
 
   useEffect(() => {
     setViewGenId(null);
@@ -4820,7 +5239,12 @@ function ShotPanel({
     if (!durationFocusedRef.current) setDurationDraft(String(shot.plannedDurationSec));
   }, [shot.id, shot.plannedDurationSec]);
 
-  const shotId = shot.id;
+  useEffect(() => {
+    // A previewed version can be deleted from the version list; fall back to
+    // the current active preview when the viewed generation no longer exists.
+    if (viewGenId && !shotGenerations(generations, shotId).some((entry) => entry.id === viewGenId)) setViewGenId(null);
+  }, [viewGenId, generations, shotId]);
+
   const previewForShot = preview && preview.shotId === shotId ? preview : null;
   const allGens = shotGenerations(generations, shotId).slice().sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
   const videoList = allGens.filter((entry) => entry.kind === 'video');
@@ -4832,6 +5256,15 @@ function ShotPanel({
   const failedJob = !activeJob && latestJob && (latestJob.status === 'failed' || latestJob.status === 'cancelled') ? latestJob : null;
   const fingerprint = previewForShot && previewForShot.phase === 'ready' && previewForShot.compiled ? previewForShot.compiled.inputFingerprint : null;
   const isStale = (generation) => Boolean(generation.stale) || Boolean(fingerprint && generation.inputFingerprint && generation.inputFingerprint !== fingerprint);
+  const durationMode = shotDurationMode(shot);
+  const activeJobsForShot = (Array.isArray(jobs) ? jobs : []).filter((job) => job && job.shotId === shotId && isActiveJob(job));
+  const deleteInfoFor = (generation) => {
+    if (generation.kind !== 'keyframe') return { canDelete: true, reason: '' };
+    const reasons = [];
+    if (allGens.some((entry) => entry.kind === 'video' && entry.parentId === generation.id)) reasons.push(t('versionDeleteBlockedVideo'));
+    if (activeJobsForShot.some((job) => job.keyframeGenerationId === generation.id || job.videoGenerationId === generation.id)) reasons.push(t('versionDeleteBlockedJob'));
+    return { canDelete: reasons.length === 0, reason: reasons.join(' / ') };
+  };
   const viewGen = viewGenId ? allGens.find((entry) => entry.id === viewGenId) || null : null;
   const defaultPreviewGen = activeVideo || activeKeyframe || null;
   const previewGen = viewGen || defaultPreviewGen;
@@ -4861,7 +5294,9 @@ function ShotPanel({
 
   const issues = [];
   if (!(shot.description || '').trim()) issues.push({ key: 'desc', text: t('issueDescriptionRequired') });
-  if (!durationSupported(engineState, shot.plannedDurationSec)) {
+  // AUTO shots are re-estimated right before generation and the server emits a
+  // warning instead of blocking; only fixed durations are checked locally.
+  if (durationMode === 'fixed' && !durationSupported(engineState, shot.plannedDurationSec)) {
     const caps = videoCapabilitiesOf(engineState);
     const min = caps && Number.isFinite(caps.minDuration) ? caps.minDuration : 4;
     const max = caps && Number.isFinite(caps.maxDuration) ? caps.maxDuration : 15;
@@ -4884,15 +5319,29 @@ function ShotPanel({
   for (const entry of validatorWarnings.concat(compiledWarnings)) {
     if (entry && panelWarnings.indexOf(entry) === -1) panelWarnings.push(entry);
   }
-  const generateDisabled = Boolean(activeJob) || issues.length > 0 || (validatorReady && previewForShot.validator.canGenerate === false);
-  const firstIssue = (validatorReady && validatorErrors[0]) || (issues[0] && issues[0].text) || (previewForShot && previewForShot.phase === 'error' ? tr(t, 'validatorCheckFailedShort', { message: previewForShot.error || '' }) : '');
+  const generateDisabled = Boolean(activeJob) || Boolean(planBusy) || Boolean(locked) || issues.length > 0 || (validatorReady && previewForShot.validator.canGenerate === false);
+  const firstIssue = planBusy || locked
+    ? t('planBusy')
+    : (validatorReady && validatorErrors[0]) || (issues[0] && issues[0].text) || (previewForShot && previewForShot.phase === 'error' ? tr(t, 'validatorCheckFailedShort', { message: previewForShot.error || '' }) : '');
   const generateLabel = activeVideo ? t('regenerateShot') : t('generateShot');
   const elapsed = activeJob ? Math.max(0, nowTick - Date.parse(activeJob.startedAt || activeJob.createdAt)) : 0;
   const boundCharacters = (shot.characterIds || []).map((id) => assetsById[id]).filter(Boolean);
   const dialogue = Array.isArray(shot.dialogue) ? shot.dialogue : [];
   const canAddDialogue = dialogue.length < 20;
+  const caps = videoCapabilitiesOf(engineState);
+  const durationInvalid = !durationSupported(engineState, shot.plannedDurationSec);
+  const canReestimate = durationMode === 'auto' && !activeJob && !planBusy && !locked;
 
-  const openPicker = (config) => setPicker(config);
+  const openPicker = (config) => {
+    if (locked) return;
+    setPicker(config);
+  };
+
+  // Only local preview selection; blocked while the board is locked so no
+  // version/preview state can drift during a plan merge.
+  const previewVersion = (id) => {
+    if (!locked) setViewGenId(id);
+  };
 
   const confirmPicker = (config, ids) => {
     const current = shot[config.field];
@@ -4952,19 +5401,23 @@ function ShotPanel({
   };
 
   const addDialogue = () => {
+    if (locked) return;
     if (!canAddDialogue) return;
     onPatchShot(shotId, { dialogue: dialogue.concat([newDialogue()]) }, { history: true });
   };
 
   const removeDialogue = (dialogueIndex) => {
+    if (locked) return;
     onPatchShot(shotId, { dialogue: dialogue.filter((entry, entryIndex) => entryIndex !== dialogueIndex) }, { history: true });
   };
 
   const toggleReference = (mediaId) => {
+    if (locked) return;
     onPatchShot(shotId, { referenceMediaIds: toggleReferenceId(shot, assetsById, mediaId) }, { history: true });
   };
 
   const handleRetry = (job) => {
+    if (locked) return;
     if (job) onRetryJob(job);
   };
 
@@ -4995,8 +5448,8 @@ function ShotPanel({
       h(
         'div',
         { className: 'avs-panel-nav' },
-        h(IconBtn, { name: 'chevronLeft', label: t('previousShot'), onClick: () => onSelectShot(shotId, -1), disabled: index <= 0 }),
-        h(IconBtn, { name: 'chevronRight', label: t('nextShot'), onClick: () => onSelectShot(shotId, 1), disabled: index >= totalShots - 1 }),
+        h(IconBtn, { name: 'chevronLeft', label: t('previousShot'), onClick: () => onSelectShot(shotId, -1), disabled: index <= 0 || Boolean(locked) }),
+        h(IconBtn, { name: 'chevronRight', label: t('nextShot'), onClick: () => onSelectShot(shotId, 1), disabled: index >= totalShots - 1 || Boolean(locked) }),
       ),
     ),
     h(
@@ -5025,7 +5478,7 @@ function ShotPanel({
                   ? h(Badge, { tone: 'success' }, t('versionCurrent'))
                   : null,
               viewingNonDefault
-                ? h(Btn, { size: 'sm', variant: 'ghost', icon: 'undo', onClick: () => setViewGenId(null) }, t('backToCurrent'))
+                ? h(Btn, { size: 'sm', variant: 'ghost', icon: 'undo', onClick: () => previewVersion(null), disabled: Boolean(locked) }, t('backToCurrent'))
                 : null,
             ),
             previewGen.kind === 'video'
@@ -5071,7 +5524,8 @@ function ShotPanel({
                       type: 'button',
                       className: 'avs-firstframe-thumb' + (previewGen.id === activeKeyframe.id ? ' is-active' : ''),
                       title: t('previewKeyframe'),
-                      onClick: () => setViewGenId(activeKeyframe.id),
+                      disabled: Boolean(locked),
+                      onClick: () => previewVersion(activeKeyframe.id),
                     },
                     generationImageUrl(activeKeyframe)
                       ? h('img', { src: generationImageUrl(activeKeyframe), alt: t('activeKeyframeLabel'), loading: 'lazy' })
@@ -5101,17 +5555,24 @@ function ShotPanel({
                   { className: 'avs-version-group' },
                   h('div', { className: 'avs-version-group-title' }, h('strong', null, tr(t, 'videoVersions', { n: videoList.length }))),
                   videoList.map((generation) =>
-                    h(VersionRow, {
-                      key: generation.id,
-                      t,
-                      generation,
-                      active: Boolean(generation.active),
-                      stale: isStale(generation),
-                      previewing: Boolean(previewGen && previewGen.id === generation.id),
-                      busy: activateBusyId === generation.id,
-                      onPreview: () => setViewGenId(generation.id),
-                      onActivate: () => onActivate(generation),
-                    }),
+                    (() => {
+                      const del = deleteInfoFor(generation);
+                      return h(VersionRow, {
+                        key: generation.id,
+                        t,
+                        generation,
+                        active: Boolean(generation.active),
+                        stale: isStale(generation),
+                        previewing: Boolean(previewGen && previewGen.id === generation.id),
+                        busy: activateBusyId === generation.id,
+                        canDelete: del.canDelete,
+                        deleteBlockedReason: del.reason,
+                        onPreview: () => previewVersion(generation.id),
+                        onActivate: () => onActivate(generation),
+                        onDelete: () => onDeleteVersion(generation),
+                        locked: Boolean(locked),
+                      });
+                    })(),
                   ),
                 )
               : null,
@@ -5121,17 +5582,24 @@ function ShotPanel({
                   { className: 'avs-version-group' },
                   h('div', { className: 'avs-version-group-title' }, h('strong', null, tr(t, 'keyframeVersions', { n: keyframeList.length }))),
                   keyframeList.map((generation) =>
-                    h(VersionRow, {
-                      key: generation.id,
-                      t,
-                      generation,
-                      active: Boolean(generation.active),
-                      stale: isStale(generation),
-                      previewing: Boolean(previewGen && previewGen.id === generation.id),
-                      busy: activateBusyId === generation.id,
-                      onPreview: () => setViewGenId(generation.id),
-                      onActivate: () => onActivate(generation),
-                    }),
+                    (() => {
+                      const del = deleteInfoFor(generation);
+                      return h(VersionRow, {
+                        key: generation.id,
+                        t,
+                        generation,
+                        active: Boolean(generation.active),
+                        stale: isStale(generation),
+                        previewing: Boolean(previewGen && previewGen.id === generation.id),
+                        busy: activateBusyId === generation.id,
+                        canDelete: del.canDelete,
+                        deleteBlockedReason: del.reason,
+                        onPreview: () => previewVersion(generation.id),
+                        onActivate: () => onActivate(generation),
+                        onDelete: () => onDeleteVersion(generation),
+                        locked: Boolean(locked),
+                      });
+                    })(),
                   ),
                 )
               : null,
@@ -5148,7 +5616,7 @@ function ShotPanel({
             h('span', { className: 'avs-spinner', 'aria-hidden': 'true' }),
             h('strong', null, jobStageLabel(t, activeJob)),
             h('span', { className: 'avs-jobcard-elapsed' }, tr(t, 'jobElapsed', { elapsed: fmtElapsed(elapsed) })),
-            h(Btn, { size: 'sm', icon: 'close', onClick: () => onCancelJob(activeJob) }, t('cancelJob')),
+            h(Btn, { size: 'sm', icon: 'close', onClick: () => onCancelJob(activeJob), disabled: Boolean(locked) }, t('cancelJob')),
           ),
           activeJob.mode === 'keyframe'
             ? h(
@@ -5174,7 +5642,7 @@ function ShotPanel({
             h('p', null, jobErrorText(failedJob) || t('jobFailedNoMessage')),
             h('span', { className: 'avs-hint' }, tr(t, 'jobFailedMeta', { model: failedJob.model || '—', time: fmtDateTime(failedJob.finishedAt || failedJob.updatedAt) })),
           ),
-          h(Btn, { size: 'sm', icon: 'refresh', onClick: () => handleRetry(failedJob) }, t('retryJob')),
+          h(Btn, { size: 'sm', icon: 'refresh', onClick: () => handleRetry(failedJob), disabled: Boolean(locked) }, t('retryJob')),
         )
       : null,
     h(
@@ -5189,6 +5657,7 @@ function ShotPanel({
           value: shot.title || '',
           maxLength: 120,
           placeholder: t('fieldTitlePlaceholder'),
+          disabled: Boolean(locked),
           onFocus: onBeginTextEdit,
           onBlur: onCommitTextEdit,
           onChange: (event) => patchText({ title: event.target.value }),
@@ -5211,6 +5680,7 @@ function ShotPanel({
           value: shot.description || '',
           placeholder: t('fieldDescriptionPlaceholder'),
           'aria-required': 'true',
+          disabled: Boolean(locked),
           onFocus: onBeginTextEdit,
           onBlur: onCommitTextEdit,
           onChange: (event) => patchText({ description: event.target.value }),
@@ -5226,6 +5696,7 @@ function ShotPanel({
           maxLength: 500,
           value: shot.camera || '',
           placeholder: t('fieldCameraPlaceholder'),
+          disabled: Boolean(locked),
           onFocus: onBeginTextEdit,
           onBlur: onCommitTextEdit,
           onChange: (event) => patchText({ camera: event.target.value }),
@@ -5236,49 +5707,104 @@ function ShotPanel({
         {
           id: 'avs-shot-duration',
           label: t('fieldDuration'),
-          hint: videoCapabilitiesOf(engineState)
-            ? tr(t, 'durationAllowedHint', {
-                min: videoCapabilitiesOf(engineState).minDuration !== undefined ? videoCapabilitiesOf(engineState).minDuration : 4,
-                max: videoCapabilitiesOf(engineState).maxDuration !== undefined ? videoCapabilitiesOf(engineState).maxDuration : 15,
-              })
-            : t('durationHint'),
+          hint:
+            durationMode === 'auto'
+              ? t('durationModeHint')
+              : caps
+                ? tr(t, 'durationAllowedHint', {
+                    min: caps.minDuration !== undefined ? caps.minDuration : 4,
+                    max: caps.maxDuration !== undefined ? caps.maxDuration : 15,
+                  })
+                : t('durationHint'),
         },
         h(
           'div',
-          { className: 'avs-duration-row' },
-          h('input', {
-            id: 'avs-shot-duration',
-            className: 'avs-input avs-input-narrow',
-            type: 'number',
-            min: AVS_SHOT_MIN,
-            max: AVS_SHOT_MAX,
-            step: 1,
-            value: durationDraft,
-            onFocus: () => {
-              durationFocusedRef.current = true;
-              onBeginTextEdit();
-            },
-            onBlur: () => {
-              durationFocusedRef.current = false;
-              normalizeDurationDraft();
-              onCommitTextEdit();
-            },
-            onChange: (event) => {
-              const raw = event.target.value;
-              setDurationDraft(raw);
-              const trimmed = String(raw).trim();
-              if (trimmed === '') return;
-              const parsed = Number(trimmed);
-              if (Number.isInteger(parsed) && parsed >= AVS_SHOT_MIN && parsed <= AVS_SHOT_MAX) {
-                patchText({ plannedDurationSec: parsed });
-              }
-            },
-          }),
-          h('span', { className: 'avs-hint' }, t('secondsUnit')),
-          !durationSupported(engineState, shot.plannedDurationSec)
-            ? h(Badge, { tone: 'warn', icon: 'warning' }, t('durationUnsupportedBadge'))
-            : null,
+          { className: 'avs-duration-modes', role: 'radiogroup', 'aria-label': t('fieldDurationMode') },
+          ['auto', 'fixed'].map((entry) =>
+            h(
+              'button',
+              {
+                key: entry,
+                type: 'button',
+                role: 'radio',
+                'aria-checked': durationMode === entry ? 'true' : 'false',
+                className: 'avs-duration-mode' + (durationMode === entry ? ' is-active' : ''),
+                'data-duration-mode': entry,
+                disabled: Boolean(locked),
+                onClick: () => {
+                  if (!locked && durationMode !== entry) onPatchShot(shotId, { durationMode: entry }, { history: true });
+                },
+              },
+              entry === 'auto' ? t('durationModeAutoShort') : t('durationModeFixedShort'),
+            ),
+          ),
         ),
+        durationMode === 'auto'
+          ? h(
+              'div',
+              { className: 'avs-auto-duration' },
+              h(
+                'div',
+                { className: 'avs-auto-duration-head' },
+                h(
+                  'strong',
+                  { className: 'avs-auto-duration-value', 'data-auto-estimate': String(shot.plannedDurationSec) },
+                  tr(t, 'autoEstimateCurrent', { seconds: fmtSeconds(shot.plannedDurationSec) }),
+                ),
+                h(
+                  Btn,
+                  {
+                    size: 'sm',
+                    icon: 'refresh',
+                    onClick: onReestimate,
+                    disabled: !canReestimate,
+                    title: activeJob ? t('reestimateBlockedActiveJob') : t('reestimate'),
+                  },
+                  reestimating ? h('span', { className: 'avs-btn-spinner', 'aria-hidden': 'true' }) : null,
+                  reestimating ? t('reestimating') : t('reestimate'),
+                ),
+              ),
+              h('p', { className: 'avs-hint' }, t('autoEstimateHint')),
+              durationInvalid
+                ? h('p', { className: 'avs-hint avs-auto-invalid', role: 'note' }, h(Glyph, { name: 'warning', size: 13 }), t('autoDurationInvalidHint'))
+                : null,
+              activeJob ? h('p', { className: 'avs-hint avs-auto-blocked' }, t('reestimateBlockedActiveJob')) : null,
+            )
+          : h(
+              'div',
+              { className: 'avs-duration-row' },
+              h('input', {
+                id: 'avs-shot-duration',
+                className: 'avs-input avs-input-narrow',
+                type: 'number',
+                min: AVS_SHOT_MIN,
+                max: AVS_SHOT_MAX,
+                step: 1,
+                value: durationDraft,
+                disabled: Boolean(locked),
+                onFocus: () => {
+                  durationFocusedRef.current = true;
+                  onBeginTextEdit();
+                },
+                onBlur: () => {
+                  durationFocusedRef.current = false;
+                  normalizeDurationDraft();
+                  onCommitTextEdit();
+                },
+                onChange: (event) => {
+                  const raw = event.target.value;
+                  setDurationDraft(raw);
+                  const trimmed = String(raw).trim();
+                  if (trimmed === '') return;
+                  const parsed = Number(trimmed);
+                  if (Number.isInteger(parsed) && parsed >= AVS_SHOT_MIN && parsed <= AVS_SHOT_MAX) {
+                    patchText({ plannedDurationSec: parsed });
+                  }
+                },
+              }),
+              h('span', { className: 'avs-hint' }, t('secondsUnit')),
+              durationInvalid ? h(Badge, { tone: 'warn', icon: 'warning' }, t('durationUnsupportedBadge')) : null,
+            ),
       ),
     ),
     h(
@@ -5296,18 +5822,19 @@ function ShotPanel({
                   'div',
                   { className: 'avs-dialogue-head' },
                   h('span', { className: 'avs-dialogue-n' }, tr(t, 'dialogueN', { n: dialogueIndex + 1 })),
-                  h(
-                    'select',
-                    {
-                      className: 'avs-select avs-select-grow',
-                      value: entry.speakerId || '',
-                      'aria-label': tr(t, 'dialogueSpeakerLabel', { n: dialogueIndex + 1 }),
-                      onChange: (event) => updateDialogue(dialogueIndex, { speakerId: event.target.value || null }, true),
+          h(
+            'select',
+            {
+              className: 'avs-select avs-select-grow',
+              value: entry.speakerId || '',
+              'aria-label': tr(t, 'dialogueSpeakerLabel', { n: dialogueIndex + 1 }),
+              disabled: Boolean(locked),
+              onChange: (event) => updateDialogue(dialogueIndex, { speakerId: event.target.value || null }, true),
                     },
                     h('option', { value: '' }, t('speakerNarration')),
                     boundCharacters.map((asset) => h('option', { key: asset.id, value: asset.id }, asset.name || t('unknownAsset'))),
                   ),
-                  h(IconBtn, { name: 'trash', label: tr(t, 'dialogueRemoveLabel', { n: dialogueIndex + 1 }), tone: 'danger', onClick: () => removeDialogue(dialogueIndex) }),
+                h(IconBtn, { name: 'trash', label: tr(t, 'dialogueRemoveLabel', { n: dialogueIndex + 1 }), tone: 'danger', onClick: () => removeDialogue(dialogueIndex), disabled: Boolean(locked) }),
                 ),
                 h('textarea', {
                   className: 'avs-textarea',
@@ -5316,6 +5843,7 @@ function ShotPanel({
                   value: entry.text || '',
                   placeholder: t('dialogueTextPlaceholder'),
                   'aria-label': tr(t, 'dialogueTextLabel', { n: dialogueIndex + 1 }),
+                  disabled: Boolean(locked),
                   onFocus: onBeginTextEdit,
                   onBlur: onCommitTextEdit,
                   onChange: (event) => updateDialogue(dialogueIndex, { text: event.target.value }, false),
@@ -5326,6 +5854,7 @@ function ShotPanel({
                   value: entry.delivery || '',
                   placeholder: t('dialogueDeliveryPlaceholder'),
                   'aria-label': tr(t, 'dialogueDeliveryLabel', { n: dialogueIndex + 1 }),
+                  disabled: Boolean(locked),
                   onFocus: onBeginTextEdit,
                   onBlur: onCommitTextEdit,
                   onChange: (event) => updateDialogue(dialogueIndex, { delivery: event.target.value }, false),
@@ -5337,7 +5866,7 @@ function ShotPanel({
       h(
         'div',
         { className: 'avs-dialogue-add' },
-        h(Btn, { size: 'sm', icon: 'plus', onClick: addDialogue, disabled: !canAddDialogue, title: canAddDialogue ? t('addDialogueHint') : t('dialogueLimitHint') }, t('addDialogue')),
+        h(Btn, { size: 'sm', icon: 'plus', onClick: addDialogue, disabled: !canAddDialogue || Boolean(locked), title: canAddDialogue ? t('addDialogueHint') : t('dialogueLimitHint') }, t('addDialogue')),
         h('span', { className: 'avs-hint' }, tr(t, 'dialogueCount', { n: dialogue.length, max: 20 })),
       ),
     ),
@@ -5346,6 +5875,7 @@ function ShotPanel({
       { title: t('bindingSectionTitle'), hint: t('bindingSectionHint') },
       h(AssetBindingField, {
         t,
+        locked: Boolean(locked),
         label: t('fieldCharacters'),
         ids: shot.characterIds || [],
         assetsById,
@@ -5366,6 +5896,7 @@ function ShotPanel({
       }),
       h(AssetBindingField, {
         t,
+        locked: Boolean(locked),
         label: t('fieldScene'),
         ids: shot.sceneId ? [shot.sceneId] : [],
         assetsById,
@@ -5382,6 +5913,7 @@ function ShotPanel({
       }),
       h(AssetBindingField, {
         t,
+        locked: Boolean(locked),
         label: t('fieldProps'),
         ids: shot.propIds || [],
         assetsById,
@@ -5401,6 +5933,7 @@ function ShotPanel({
       }),
       h(AssetBindingField, {
         t,
+        locked: Boolean(locked),
         label: t('fieldExtras'),
         ids: shot.extraAssetIds || [],
         assetsById,
@@ -5444,19 +5977,19 @@ function ShotPanel({
                   variant: 'ghost',
                   icon: 'check',
                   onClick: () => onPatchShot(shotId, { referenceMediaIds: allReferenceIds(shot, assetsById) }, { history: true }),
-                  disabled: referenceState.mode === 'custom' && referenceState.ids.length === referenceOptions.length,
+                  disabled: Boolean(locked) || (referenceState.mode === 'custom' && referenceState.ids.length === referenceOptions.length),
                 },
                 t('refSelectAll'),
               )
             : null,
           h(
             Btn,
-            { size: 'sm', variant: 'ghost', icon: 'undo', onClick: () => onPatchShot(shotId, { referenceMediaIds: null }, { history: true }), disabled: referenceState.mode === 'auto' || shot.referenceMediaIds === null },
+            { size: 'sm', variant: 'ghost', icon: 'undo', onClick: () => onPatchShot(shotId, { referenceMediaIds: null }, { history: true }), disabled: Boolean(locked) || referenceState.mode === 'auto' || shot.referenceMediaIds === null },
             t('refRestoreAuto'),
           ),
           h(
             Btn,
-            { size: 'sm', variant: 'ghost', icon: 'close', onClick: () => onPatchShot(shotId, { referenceMediaIds: [] }, { history: true }), disabled: referenceState.mode === 'none' },
+            { size: 'sm', variant: 'ghost', icon: 'close', onClick: () => onPatchShot(shotId, { referenceMediaIds: [] }, { history: true }), disabled: Boolean(locked) || referenceState.mode === 'none' },
             t('refUseNone'),
           ),
         ),
@@ -5472,6 +6005,7 @@ function ShotPanel({
                 h('input', {
                   type: 'checkbox',
                   checked: referenceState.ids.indexOf(option.mediaId) !== -1,
+                  disabled: Boolean(locked),
                   onChange: () => toggleReference(option.mediaId),
                 }),
                 option.url
@@ -5508,8 +6042,9 @@ function ShotPanel({
               role: 'radio',
               'aria-checked': mode === entry ? 'true' : 'false',
               className: 'avs-mode-option' + (mode === entry ? ' is-active' : ''),
+              disabled: Boolean(locked),
               onClick: () => {
-                if (mode !== entry) onPatchShot(shotId, { generationMode: entry }, { history: true });
+                if (!locked && mode !== entry) onPatchShot(shotId, { generationMode: entry }, { history: true });
               },
             },
             h('span', { className: 'avs-mode-radio', 'aria-hidden': 'true' }),
@@ -5527,7 +6062,7 @@ function ShotPanel({
     ),
     h(
       PanelSection,
-      { title: t('checkSectionTitle'), hint: t('checkSectionHint'), actions: h(Btn, { size: 'sm', variant: 'ghost', icon: 'refresh', onClick: onRecheckPreview, disabled: !onRecheckPreview || (previewForShot && previewForShot.phase === 'loading') }, t('recheck')) },
+      { title: t('checkSectionTitle'), hint: t('checkSectionHint'), actions: h(Btn, { size: 'sm', variant: 'ghost', icon: 'refresh', onClick: onRecheckPreview, disabled: !onRecheckPreview || Boolean(locked) || (previewForShot && previewForShot.phase === 'loading') }, t('recheck')) },
       previewForShot && previewForShot.phase === 'loading'
         ? h('div', { className: 'avs-check-line' }, h('span', { className: 'avs-spinner', 'aria-hidden': 'true' }), h('span', { className: 'avs-hint' }, t('validatorChecking')))
         : previewForShot && previewForShot.phase === 'error'
@@ -5535,7 +6070,7 @@ function ShotPanel({
               'div',
               { className: 'avs-form-error', role: 'alert' },
               h('div', null, h('strong', null, t('validatorCheckFailed')), h('p', null, previewForShot.error || '')),
-              h(Btn, { size: 'sm', icon: 'refresh', onClick: onRecheckPreview }, t('retry')),
+              h(Btn, { size: 'sm', icon: 'refresh', onClick: onRecheckPreview, disabled: Boolean(locked) }, t('retry')),
             )
           : null,
       validatorReady
@@ -5567,6 +6102,7 @@ function ShotPanel({
             h('div', null, h('strong', null, t('warningsTitle')), h('ul', null, panelWarnings.map((entry, warningIndex) => h('li', { key: warningIndex }, entry)))),
           )
         : null,
+      durationMode === 'auto' ? h('p', { className: 'avs-hint' }, t('generateAutoPlanHint')) : null,
       h('p', { className: 'avs-hint' }, mode === 'keyframe' ? t('generateCallsKeyframe') : t('generateCallsDirect')),
       h('p', { className: 'avs-hint' }, t('generateSaveFirstHint')),
     ),
@@ -5581,6 +6117,8 @@ function ShotPanel({
         { className: 'avs-panel-foot-hint' },
         activeJob
           ? h('span', null, tr(t, 'footerJobHint', { stage: jobStageLabel(t, activeJob) }))
+          : planBusy
+            ? h('span', null, t('planBusy'))
           : generateDisabled
             ? h('span', { className: 'avs-foot-error', title: firstIssue }, firstIssue || t('generateDisabledHint'))
             : h('span', null, activeVideo ? t('footerRegenerateHint') : t('footerGenerateHint')),
@@ -5590,7 +6128,7 @@ function ShotPanel({
         { className: 'avs-panel-foot-actions' },
         h(
           Btn,
-          { icon: 'doc', onClick: onOpenPrompt, disabled: promptBusy, title: t('openPromptHint') },
+          { icon: 'doc', onClick: onOpenPrompt, disabled: promptBusy || Boolean(locked), title: t('openPromptHint') },
           promptBusy ? h('span', { className: 'avs-btn-spinner', 'aria-hidden': 'true' }) : null,
           promptBusy ? t('promptLoading') : t('openPrompt'),
         ),
@@ -5603,7 +6141,8 @@ function ShotPanel({
             disabled: generateDisabled,
             title: generateDisabled ? firstIssue || t('generateDisabledHint') : t('generateShotHint'),
           },
-          activeVideo ? t('regenerateShot') : t('generateShot'),
+          planBusy ? h('span', { className: 'avs-btn-spinner', 'aria-hidden': 'true' }) : null,
+          planBusy ? t('planBusy') : activeVideo ? t('regenerateShot') : t('generateShot'),
         ),
       ),
     ),
@@ -5624,156 +6163,194 @@ function ShotPanel({
 }
 
 // ── client/55-player.js ──
-/* ── sequential preview ────────────────────────────────────────────────
- * Plays the active video of each shot in shot order. A shot without an
- * active video pauses the sequence with an explicit hint; nothing is faked.
+/* ── timeline player ───────────────────────────────────────────────────
+ * Inline preview player shown above the timeline whenever at least one shot
+ * has an active video. The timeline/ruler is the scrubber: this component
+ * only renders the stage, custom controls, and the <video> element, and syncs
+ * currentTime / play / pause / mute imperatively from workspace state.
+ * Workspace owns playhead, playing and muted; the component owns the media
+ * element (no native progress bar / no auto-play on mount).
  */
-function SequentialPreviewModal({ t, shots, generations, startIndex, onClose }) {
-  const count = Array.isArray(shots) ? shots.length : 0;
-  const [index, setIndex] = useState(() => clampNumber(Math.round(Number(startIndex) || 0), 0, Math.max(0, count - 1)));
-  const [ended, setEnded] = useState(false);
-  const [videoError, setVideoError] = useState('');
-
-  const current = count ? shots[clampNumber(index, 0, count - 1)] : null;
-  const generation = current ? activeGeneration(generations, current.id, 'video') : null;
-  const keyframe = current ? activeGeneration(generations, current.id, 'keyframe') : null;
-  const videoUrl = generation ? generationVideoUrl(generation) : '';
-  const generationId = generation ? generation.id : '';
-  const hasVideo = (shot) => Boolean(activeGeneration(generations, shot.id, 'video'));
+function TimelinePlayer({
+  t,
+  segments,
+  segment,
+  info,
+  video,
+  keyframe,
+  playheadSec,
+  totalDuration,
+  playing,
+  muted,
+  error,
+  locked,
+  onTogglePlay,
+  onPrev,
+  onNext,
+  onToggleMute,
+  onTimeUpdate,
+  onEnded,
+  onVideoError,
+}) {
+  const videoRef = useRef(null);
+  const shot = segment ? segment.shot : null;
+  const index = segment ? segment.index : 0;
+  const segmentStart = segment ? segment.start : 0;
+  const segmentDuration = segment ? segment.duration : 0;
+  const videoUrl = video ? generationVideoUrl(video) : '';
+  const videoId = video ? video.id : '';
+  const showVideo = Boolean(video && videoUrl);
+  const title = shot ? (shot.title || '').trim() || t('shotUntitled') : '';
+  const mode = info ? info.mode : 'fixed';
+  const videoModel = video && video.model ? video.model : '';
+  const keyframeUrl = keyframe ? generationImageUrl(keyframe) : '';
 
   useEffect(() => {
-    setVideoError('');
-  }, [index, generationId]);
+    const node = videoRef.current;
+    if (!node) return;
+    if (!videoId || !videoUrl) {
+      try {
+        if (typeof node.pause === 'function') node.pause();
+      } catch {
+        /* ignore */
+      }
+      return;
+    }
+    // Absolute offset inside the current shot's effective duration. When the
+    // media element reports a shorter duration (metadata fallback) clamp the
+    // seek target so it never lands past the end.
+    const offset = Math.max(0, Math.min(segmentDuration, playheadSec - segmentStart));
+    const mediaDuration = Number.isFinite(node.duration) && node.duration > 0 ? node.duration : null;
+    const desired = mediaDuration !== null ? Math.min(offset, Math.max(0, mediaDuration - 0.05)) : offset;
+    if (Number.isFinite(node.currentTime) && Math.abs(node.currentTime - desired) > 0.15) {
+      try {
+        node.currentTime = desired;
+      } catch {
+        /* metadata may not be ready yet; onLoadedMetadata re-syncs */
+      }
+    }
+    if ('muted' in node) node.muted = Boolean(muted);
+    if (playing) {
+      if (node.paused) {
+        try {
+          const result = node.play();
+          if (result && typeof result.catch === 'function') result.catch(() => {});
+        } catch {
+          /* ignore autoplay rejections; user can press play again */
+        }
+      }
+    } else if (!node.paused) {
+      try {
+        node.pause();
+      } catch {
+        /* ignore */
+      }
+    }
+  }, [videoId, videoUrl, segmentStart, segmentDuration, playheadSec, playing, muted]);
 
-  const jumpTo = (next) => {
-    setEnded(false);
-    setVideoError('');
-    setIndex(clampNumber(next, 0, Math.max(0, count - 1)));
-  };
-
-  const advance = () => {
-    setVideoError('');
-    if (index + 1 < count) {
-      setIndex(index + 1);
-      setEnded(false);
-    } else {
-      setEnded(true);
+  const applyLoadedMetadata = (event) => {
+    const node = event && event.currentTarget ? event.currentTarget : videoRef.current;
+    if (!node || !videoId) return;
+    const offset = Math.max(0, Math.min(segmentDuration, playheadSec - segmentStart));
+    const mediaDuration = Number.isFinite(node.duration) && node.duration > 0 ? node.duration : null;
+    const desired = mediaDuration !== null ? Math.min(offset, Math.max(0, mediaDuration - 0.05)) : offset;
+    try {
+      node.currentTime = desired;
+    } catch {
+      /* ignore */
+    }
+    if (playing) {
+      try {
+        const result = node.play();
+        if (result && typeof result.catch === 'function') result.catch(() => {});
+      } catch {
+        /* ignore */
+      }
     }
   };
 
-  const currentTitle = current ? (current.title || '').trim() || t('shotUntitled') : '';
+  if (!segment || !shot) return null;
 
   return h(
-    Modal,
-    {
-      title: t('playerTitle'),
-      subtitle: count ? tr(t, 'playerSubtitle', { n: String(index + 1).padStart(2, '0'), total: count, title: currentTitle }) : undefined,
-      size: 'wide',
-      closeLabel: t('close'),
-      onClose,
-      footer: [
+    'div',
+    { className: 'avs-tplayer' + (locked ? ' is-locked' : ''), role: 'region', 'aria-label': t('playerAria'), 'aria-busy': locked ? 'true' : undefined },
+    h(
+      'div',
+      { className: 'avs-tplayer-main' },
+      h(
+        'div',
+        { className: 'avs-tplayer-stage' + (showVideo ? '' : ' is-missing') },
+        showVideo
+          ? h('video', {
+              key: video.id,
+              ref: videoRef,
+              className: 'avs-tplayer-video',
+              src: videoUrl,
+              poster: video.posterUrl || undefined,
+              playsInline: true,
+              preload: 'metadata',
+              muted: Boolean(muted),
+              onLoadedMetadata: applyLoadedMetadata,
+              onTimeUpdate: (event) => {
+                const current = Number(event && event.currentTarget ? event.currentTarget.currentTime : 0) || 0;
+                // [start, end) belongs to this shot: an exact end timeupdate must
+                // not move the playhead onto the next (possibly video-less) shot
+                // before `ended` fires, otherwise the missing-shot effect would
+                // stop playback and select the empty shot. Keep a tiny epsilon
+                // inside this segment; `ended` advances/skips/stops cleanly.
+                const clamped = Math.min(Math.max(current, 0), Math.max(0, segmentDuration - 0.001));
+                onTimeUpdate(segmentStart + clamped, shot.id, video.id);
+              },
+              onEnded: () => onEnded(shot.id, video.id),
+              onError: () => onVideoError(video.id),
+            })
+          : keyframeUrl
+            ? h('img', { className: 'avs-tplayer-keyframe', src: keyframeUrl, alt: t('keyframePreviewLabel') })
+            : h('span', { className: 'avs-tplayer-placeholder' }, h(Glyph, { name: 'film', size: 24 })),
+        showVideo ? null : h('span', { className: 'avs-tplayer-missing-tag' }, t('playerMissingVideo')),
+        error ? h('div', { className: 'avs-tplayer-error', role: 'alert' }, h(Glyph, { name: 'warning', size: 14 }), h('span', null, error)) : null,
+      ),
+      h(
+        'div',
+        { className: 'avs-tplayer-side' },
         h(
-          'span',
-          { key: 'hint', className: 'avs-modal-foot-note' },
-          count ? tr(t, 'playerPosition', { n: String(index + 1).padStart(2, '0'), total: count }) : '',
-        ),
-        h(Btn, { key: 'restart', icon: 'refresh', onClick: () => jumpTo(0), disabled: count <= 1 && index === 0 && !ended }, t('playerRestart')),
-        h(Btn, { key: 'close', variant: 'primary', onClick: onClose }, t('close')),
-      ],
-    },
-    count
-      ? h(
           'div',
-          { className: 'avs-player' },
+          { className: 'avs-tplayer-head' },
+          h('span', { className: 'avs-tplayer-index' }, String(index + 1).padStart(2, '0')),
+          h('strong', { className: 'avs-tplayer-title', title }, title),
+          h(Badge, { tone: 'brand' }, generationModeLabel(t, shot.generationMode)),
+          h(Badge, { tone: mode === 'auto' ? 'warn' : 'idle' }, mode === 'auto' ? t('durationModeAutoShort') : t('durationModeFixedShort')),
+        ),
+        h(
+          'div',
+          { className: 'avs-tplayer-meta' },
+          videoModel ? h('span', null, videoModel) : null,
+          info && info.differs
+            ? h('span', { className: 'avs-tplayer-dur is-diff' }, tr(t, 'planActualBadge', { actual: fmtSeconds(info.actual), planned: fmtSeconds(info.planned) }))
+            : h('span', { className: 'avs-tplayer-dur' }, fmtSeconds(info ? info.effective : segmentDuration)),
+          h('span', null, t('playerTimelineLabel') + ' ' + fmtSeconds(segmentDuration)),
+        ),
+        h(
+          'div',
+          { className: 'avs-tplayer-controls' },
+          h(IconBtn, { name: 'chevronLeft', label: t('previousShot'), onClick: onPrev, disabled: index <= 0 || Boolean(locked) }),
           h(
-            'div',
-            { className: 'avs-player-stage' },
-            ended
-              ? h(
-                  'div',
-                  { className: 'avs-player-message is-done' },
-                  h('span', { className: 'avs-player-message-icon' }, h(Glyph, { name: 'check', size: 22 })),
-                  h('strong', null, t('playerEndedTitle')),
-                  h('p', { className: 'avs-hint' }, tr(t, 'playerEndedHint', { n: count })),
-                  h(Btn, { variant: 'primary', icon: 'refresh', onClick: () => jumpTo(0) }, t('playerReplay')),
-                )
-              : !generation || !videoUrl
-                ? h(
-                    'div',
-                    { className: 'avs-player-message is-missing', role: 'status' },
-                    keyframe && generationImageUrl(keyframe)
-                      ? h('img', { className: 'avs-player-keyframe', src: generationImageUrl(keyframe), alt: t('keyframePreviewLabel') })
-                      : h('span', { className: 'avs-player-message-icon' }, h(Glyph, { name: 'film', size: 24 })),
-                    h('strong', null, tr(t, 'playerMissingTitle', { n: String(index + 1).padStart(2, '0') })),
-                    h('p', { className: 'avs-hint' }, keyframe ? t('playerMissingKeyframeOnly') : t('playerMissingHint')),
-                    h(
-                      'div',
-                      { className: 'avs-player-message-actions' },
-                      h(Btn, { variant: 'primary', icon: 'chevronRight', onClick: advance }, t('playerSkipShot')),
-                      h(Btn, { icon: 'close', onClick: onClose }, t('close')),
-                    ),
-                  )
-                : h(
-                    'div',
-                    { className: 'avs-player-video-wrap' },
-                    h('video', {
-                      key: generation.id + ':' + index,
-                      className: 'avs-player-video',
-                      controls: true,
-                      autoPlay: true,
-                      playsInline: true,
-                      preload: 'metadata',
-                      src: videoUrl,
-                      poster: generation.posterUrl || undefined,
-                      onEnded: advance,
-                      onError: () => setVideoError(t('playerVideoError')),
-                    }),
-                    videoError
-                      ? h(
-                          'div',
-                          { className: 'avs-player-video-error', role: 'alert' },
-                          h(Glyph, { name: 'warning', size: 14 }),
-                          h('span', null, videoError),
-                          h(Btn, { size: 'sm', icon: 'chevronRight', onClick: advance }, t('playerSkipShot')),
-                        )
-                      : null,
-                    h(
-                      'div',
-                      { className: 'avs-player-meta' },
-                      h('span', { className: 'avs-hint' }, generation.mode === 'direct' ? t('modeDirect') : t('modeKeyframe')),
-                      generation.model ? h('span', { className: 'avs-hint' }, generation.model) : null,
-                      generation.params && generation.params.durationSec ? h('span', { className: 'avs-hint' }, generation.params.durationSec + 's') : null,
-                      generation.params && generation.params.resolution ? h('span', { className: 'avs-hint' }, generation.params.resolution) : null,
-                      h('span', { className: 'avs-hint' }, t('playerAutoAdvanceHint')),
-                    ),
-                  ),
+            Btn,
+            { variant: 'primary', size: 'sm', icon: playing ? 'pause' : 'play', onClick: onTogglePlay, disabled: Boolean(locked), title: playing ? t('playerPause') : t('playerPlay') },
+            playing ? t('playerPause') : t('playerPlay'),
           ),
+          h(IconBtn, { name: 'chevronRight', label: t('nextShot'), onClick: onNext, disabled: index >= segments.length - 1 || Boolean(locked) }),
+          h('span', { className: 'avs-tplayer-time', 'aria-live': 'off' }, fmtClock(playheadSec) + ' / ' + fmtClock(totalDuration)),
+          h('span', { className: 'avs-tplayer-spacer' }),
           h(
-            'div',
-            { className: 'avs-player-strip', role: 'tablist', 'aria-label': t('playerStripLabel') },
-            shots.map((shot, shotIndex) => {
-              const ready = hasVideo(shot);
-              const active = shotIndex === index && !ended;
-              return h(
-                'button',
-                {
-                  key: shot.id,
-                  type: 'button',
-                  role: 'tab',
-                  'aria-selected': active ? 'true' : 'false',
-                  className: 'avs-player-chip' + (active ? ' is-active' : '') + (ready ? ' is-ready' : ' is-missing'),
-                  title: ready ? t('playerChipReady') : t('playerChipMissing'),
-                  onClick: () => jumpTo(shotIndex),
-                },
-                h('span', { className: 'avs-player-chip-n' }, String(shotIndex + 1).padStart(2, '0')),
-                h('span', { className: 'avs-player-chip-title' }, (shot.title || '').trim() || t('shotUntitled')),
-                h('span', { className: 'avs-player-chip-dot', 'aria-hidden': 'true' }, ready ? h(Glyph, { name: 'check', size: 10 }) : h(Glyph, { name: 'warning', size: 10 })),
-              );
-            }),
+            Btn,
+            { size: 'sm', variant: 'ghost', icon: 'audio', onClick: onToggleMute, disabled: Boolean(locked), title: muted ? t('playerUnmute') : t('playerMute') },
+            muted ? t('playerUnmute') : t('playerMute'),
           ),
-          h('p', { className: 'avs-hint avs-player-note' }, t('playerNote')),
-        )
-      : h('div', { className: 'avs-hint' }, t('noShotsTitle')),
+        ),
+        h('p', { className: 'avs-hint avs-tplayer-hint' }, t('playerScrubHint')),
+      ),
+    ),
   );
 }
 
@@ -5783,13 +6360,13 @@ function SequentialPreviewModal({ t, shots, generations, startIndex, onClose }) 
  * auto-preview/validator, polling of /status while jobs run, undo/redo,
  * breakdown/restore/delete, and the script/storyboard composition.
  */
-function ScriptTab({ t, project, shotsCount, breakdown, onFieldChange, onBreakdown }) {
+function ScriptTab({ t, project, shotsCount, breakdown, onFieldChange, onBreakdown, locked }) {
   const script = project.script || '';
   const length = script.length;
   const tooLong = length > 12000;
   const empty = script.trim().length === 0;
-  const disabled = breakdown.busy || empty || tooLong;
-  const locked = Boolean(breakdown.busy);
+  const editLocked = Boolean(breakdown.busy) || Boolean(locked);
+  const disabled = editLocked || empty || tooLong;
   const projectDuration = clampNumber(Math.round(Number(project.defaultDurationSec) || 6), AVS_SHOT_MIN, AVS_SHOT_MAX);
   // String draft for the duration input (same pattern as the shot panel):
   // '' and intermediate values are allowed, valid integers commit, blur
@@ -5840,7 +6417,7 @@ function ScriptTab({ t, project, shotsCount, breakdown, onFieldChange, onBreakdo
         value: script,
         placeholder: t('scriptPlaceholder'),
         'aria-label': t('scriptTitle'),
-        disabled: locked,
+        disabled: editLocked,
         onChange: (event) => onFieldChange('script', event.target.value),
       }),
       tooLong
@@ -5852,7 +6429,7 @@ function ScriptTab({ t, project, shotsCount, breakdown, onFieldChange, onBreakdo
             { className: 'avs-form-error', role: 'alert' },
             h(Glyph, { name: 'warning', size: 14 }),
             h('div', null, h('strong', null, t('breakdownErrorTitle')), h('p', null, breakdown.error)),
-            h(Btn, { size: 'sm', icon: 'refresh', onClick: onBreakdown, disabled: breakdown.busy }, t('retry')),
+            h(Btn, { size: 'sm', icon: 'refresh', onClick: onBreakdown, disabled: editLocked }, t('retry')),
           )
         : null,
     ),
@@ -5865,7 +6442,7 @@ function ScriptTab({ t, project, shotsCount, breakdown, onFieldChange, onBreakdo
         { id: 'avs-script-ratio', label: t('projectAspectRatio'), hint: t('projectAspectRatioHint') },
         h(
           'select',
-          { id: 'avs-script-ratio', className: 'avs-select', value: project.aspectRatio || '16:9', disabled: locked, onChange: (event) => onFieldChange('aspectRatio', event.target.value) },
+          { id: 'avs-script-ratio', className: 'avs-select', value: project.aspectRatio || '16:9', disabled: editLocked, onChange: (event) => onFieldChange('aspectRatio', event.target.value) },
           ['16:9', '9:16', '1:1'].map((ratio) => h('option', { key: ratio, value: ratio }, ratio)),
         ),
       ),
@@ -5880,7 +6457,7 @@ function ScriptTab({ t, project, shotsCount, breakdown, onFieldChange, onBreakdo
           max: AVS_SHOT_MAX,
           step: 1,
           value: durationDraft,
-          disabled: locked,
+          disabled: editLocked,
           onFocus: () => {
             durationFocusedRef.current = true;
           },
@@ -5901,7 +6478,7 @@ function ScriptTab({ t, project, shotsCount, breakdown, onFieldChange, onBreakdo
           maxLength: 3000,
           value: project.style || '',
           placeholder: t('projectStylePlaceholder'),
-          disabled: locked,
+          disabled: editLocked,
           onChange: (event) => onFieldChange('style', event.target.value),
         }),
       ),
@@ -5938,6 +6515,25 @@ function ScriptTab({ t, project, shotsCount, breakdown, onFieldChange, onBreakdo
   );
 }
 
+/** "镜 1 → 6s，镜 2 → 5s" summary for auto-duration toasts. */
+function summarizeAutoPlan(t, plan, project) {
+  const shots = project && Array.isArray(project.shots) ? project.shots : [];
+  const parts = [];
+  for (const entry of Array.isArray(plan) ? plan : []) {
+    if (!entry) continue;
+    const index = shots.findIndex((shot) => shot.id === entry.shotId);
+    const n = index >= 0 ? index + 1 : '?';
+    const skipped = entry.skipped === 'active-job';
+    const seconds = fmtSeconds(skipped ? entry.previousDurationSec : entry.durationSec);
+    parts.push(
+      skipped
+        ? tr(t, 'autoDurationEntrySkipped', { n, seconds })
+        : tr(t, 'autoDurationEntry', { n, seconds }),
+    );
+  }
+  return parts.join(t('listSeparator'));
+}
+
 function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onProjectDeleted }) {
   const [phase, setPhase] = useState('loading');
   const [loadError, setLoadError] = useState('');
@@ -5966,7 +6562,6 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   const [restoreDialog, setRestoreDialog] = useState(null);
   const [deleteProjectDialog, setDeleteProjectDialog] = useState(null);
   const [batch, setBatch] = useState(null);
-  const [player, setPlayer] = useState(null);
   const [actionError, setActionError] = useState(null);
   const [activateBusyId, setActivateBusyId] = useState(null);
   const [statusError, setStatusError] = useState('');
@@ -5974,6 +6569,13 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   const [pxPerSec, setPxPerSec] = useState(40);
   const [menuOpen, setMenuOpen] = useState(false);
   const [leavePrompt, setLeavePrompt] = useState(null);
+  const [planning, setPlanning] = useState(null);
+  const [planWarnings, setPlanWarnings] = useState([]);
+  const [deleteVersion, setDeleteVersion] = useState(null);
+  const [playheadSec, setPlayheadSec] = useState(0);
+  const [playerPlaying, setPlayerPlaying] = useState(false);
+  const [playerMuted, setPlayerMuted] = useState(false);
+  const [playerError, setPlayerError] = useState('');
 
   const mountedRef = useRef(true);
   const projectRef = useRef(null);
@@ -5996,12 +6598,39 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   const cleanedSavePendingRef = useRef(false);
   const menuRef = useRef(null);
   const leaveResolverRef = useRef(null);
+  const planningRef = useRef(null);
+  const playheadRef = useRef(0);
+  const playingRef = useRef(false);
+  const segmentsRef = useRef([]);
+  const generationsRef = useRef({});
+  const currentSegmentRef = useRef(null);
+  const currentVideoIdRef = useRef('');
 
   const assetsById = useMemo(() => indexAssets(assets), [assets]);
   assetsByIdRef.current = assetsById;
   jobsRef.current = jobs;
   selectedShotIdRef.current = selectedShotId;
   subtabRef.current = subtab;
+
+  // M1.5: effective timeline durations (active video actual length wins over
+  // planned), plus derived player state. Memoised before any early return.
+  const timelineData = useMemo(
+    () => computeTimelineSegments(project && Array.isArray(project.shots) ? project.shots : [], generations),
+    [project, generations],
+  );
+  const segments = timelineData.segments;
+  const totalDuration = timelineData.totalDuration;
+  const playerVisible = useMemo(() => segments.some((segment) => segment.info.hasActiveVideo), [segments]);
+  const currentSegment = segmentAtTime(segments, playheadSec);
+  const currentVideo = currentSegment ? activeGeneration(generations, currentSegment.shot.id, 'video') : null;
+  const currentKeyframe = currentSegment ? activeGeneration(generations, currentSegment.shot.id, 'keyframe') : null;
+  const currentVideoId = currentVideo ? currentVideo.id : '';
+  currentSegmentRef.current = currentSegment;
+  currentVideoIdRef.current = currentVideoId;
+  playheadRef.current = playheadSec;
+  playingRef.current = playerPlaying;
+  segmentsRef.current = segments;
+  generationsRef.current = generations;
 
   const saveQueue = useMemo(
     () =>
@@ -6061,13 +6690,15 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
       const assetMap = Array.isArray(state.assets) ? indexAssets(state.assets) : null;
       let cleanedCount = 0;
       let projectToApply = nextProject;
-      if (assetMap) {
-        const cleanedShots = nextProject.shots.map((shot) => {
-          const cleaned = sanitizeShotBindings(shot, assetMap);
-          if (cleaned !== shot) cleanedCount += 1;
-          return cleaned;
-        });
-        if (cleanedCount) projectToApply = Object.assign({}, nextProject, { shots: cleanedShots });
+      const preparedShots = nextProject.shots.map((rawShot) => {
+        const withMode = normalizeShotDurationMode(rawShot);
+        if (!assetMap) return withMode;
+        const cleaned = sanitizeShotBindings(withMode, assetMap);
+        if (cleaned !== withMode) cleanedCount += 1;
+        return cleaned;
+      });
+      if (preparedShots.some((shot, index) => shot !== nextProject.shots[index])) {
+        projectToApply = Object.assign({}, nextProject, { shots: preparedShots });
       }
       cleanedSavePendingRef.current = cleanedCount > 0;
       projectRef.current = projectToApply;
@@ -6094,7 +6725,10 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
       setPromptBusy(false);
       setDeleteShot(null);
       setBatch(null);
-      setPlayer(null);
+      setPlayerPlaying(false);
+      setPlayerError('');
+      setPlanWarnings([]);
+      setDeleteVersion(null);
       setBreakdownConfirm(false);
       setRestoreDialog(null);
       if (opts.subtab) {
@@ -6177,7 +6811,9 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
       aspectRatio: current.aspectRatio || '16:9',
       style: current.style || '',
       defaultDurationSec: clampNumber(Math.round(Number(current.defaultDurationSec) || 6), AVS_SHOT_MIN, AVS_SHOT_MAX),
-      shots: current.shots || [],
+      // Always send an explicit durationMode; old shots (missing field) are
+      // persisted as 'fixed' so the server never has to guess.
+      shots: (current.shots || []).map((shot) => normalizeShotDurationMode(shot)),
     };
     const result = await api.updateProject(projectId, payload);
     if (!mountedRef.current) return;
@@ -6257,7 +6893,13 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
     setRestoreDialog(null);
     setDeleteProjectDialog(null);
     setBatch(null);
-    setPlayer(null);
+    setPlanning(null);
+    planningRef.current = null;
+    setPlanWarnings([]);
+    setDeleteVersion(null);
+    setPlayheadSec(0);
+    setPlayerPlaying(false);
+    setPlayerError('');
     setPromptModal(null);
     setPromptBusy(false);
     setActionError(null);
@@ -6343,6 +6985,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   );
 
   async function recheckPreview() {
+    if (planningRef.current) return;
     const shotId = selectedShotIdRef.current;
     if (!shotId) return;
     const saved = await ensureSaved();
@@ -6352,7 +6995,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
 
   async function openPromptPreview() {
     const shotId = selectedShotIdRef.current;
-    if (!shotId || promptBusy) return;
+    if (!shotId || promptBusy || planningRef.current) return;
     setPromptBusy(true);
     try {
       const saved = await ensureSaved();
@@ -6380,10 +7023,17 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
     setPreview(null);
   }
 
+  // True while the project/version state must not be edited: an AI breakdown
+  // or an auto-duration estimate is in flight. `planningRef` is set
+  // synchronously so guards work even before React re-renders the disabled UI.
+  function isEditLocked() {
+    return Boolean(breakdown.busy) || Boolean(planningRef.current);
+  }
+
   function updateProjectField(key, value) {
     // Script/settings editing is locked while a breakdown is running; this
     // guard is the last line of defence behind the disabled inputs.
-    if (breakdown.busy) return;
+    if (isEditLocked()) return;
     const current = projectRef.current;
     if (!current || current[key] === value) return;
     const next = Object.assign({}, current, { [key]: value });
@@ -6402,13 +7052,17 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   function commitShots(updater, options) {
+    if (isEditLocked()) return;
     const current = projectRef.current;
     if (!current) return;
     const opts = options || {};
     const before = current.shots;
     const after = typeof updater === 'function' ? updater(before) : updater;
     if (!after || after === before) return;
-    const sanitized = after.map((shot) => sanitizeShotBindings(shot, assetsByIdRef.current || {}));
+    const sanitized = after.map((shot) => normalizeShotDurationMode(sanitizeShotBindings(shot, assetsByIdRef.current || {})));
+    // Structural changes pause playback; the playhead is clamped and aligned
+    // with the selected shot by the player effects.
+    setPlayerPlaying(false);
     if (opts.history) pushUndoSnapshot(before);
     const nextProject = Object.assign({}, current, { shots: sanitized });
     projectRef.current = nextProject;
@@ -6422,13 +7076,15 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   function patchShot(shotId, patch, options) {
+    if (isEditLocked()) return;
     const current = projectRef.current;
     if (!current) return;
     const index = current.shots.findIndex((shot) => shot.id === shotId);
     if (index === -1) return;
     const before = current.shots;
     let nextShot = Object.assign({}, before[index], patch, { updatedAt: nowIso() });
-    nextShot = sanitizeShotBindings(nextShot, assetsByIdRef.current || {});
+    nextShot = normalizeShotDurationMode(sanitizeShotBindings(nextShot, assetsByIdRef.current || {}));
+    if (Object.prototype.hasOwnProperty.call(patch, 'plannedDurationSec')) setPlayerPlaying(false);
     if (options && options.history) pushUndoSnapshot(before);
     const nextShots = before.slice();
     nextShots[index] = nextShot;
@@ -6452,13 +7108,15 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   function applyHistoryShots(nextShots, nextUndo, nextRedo) {
+    if (isEditLocked()) return;
     const current = projectRef.current;
     if (!current) return;
     undoRef.current = nextUndo;
     redoRef.current = nextRedo;
     setUndoStack(nextUndo);
     setRedoStack(nextRedo);
-    const sanitized = nextShots.map((shot) => sanitizeShotBindings(shot, assetsByIdRef.current || {}));
+    const sanitized = nextShots.map((shot) => normalizeShotDurationMode(sanitizeShotBindings(shot, assetsByIdRef.current || {})));
+    setPlayerPlaying(false);
     const nextProject = Object.assign({}, current, { shots: sanitized });
     projectRef.current = nextProject;
     setProject(nextProject);
@@ -6473,6 +7131,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   function undo() {
+    if (isEditLocked()) return;
     const stack = undoRef.current;
     if (!stack.length || !projectRef.current) return;
     const previous = stack[stack.length - 1];
@@ -6482,6 +7141,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   function redo() {
+    if (isEditLocked()) return;
     const stack = redoRef.current;
     if (!stack.length || !projectRef.current) return;
     const nextShots = stack[stack.length - 1];
@@ -6492,12 +7152,20 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
 
   /* ── storyboard operations ── */
   function selectShotById(id) {
+    if (isEditLocked()) return;
     selectedShotIdRef.current = id;
     setSelectedShotId(id);
     setActionError(null);
+    // Selecting a shot (timeline card, panel prev/next) pauses playback and
+    // moves the playhead to that shot's start so selection and playhead stay
+    // in sync.
+    setPlayerPlaying(false);
+    const segment = segmentsRef.current.find((entry) => entry.shot.id === id);
+    if (segment) setPlayheadSec(segment.start);
   }
 
   function selectRelativeShot(id, delta) {
+    if (isEditLocked()) return;
     const current = projectRef.current;
     if (!current) return;
     const index = current.shots.findIndex((shot) => shot.id === id);
@@ -6506,7 +7174,112 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
     if (target) selectShotById(target.id);
   }
 
+  /* ── timeline player controls ── */
+  function stepPlayerShot(delta) {
+    if (planningRef.current) return;
+    const list = segmentsRef.current;
+    if (!list.length) return;
+    const at = segmentAtTime(list, playheadRef.current);
+    const index = at ? at.index : 0;
+    const targetIndex = Math.min(list.length - 1, Math.max(0, index + delta));
+    const target = list[targetIndex];
+    if (target) selectShotById(target.shot.id);
+  }
+
+  function handleTogglePlay() {
+    if (planningRef.current) return;
+    if (playingRef.current) {
+      setPlayerPlaying(false);
+      return;
+    }
+    const list = segmentsRef.current;
+    const gens = generationsRef.current;
+    const from = playheadRef.current;
+    // Play from the current playhead. If the current segment has no active
+    // video, jump to the next shot that has one; if the playhead is at/after
+    // the last video, restart from the first playable segment.
+    let hit = nextPlayableSegment(list, gens, from);
+    if (!hit) hit = nextPlayableSegment(list, gens, -1e-6);
+    if (!hit) return;
+    const targetTime = hit.segment.start + hit.offset;
+    if (Math.abs(targetTime - from) > 0.02) setPlayheadSec(targetTime);
+    if (selectedShotIdRef.current !== hit.segment.shot.id) {
+      selectedShotIdRef.current = hit.segment.shot.id;
+      setSelectedShotId(hit.segment.shot.id);
+    }
+    setPlayerError('');
+    setPlayerPlaying(true);
+  }
+
+  function handlePlayerTime(absTime, shotId, videoId) {
+    if (!playingRef.current) return;
+    // Ignore stale timeupdate events fired by a previous shot's media element
+    // after the playhead already moved to another shot.
+    if (shotId && currentSegmentRef.current && currentSegmentRef.current.shot.id !== shotId) return;
+    if (videoId && currentVideoIdRef.current !== videoId) return;
+    const list = segmentsRef.current;
+    const total = list.length ? list[list.length - 1].end : 0;
+    const next = Math.min(Math.max(Number(absTime) || 0, 0), total);
+    setPlayheadSec(next);
+  }
+
+  function handleVideoEnded(shotId, videoId) {
+    if (planningRef.current) return;
+    const list = segmentsRef.current;
+    const gens = generationsRef.current;
+    const at = segmentAtTime(list, playheadRef.current);
+    if (!at) {
+      setPlayerPlaying(false);
+      return;
+    }
+    if (shotId && at.shot.id !== shotId) return;
+    if (videoId && currentVideoIdRef.current !== videoId) return;
+    // Continuously play the next shot that has an active video, skipping
+    // shots without one. After the last video, stop at its end.
+    const next = nextPlayableSegment(list, gens, at.end + 1e-6);
+    if (next) {
+      const targetTime = next.segment.start + next.offset;
+      setPlayheadSec(targetTime);
+      selectedShotIdRef.current = next.segment.shot.id;
+      setSelectedShotId(next.segment.shot.id);
+      setPlayerPlaying(true);
+      return;
+    }
+    setPlayheadSec(Math.max(0, at.end - 0.01));
+    setPlayerPlaying(false);
+  }
+
+  function handleScrub(sec) {
+    if (planningRef.current) return;
+    const list = segmentsRef.current;
+    if (!list.length) return;
+    const total = list[list.length - 1].end;
+    const target = Math.min(Math.max(Number(sec) || 0, 0), total);
+    // Dragging pauses playback and synchronises the selected shot with the
+    // playhead so the right panel follows.
+    setPlayerPlaying(false);
+    setPlayheadSec(target);
+    const segment = segmentAtTime(list, target);
+    if (segment && selectedShotIdRef.current !== segment.shot.id) {
+      selectedShotIdRef.current = segment.shot.id;
+      setSelectedShotId(segment.shot.id);
+    }
+  }
+
+  function handleToggleMute() {
+    if (planningRef.current) return;
+    setPlayerMuted((value) => !value);
+  }
+
+  function handlePlayerError(videoId) {
+    if (videoId && currentVideoIdRef.current && currentVideoIdRef.current !== videoId) return;
+    setPlayerPlaying(false);
+    setPlayerError(t('playerVideoError'));
+  }
+
   function changeSubtab(next) {
+    if (isEditLocked()) return;
+    if (next !== 'storyboard') setPlayerPlaying(false);
     subtabRef.current = next;
     setSubtabState(next);
     setMenuOpen(false);
@@ -6517,6 +7290,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   function addShot() {
+    if (isEditLocked()) return;
     const current = projectRef.current;
     if (!current) return;
     const shot = newShot(current.defaultDurationSec || 6);
@@ -6533,6 +7307,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   function duplicateSelectedShot() {
+    if (isEditLocked()) return;
     const current = projectRef.current;
     if (!current) return;
     const selected = selectedShotIdRef.current;
@@ -6550,6 +7325,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   function splitSelectedShot() {
+    if (isEditLocked()) return;
     const current = projectRef.current;
     if (!current) return;
     const selected = selectedShotIdRef.current;
@@ -6567,6 +7343,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   function requestDeleteShot() {
+    if (isEditLocked()) return;
     const current = projectRef.current;
     if (!current) return;
     const selected = selectedShotIdRef.current;
@@ -6582,6 +7359,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   function confirmDeleteShot() {
+    if (isEditLocked()) return;
     const target = deleteShot;
     if (!target) return;
     const current = projectRef.current;
@@ -6602,11 +7380,15 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   function resizeShot(shotId, duration) {
+    if (isEditLocked()) return;
     const nextDuration = clampNumber(Math.round(Number(duration) || 1), AVS_SHOT_MIN, AVS_SHOT_MAX);
     const current = projectRef.current;
     if (!current) return;
     const shot = current.shots.find((entry) => entry.id === shotId);
     if (!shot || shot.plannedDurationSec === nextDuration) return;
+    // Only fixed-duration shots without an active video may be resized; the
+    // timeline handle is already disabled/explained, this is defence in depth.
+    if (!canResizeShot(shot, generationsRef.current)) return;
     commitShots(
       (shots) => shots.map((entry) => (entry.id === shotId ? Object.assign({}, entry, { plannedDurationSec: nextDuration, updatedAt: nowIso() }) : entry)),
       { history: true },
@@ -6614,20 +7396,113 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   function reorderShots(fromIndex, overIndex, side) {
+    if (isEditLocked()) return;
     commitShots((shots) => reorderByDrop(shots, fromIndex, overIndex, side), { history: true });
   }
 
   /* ── generation ── */
-  function openBatch(mode) {
-    const current = projectRef.current;
-    if (!current || !current.shots.length) return;
-    if (mode === 'all') {
-      setBatch({ mode: 'all', targetIds: current.shots.map((shot) => shot.id), busy: false, error: '' });
+  function beginPlanning(kind) {
+    planningRef.current = kind;
+    setPlanning(kind);
+    // Planning is a brief locked state: pause view-only playback and close the
+    // project menu so selection/playhead cannot drift while the plan is in
+    // flight. Edit interactions are blocked by the `locked` props/guards.
+    setPlayerPlaying(false);
+    setMenuOpen(false);
+  }
+
+  function endPlanning() {
+    planningRef.current = null;
+    if (mountedRef.current) setPlanning(null);
+  }
+
+  function applyPlanResult(result) {
+    if (!mountedRef.current) return [];
+    const nextProject = result && result.project;
+    if (!nextProject || !Array.isArray(nextProject.shots)) throw new Error('Project state is missing project data');
+    // Plan returns a full ProjectState plus plan/warnings: merge it like any
+    // other full state (new revision, updated shots, stale generations), then
+    // surface the plan-specific extras.
+    applyFullState(result, { subtab: subtabRef.current });
+    const plan = Array.isArray(result.plan) ? result.plan : [];
+    const warnings = Array.isArray(result.warnings) ? result.warnings : [];
+    setPlanWarnings(warnings);
+    return plan;
+  }
+
+  function announcePlan(plan) {
+    const list = summarizeAutoPlan(t, plan, projectRef.current);
+    if (list) showToast(tr(t, 'autoDurationToast', { list }));
+  }
+
+  function handlePlanFailure(error, shotId) {
+    if (!mountedRef.current) return;
+    const message = formatApiError(error);
+    if (isConflictError(error)) {
+      // The plan ran against a stale revision (e.g. another tab changed the
+      // project). Local edits were flushed before planning, so reloading is
+      // safe; the user can retry or switch the shot to fixed.
+      showToast(t('planConflictReloaded'), 'error');
+      void reloadProject();
       return;
     }
-    const selected = selectedShotIdRef.current;
-    if (!selected || !current.shots.some((shot) => shot.id === selected)) return;
-    setBatch({ mode: 'selected', targetIds: [selected], busy: false, error: '' });
+    if (shotId) setActionError({ shotId, message });
+    showToast(tr(t, 'planFailed', { message }), 'error');
+  }
+
+  async function openBatch(mode) {
+    if (planningRef.current || batch || breakdown.busy) return;
+    const current = projectRef.current;
+    if (!current || !current.shots.length) return;
+    let targetIds;
+    if (mode === 'all') {
+      targetIds = current.shots.map((shot) => shot.id);
+    } else {
+      const selected = selectedShotIdRef.current;
+      if (!selected || !current.shots.some((shot) => shot.id === selected)) return;
+      targetIds = [selected];
+    }
+    const autoTargets = targetIds.filter((id) => {
+      const shot = current.shots.find((entry) => entry.id === id);
+      return shot && shotDurationMode(shot) === 'auto';
+    });
+    if (!autoTargets.length) {
+      // Fixed-only batch: no estimate call and no pre-flush; the confirmation
+      // opens directly (it flushes when the user confirms).
+      setBatch({ mode, targetIds, busy: false, error: '' });
+      return;
+    }
+    // Batch = estimate first, confirm second. Flush pending edits so the plan
+    // runs on the current revision, then open the confirmation with the
+    // updated durations/modes.
+    setActionError(null);
+    beginPlanning(mode);
+    try {
+      const saved = await ensureSaved();
+      if (!mountedRef.current) return;
+      if (!saved.ok) {
+        setActionError({ shotId: selectedShotIdRef.current, message: saved.error });
+        return;
+      }
+      let result;
+      try {
+        result = await api.planDurations(projectId, targetIds);
+      } catch (error) {
+        if (mountedRef.current) handlePlanFailure(error, selectedShotIdRef.current);
+        return;
+      }
+      if (!mountedRef.current) return;
+      const plan = applyPlanResult(result);
+      announcePlan(plan);
+      const updated = projectRef.current;
+      const validIds = targetIds.filter((id) => updated && updated.shots.some((shot) => shot.id === id));
+      if (!validIds.length) return;
+      setBatch({ mode, targetIds: validIds, busy: false, error: '' });
+    } catch (error) {
+      if (mountedRef.current) handlePlanFailure(error, selectedShotIdRef.current);
+    } finally {
+      endPlanning();
+    }
   }
 
   async function confirmBatch() {
@@ -6655,32 +7530,201 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   async function generateShot() {
+    if (planningRef.current || breakdown.busy) return;
     const current = projectRef.current;
     const shotId = selectedShotIdRef.current;
     if (!current || !shotId) return;
     if (activeJobForShot(jobsRef.current, shotId)) return;
+    const shot = current.shots.find((entry) => entry.id === shotId);
+    if (!shot) return;
+    const auto = shotDurationMode(shot) === 'auto';
     setActionError(null);
-    const saved = await ensureSaved();
-    if (!saved.ok) {
-      setActionError({ shotId, message: saved.error });
+
+    const createTask = async () => {
+      try {
+        const result = await api.createGenerations(projectId, [shotId]);
+        if (!mountedRef.current) return;
+        const incoming = result && Array.isArray(result.jobs) ? result.jobs : [];
+        setJobs((previous) => mergeJobs(previous, incoming));
+        if (!incoming.length) void refreshStatusRef.current();
+      } catch (error) {
+        if (!mountedRef.current) return;
+        const message = formatApiError(error);
+        setActionError({ shotId, message });
+        showToast(tr(t, 'generateFailed', { message }), 'error');
+      }
+    };
+
+    if (!auto) {
+      // Fixed single generation has no duration estimate: keep the M1 flow
+      // (flush, then create) without entering the planning lock.
+      const saved = await ensureSaved();
+      if (!mountedRef.current) return;
+      if (!saved.ok) {
+        setActionError({ shotId, message: saved.error });
+        return;
+      }
+      await createTask();
       return;
     }
+
+    // Auto shots are re-estimated right before the task is created; a failed
+    // estimate aborts generation without creating any job. All edit
+    // interactions are locked while planning so the full-state merge below can
+    // never overwrite edits made in flight.
+    beginPlanning('shot');
     try {
-      const result = await api.createGenerations(projectId, [shotId]);
+      const saved = await ensureSaved();
       if (!mountedRef.current) return;
-      const incoming = result && Array.isArray(result.jobs) ? result.jobs : [];
-      setJobs((previous) => mergeJobs(previous, incoming));
-      if (!incoming.length) void refreshStatusRef.current();
+      if (!saved.ok) {
+        setActionError({ shotId, message: saved.error });
+        return;
+      }
+      let planResult;
+      try {
+        planResult = await api.planDurations(projectId, [shotId]);
+      } catch (error) {
+        if (mountedRef.current) handlePlanFailure(error, shotId);
+        return;
+      }
+      if (!mountedRef.current) return;
+      const plan = applyPlanResult(planResult);
+      announcePlan(plan);
+      await createTask();
+    } finally {
+      endPlanning();
+    }
+  }
+
+  async function reestimateShot() {
+    if (planningRef.current || breakdown.busy) return;
+    const shotId = selectedShotIdRef.current;
+    const current = projectRef.current;
+    if (!shotId || !current) return;
+    const shot = current.shots.find((entry) => entry.id === shotId);
+    if (!shot || shotDurationMode(shot) !== 'auto') return;
+    if (activeJobForShot(jobsRef.current, shotId)) {
+      showToast(t('reestimateBlockedActiveJob'), 'error');
+      return;
+    }
+    setActionError(null);
+    beginPlanning('reestimate');
+    try {
+      const saved = await ensureSaved();
+      if (!mountedRef.current) return;
+      if (!saved.ok) {
+        setActionError({ shotId, message: saved.error });
+        return;
+      }
+      let result;
+      try {
+        result = await api.planDurations(projectId, [shotId]);
+      } catch (error) {
+        if (mountedRef.current) handlePlanFailure(error, shotId);
+        return;
+      }
+      if (!mountedRef.current) return;
+      const plan = applyPlanResult(result);
+      announcePlan(plan);
+    } finally {
+      endPlanning();
+    }
+  }
+
+  /* ── version deletion ── */
+  function requestDeleteGeneration(generation) {
+    if (!generation || deleteVersion || isEditLocked()) return;
+    const current = projectRef.current;
+    if (!current) return;
+    const shotId = generation.shotId || selectedShotIdRef.current;
+    if (!shotId) return;
+    const shot = current.shots.find((entry) => entry.id === shotId);
+    if (!shot) return;
+    const gens = shotGenerations(generations, shotId);
+    const sameKind = gens.filter((entry) => entry.kind === generation.kind);
+    const videos = gens.filter((entry) => entry.kind === 'video');
+    setDeleteVersion({
+      generation,
+      shotId,
+      shotIndex: current.shots.findIndex((entry) => entry.id === shotId),
+      shotTitle: (shot.title || '').trim() || t('shotUntitled'),
+      wasActive: Boolean(generation.active),
+      lastOfKind: sameKind.length <= 1,
+      lastVideoForShot: generation.kind === 'video' && videos.length <= 1,
+      busy: false,
+      error: '',
+    });
+  }
+
+  async function confirmDeleteVersion() {
+    if (isEditLocked()) return;
+    const dialog = deleteVersion;
+    if (!dialog || dialog.busy) return;
+    const { generation, shotId } = dialog;
+    const beforeSegments = segmentsRef.current;
+    const beforePlayhead = playheadRef.current;
+    const beforeSeg = segmentAtTime(beforeSegments, beforePlayhead);
+    const affected = Boolean(beforeSeg && beforeSeg.shot.id === shotId);
+    const playheadShotId = beforeSeg ? beforeSeg.shot.id : null;
+    // Removing an active video changes effective timeline durations; pause and
+    // re-anchor the playhead inside the shot that was at the playhead (even if
+    // the deleted video belonged to another shot). Deleting any version of the
+    // playhead shot also pauses it.
+    const handlePlayer = affected || (generation.kind === 'video' && Boolean(generation.active));
+    const offset = beforeSeg ? Math.max(0, beforePlayhead - beforeSeg.start) : 0;
+    if (handlePlayer) setPlayerPlaying(false);
+    setDeleteVersion(Object.assign({}, dialog, { busy: true, error: '' }));
+    try {
+      const result = await api.deleteGeneration(projectId, shotId, generation.id);
+      if (!mountedRef.current) return;
+      let nextGenerations = generationsRef.current;
+      if (result && result.generations && typeof result.generations === 'object') {
+        nextGenerations = result.generations;
+        setGenerations(nextGenerations);
+      }
+      if (result && Array.isArray(result.jobs)) setJobs(result.jobs);
+      if (result && result.backup !== undefined) setBackup(result.backup || null);
+      // Delete does not bump the project revision; merge the returned
+      // projectRevision when it is safe (no unsaved local edits in flight).
+      if (result && Number.isFinite(result.projectRevision) && !saveQueue.isDirty() && !saveQueue.isSaving()) {
+        const serverRevision = Number(result.projectRevision);
+        if (serverRevision > baseRevisionRef.current) {
+          baseRevisionRef.current = serverRevision;
+          const latest = projectRef.current;
+          if (latest && latest.revision !== serverRevision) {
+            const nextProject = Object.assign({}, latest, { revision: serverRevision });
+            projectRef.current = nextProject;
+            setProject(nextProject);
+          }
+        }
+      }
+      setDeleteVersion(null);
+      showToast(t('versionDeletedToast'));
+      if (handlePlayer && playheadShotId) {
+        // The active version changed (or disappeared): keep the playhead near
+        // the same offset inside the shot if possible, otherwise restart at
+        // the shot start. The player effect reloads the new active video.
+        setPlayerPlaying(false);
+        const shotsNow = projectRef.current && Array.isArray(projectRef.current.shots) ? projectRef.current.shots : [];
+        const nextSegments = computeTimelineSegments(shotsNow, nextGenerations).segments;
+        const nextSeg = nextSegments.find((entry) => entry.shot.id === playheadShotId);
+        if (nextSeg) setPlayheadSec(nextSeg.start + Math.min(offset, Math.max(0, nextSeg.duration - 0.01)));
+        else setPlayheadSec(0);
+        if (nextSeg && selectedShotIdRef.current !== playheadShotId) {
+          selectedShotIdRef.current = playheadShotId;
+          setSelectedShotId(playheadShotId);
+        }
+      }
     } catch (error) {
       if (!mountedRef.current) return;
       const message = formatApiError(error);
-      setActionError({ shotId, message });
-      showToast(tr(t, 'generateFailed', { message }), 'error');
+      setDeleteVersion(Object.assign({}, dialog, { busy: false, error: message }));
+      showToast(tr(t, 'deleteVersionFailed', { message }), 'error');
     }
   }
 
   async function cancelJob(job) {
-    if (!job) return;
+    if (!job || isEditLocked()) return;
     try {
       const result = await api.cancelJob(job.id);
       if (!mountedRef.current) return;
@@ -6694,7 +7738,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   async function retryJob(job) {
-    if (!job) return;
+    if (!job || isEditLocked()) return;
     setActionError(null);
     try {
       const result = await api.retryJob(job.id);
@@ -6712,9 +7756,20 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   async function activateGeneration(generation) {
-    if (!generation || activateBusyId) return;
+    if (!generation || activateBusyId || isEditLocked()) return;
     const shotId = generation.shotId || selectedShotIdRef.current;
     if (!shotId) return;
+    const beforeSeg = segmentAtTime(segmentsRef.current, playheadRef.current);
+    const affected = Boolean(beforeSeg && beforeSeg.shot.id === shotId);
+    const playheadShotId = beforeSeg ? beforeSeg.shot.id : null;
+    const offset = beforeSeg ? Math.max(0, playheadRef.current - beforeSeg.start) : 0;
+    // Switching the current version of the shot at the playhead pauses the
+    // player; after the refresh it resumes from the same offset (clamped).
+    // Activating any video can also change the timeline layout (a different
+    // active video means a different effective duration), so pause and
+    // re-anchor the playhead in the shot it was on.
+    const handlePlayer = affected || generation.kind === 'video';
+    if (handlePlayer) setPlayerPlaying(false);
     setActivateBusyId(generation.id);
     setActionError(null);
     try {
@@ -6725,9 +7780,26 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
       }
       const result = await api.activateGeneration(projectId, shotId, generation.id, generation.kind);
       if (!mountedRef.current) return;
-      if (result && result.generations && typeof result.generations === 'object') setGenerations(result.generations);
+      let nextGenerations = generationsRef.current;
+      if (result && result.generations && typeof result.generations === 'object') {
+        nextGenerations = result.generations;
+        setGenerations(nextGenerations);
+      }
       if (result && Array.isArray(result.jobs)) setJobs(result.jobs);
+      if (result && result.backup !== undefined) setBackup(result.backup || null);
       if (!result || !result.generations) void refreshStatusRef.current();
+      if (handlePlayer && playheadShotId) {
+        const shotsNow = projectRef.current && Array.isArray(projectRef.current.shots) ? projectRef.current.shots : [];
+        const nextSegments = computeTimelineSegments(shotsNow, nextGenerations).segments;
+        const nextSeg = nextSegments.find((entry) => entry.shot.id === playheadShotId);
+        if (nextSeg) {
+          setPlayheadSec(nextSeg.start + Math.min(offset, Math.max(0, nextSeg.duration - 0.01)));
+          if (selectedShotIdRef.current !== playheadShotId) {
+            selectedShotIdRef.current = playheadShotId;
+            setSelectedShotId(playheadShotId);
+          }
+        }
+      }
       showToast(t('versionActivatedToast'));
     } catch (error) {
       if (!mountedRef.current) return;
@@ -6741,7 +7813,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
 
   /* ── breakdown / restore / delete ── */
   async function runBreakdown() {
-    if (breakdown.busy) return;
+    if (breakdown.busy || planningRef.current) return;
     setBreakdown({ busy: true, error: '' });
     setBreakdownConfirm(false);
     const saved = await ensureSaved();
@@ -6765,7 +7837,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   function requestBreakdown() {
-    if (breakdown.busy) return;
+    if (breakdown.busy || planningRef.current) return;
     const current = projectRef.current;
     if (!current) return;
     const script = (current.script || '').trim();
@@ -6785,12 +7857,12 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   function openRestoreDialog() {
-    if (!backup || !backup.available) return;
+    if (!backup || !backup.available || isEditLocked()) return;
     setRestoreDialog({ busy: false, error: '' });
   }
 
   async function confirmRestore() {
-    if (!restoreDialog || restoreDialog.busy) return;
+    if (!restoreDialog || restoreDialog.busy || isEditLocked()) return;
     setRestoreDialog({ busy: true, error: '' });
     const saved = await ensureSaved();
     if (!saved.ok) {
@@ -6810,7 +7882,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   async function confirmDeleteProject() {
-    if (!deleteProjectDialog || deleteProjectDialog.busy) return;
+    if (!deleteProjectDialog || deleteProjectDialog.busy || isEditLocked()) return;
     setDeleteProjectDialog({ busy: true, error: '' });
     saveQueue.reset();
     try {
@@ -6884,6 +7956,68 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   useEffect(() => {
     setActionError(null);
   }, [selectedShotId]);
+
+  // Clamp the playhead whenever the effective timeline duration changes.
+  useEffect(() => {
+    setPlayheadSec((previous) => {
+      const clamped = Math.min(Math.max(previous, 0), Math.max(0, totalDuration));
+      return Math.abs(clamped - previous) < 0.0005 ? previous : clamped;
+    });
+  }, [totalDuration]);
+
+  // While paused, keep the playhead at the selected shot's start (selection ↔
+  // playhead sync for clicks, undo/redo, plan/restore and deletions).
+  useEffect(() => {
+    if (playerPlaying) return;
+    if (!selectedShotId) return;
+    const segment = segments.find((entry) => entry.shot.id === selectedShotId);
+    if (!segment) return;
+    const at = segmentAtTime(segments, playheadSec);
+    if (!at || at.shot.id !== selectedShotId) setPlayheadSec(segment.start);
+  }, [selectedShotId, playerPlaying, segments, playheadSec]);
+
+  // While playing, selection follows the playhead.
+  useEffect(() => {
+    if (!playerPlaying) return;
+    const segment = segmentAtTime(segments, playheadSec);
+    if (!segment) return;
+    if (selectedShotIdRef.current !== segment.shot.id) {
+      selectedShotIdRef.current = segment.shot.id;
+      setSelectedShotId(segment.shot.id);
+    }
+  }, [playerPlaying, playheadSec, segments]);
+
+  // If the segment at the playhead loses its active video while playing
+  // (version deleted, structure change, etc.), skip to the next playable shot
+  // or stop when none remains.
+  useEffect(() => {
+    if (!playerPlaying) return;
+    const segment = segmentAtTime(segments, playheadSec);
+    if (!segment) {
+      setPlayerPlaying(false);
+      return;
+    }
+    if (segment.info.hasActiveVideo) return;
+    const next = nextPlayableSegment(segments, generations, segment.end + 1e-6);
+    if (next) {
+      const targetTime = next.segment.start + next.offset;
+      setPlayheadSec(targetTime);
+      selectedShotIdRef.current = next.segment.shot.id;
+      setSelectedShotId(next.segment.shot.id);
+    } else {
+      setPlayerPlaying(false);
+    }
+  }, [playerPlaying, playheadSec, segments, generations]);
+
+  // The player (and playhead) only exists while at least one active video exists.
+  useEffect(() => {
+    if (!playerVisible && playerPlaying) setPlayerPlaying(false);
+  }, [playerVisible, playerPlaying]);
+
+  // Clear a previous media error when the player switches to another video.
+  useEffect(() => {
+    setPlayerError('');
+  }, [currentVideoId]);
 
   const hasActiveJobs = jobs.some((job) => isActiveJob(job));
 
@@ -6964,10 +8098,13 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   const shots = project.shots;
   const selectedIndex = shots.findIndex((shot) => shot.id === selectedShotId);
   const selectedShot = selectedIndex !== -1 ? shots[selectedIndex] : null;
-  const totalDuration = shots.reduce((sum, shot) => sum + (Number(shot.plannedDurationSec) || 0), 0);
   const backupAvailable = Boolean(backup && backup.available);
   const selectedActionError = actionError && actionError.shotId === selectedShotId ? actionError.message : '';
   const promptShotIndex = promptModal ? shots.findIndex((shot) => shot.id === promptModal.shotId) : -1;
+  // Auto-duration estimation locks all edit interactions (the plan response is
+  // merged as a full ProjectState, so in-flight edits could otherwise be lost).
+  const planBusy = Boolean(planning);
+  const editingLocked = planBusy || breakdown.busy;
 
   return h(
     'div',
@@ -6988,7 +8125,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
             maxLength: 120,
             placeholder: t('projectUntitled'),
             'aria-label': t('projectTitle'),
-            disabled: breakdown.busy,
+            disabled: editingLocked,
             onChange: (event) => updateProjectField('title', event.target.value),
             onBlur: () => {
               const current = projectRef.current;
@@ -7005,7 +8142,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
         h(
           'div',
           { className: 'avs-projecthead-actions' },
-          h('span', { className: 'avs-project-meta' }, tr(t, 'projectMeta', { shots: shots.length, seconds: totalDuration, ratio: project.aspectRatio || '16:9' })),
+          h('span', { className: 'avs-project-meta' }, tr(t, 'projectMeta', { shots: shots.length, seconds: fmtSeconds(totalDuration), ratio: project.aspectRatio || '16:9' })),
           h(
             'div',
             { className: 'avs-menu-wrap', ref: menuRef },
@@ -7017,9 +8154,11 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
                 'aria-label': t('projectMenu'),
                 'aria-haspopup': 'menu',
                 'aria-expanded': menuOpen ? 'true' : 'false',
-                disabled: breakdown.busy,
+                disabled: editingLocked,
                 title: t('projectMenu'),
-                onClick: () => setMenuOpen((value) => !value),
+                onClick: () => {
+                  if (!editingLocked) setMenuOpen((value) => !value);
+                },
               },
               h(Glyph, { name: 'dots', size: 15 }),
             ),
@@ -7080,7 +8219,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
               role: 'tab',
               'aria-selected': subtab === entry.id ? 'true' : 'false',
               className: 'avs-subtab' + (subtab === entry.id ? ' is-active' : ''),
-              disabled: breakdown.busy,
+              disabled: editingLocked,
               onClick: () => changeSubtab(entry.id),
             },
             h(Glyph, { name: entry.icon, size: 14 }),
@@ -7156,6 +8295,36 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
           ),
         )
       : null,
+    planWarnings.length
+      ? h(
+          'div',
+          { className: 'avs-warningbox avs-banner', role: 'status' },
+          h(
+            'div',
+            { className: 'avs-warning-body' },
+            h(
+              'div',
+              { className: 'avs-warning-head' },
+              h('strong', null, tr(t, 'planWarningsTitle', { n: planWarnings.length })),
+              h(Btn, { size: 'sm', variant: 'ghost', icon: 'close', onClick: () => setPlanWarnings([]) }, t('dismiss')),
+            ),
+            h('ul', null, planWarnings.map((entry, index) => h('li', { key: index }, entry))),
+          ),
+        )
+      : null,
+    planBusy
+      ? h(
+          'div',
+          { className: 'avs-planbusy avs-banner', role: 'status', 'aria-live': 'polite' },
+          h('span', { className: 'avs-spinner', 'aria-hidden': 'true' }),
+          h(
+            'div',
+            { className: 'avs-banner-copy' },
+            h('strong', null, t('planBusy')),
+            h('p', { className: 'avs-hint' }, t('planLockHint')),
+          ),
+        )
+      : null,
     h(
       'div',
       { className: 'avs-workspace-body' },
@@ -7168,6 +8337,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
               project,
               shotsCount: shots.length,
               breakdown,
+              locked: planBusy,
               onFieldChange: updateProjectField,
               onBreakdown: requestBreakdown,
             }),
@@ -7192,12 +8362,36 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
                 onDelete: requestDeleteShot,
                 onUndo: undo,
                 onRedo: redo,
-                onGenerateSelected: () => openBatch('selected'),
-                onGenerateAll: () => openBatch('all'),
-                onPreview: () => setPlayer({ startIndex: selectedIndex >= 0 ? selectedIndex : 0 }),
+                onGenerateSelected: () => void openBatch('selected'),
+                onGenerateAll: () => void openBatch('all'),
                 pxPerSec,
                 onZoom: (value) => setPxPerSec(clampNumber(Math.round(value), 24, 80)),
+                planning: Boolean(planning),
+                planningMode: planning === 'selected' || planning === 'all' ? planning : null,
               }),
+              playerVisible
+                ? h(TimelinePlayer, {
+                    t,
+                    segments,
+                    segment: currentSegment,
+                    info: currentSegment ? currentSegment.info : null,
+                    video: currentVideo,
+                    keyframe: currentKeyframe,
+                    playheadSec,
+                    totalDuration,
+                    playing: playerPlaying,
+                    muted: playerMuted,
+                    error: playerError,
+                    locked: planBusy,
+                    onTogglePlay: handleTogglePlay,
+                    onPrev: () => stepPlayerShot(-1),
+                    onNext: () => stepPlayerShot(1),
+                    onToggleMute: handleToggleMute,
+                    onTimeUpdate: handlePlayerTime,
+                    onEnded: handleVideoEnded,
+                    onVideoError: handlePlayerError,
+                  })
+                : null,
               shots.length
                 ? h(Timeline, {
                     t,
@@ -7207,6 +8401,10 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
                     jobs,
                     selectedShotId,
                     pxPerSec,
+                    playheadSec,
+                    showPlayhead: playerVisible,
+                    locked: planBusy,
+                    onScrub: handleScrub,
                     onSelect: selectShotById,
                     onReorder: reorderShots,
                     onResize: resizeShot,
@@ -7249,6 +8447,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
                     promptBusy,
                     onGenerateShot: () => void generateShot(),
                     generateError: '',
+                    locked: editingLocked,
                     onCancelJob: (job) => void cancelJob(job),
                     onRetryJob: (job) => void retryJob(job),
                     onActivate: (generation) => void activateGeneration(generation),
@@ -7256,6 +8455,10 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
                     actionError: selectedActionError,
                     onCreateDraftAsset: createDraftAsset,
                     onRecheckPreview: () => void recheckPreview(),
+                    onReestimate: () => void reestimateShot(),
+                    reestimating: planning === 'reestimate',
+                    planBusy: Boolean(planning),
+                    onDeleteVersion: requestDeleteGeneration,
                   })
                 : h(EmptyState, { icon: 'film', title: t('selectShotTitle'), hint: t('selectShotHint') }),
             ),
@@ -7361,13 +8564,41 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
           onClose: () => setPromptModal(null),
         })
       : null,
-    player
-      ? h(SequentialPreviewModal, {
-          t,
-          shots,
-          generations,
-          startIndex: player.startIndex,
-          onClose: () => setPlayer(null),
+    deleteVersion
+      ? h(ConfirmDialog, {
+          title: t('deleteVersionTitle'),
+          danger: true,
+          busy: deleteVersion.busy,
+          error: deleteVersion.error,
+          confirmLabel: deleteVersion.busy ? t('deleteVersionDeleting') : t('deleteVersionConfirm'),
+          cancelLabel: t('cancel'),
+          closeLabel: t('close'),
+          onCancel: () => {
+            if (!deleteVersion.busy) setDeleteVersion(null);
+          },
+          onConfirm: () => void confirmDeleteVersion(),
+          message: [
+            h(
+              'p',
+              { key: 'a' },
+              tr(t, 'deleteVersionMessage', {
+                kind: deleteVersion.generation.kind === 'video' ? t('versionKindVideo') : t('versionKindKeyframe'),
+                time: fmtDateTime(deleteVersion.generation.createdAt),
+              }),
+            ),
+            deleteVersion.wasActive
+              ? h(
+                  'p',
+                  { key: 'b', className: 'avs-hint avs-field-error' },
+                  deleteVersion.lastOfKind
+                    ? tr(t, 'deleteVersionActiveLastNote', {
+                        kind: deleteVersion.generation.kind === 'video' ? t('versionKindVideo') : t('versionKindKeyframe'),
+                      })
+                    : t('deleteVersionActiveNote'),
+                )
+              : null,
+            deleteVersion.lastVideoForShot ? h('p', { key: 'c', className: 'avs-hint avs-field-error' }, t('deleteVersionLastVideoNote')) : null,
+          ],
         })
       : null,
     leavePrompt
@@ -9488,6 +10719,16 @@ return {
     shotStatusLabel,
     saveStatusLabel,
     isConflictError,
+    shotDurationMode,
+    normalizeShotDurationMode,
+    shotDurationInfo,
+    timelineDurationSec,
+    computeTimelineSegments,
+    segmentAtTime,
+    nextPlayableSegment,
+    canResizeShot,
+    fmtSeconds,
+    xToTime,
   },
 };
 

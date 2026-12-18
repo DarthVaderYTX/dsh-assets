@@ -275,6 +275,20 @@ export function createApiHandler(host) {
         }
         throw methodNotAllowed();
       }
+      if (segments.length === 4 && c === 'durations' && d === 'plan') {
+        // M1.5: automatic duration estimation (same DSH LLM as breakdown; one
+        // batch call; client abort propagates into the stream).
+        if (method !== 'POST') throw methodNotAllowed();
+        const body = await readJsonBody(req);
+        const abort = bindClientAbort(req, res);
+        try {
+          const result = await host.planDurations(projectId, body, { signal: abort.signal });
+          sendJson(res, 200, result);
+        } finally {
+          abort.cleanup();
+        }
+        return;
+      }
       if (segments.length === 5 && c === 'shots') {
         const shotId = assertId('sht', d);
         if (e === 'prompt-preview') {
@@ -284,6 +298,15 @@ export function createApiHandler(host) {
           return;
         }
         throw methodNotAllowed();
+      }
+      if (segments.length === 6 && c === 'shots' && e === 'generations') {
+        // M1.5: permanently delete one generation version; 409 when a keyframe
+        // is still used by a video or referenced by an active job.
+        const shotId = assertId('sht', d);
+        const generationId = assertId('gen', f);
+        if (method !== 'DELETE') throw methodNotAllowed();
+        sendJson(res, 200, await host.deleteGeneration(projectId, shotId, generationId));
+        return;
       }
       if (segments.length === 7 && c === 'shots' && e === 'generations' && g === 'activate') {
         const shotId = assertId('sht', d);

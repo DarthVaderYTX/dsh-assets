@@ -1,6 +1,7 @@
 /* ── timeline ──────────────────────────────────────────────────────────
  * Storyboard toolbar, the horizontal timeline (ruler, proportional cards,
- * drag reorder, edge resize) and the batch-generation confirmation dialog.
+ * drag reorder, edge resize, playhead scrub) and the batch-generation
+ * confirmation dialog.
  */
 function TimelineToolbar({
   t,
@@ -18,29 +19,33 @@ function TimelineToolbar({
   onRedo,
   onGenerateSelected,
   onGenerateAll,
-  onPreview,
   pxPerSec,
   onZoom,
+  planning,
+  planningMode,
 }) {
   const hasSelection = Boolean(selectedShot);
   const hasShots = shots.length > 0;
+  const busy = Boolean(planning);
+  const selectedBusy = planningMode === 'selected';
+  const allBusy = planningMode === 'all';
   return h(
     'div',
     { className: 'avs-toolbar', role: 'toolbar', 'aria-label': t('toolbarLabel') },
     h(
       'div',
       { className: 'avs-toolbar-group' },
-      h(Btn, { size: 'sm', icon: 'plus', onClick: onAdd, title: t('addShotHint') }, t('addShot')),
-      h(Btn, { size: 'sm', icon: 'copy', onClick: onDuplicate, disabled: !hasSelection, title: t('duplicateShotHint') }, t('duplicateShot')),
-      h(Btn, { size: 'sm', icon: 'split', onClick: onSplit, disabled: !hasSelection, title: t('splitShotHint') }, t('splitShot')),
-      h(Btn, { size: 'sm', variant: 'ghost', icon: 'trash', onClick: onDelete, disabled: !hasSelection, title: t('deleteShotHint') }, t('deleteShot')),
+      h(Btn, { size: 'sm', icon: 'plus', onClick: onAdd, disabled: busy, title: t('addShotHint') }, t('addShot')),
+      h(Btn, { size: 'sm', icon: 'copy', onClick: onDuplicate, disabled: !hasSelection || busy, title: t('duplicateShotHint') }, t('duplicateShot')),
+      h(Btn, { size: 'sm', icon: 'split', onClick: onSplit, disabled: !hasSelection || busy, title: t('splitShotHint') }, t('splitShot')),
+      h(Btn, { size: 'sm', variant: 'ghost', icon: 'trash', onClick: onDelete, disabled: !hasSelection || busy, title: t('deleteShotHint') }, t('deleteShot')),
     ),
     h('span', { className: 'avs-toolbar-sep', 'aria-hidden': 'true' }),
     h(
       'div',
       { className: 'avs-toolbar-group' },
-      h(Btn, { size: 'sm', variant: 'ghost', icon: 'undo', onClick: onUndo, disabled: !canUndo, title: t('undoHint') }, t('undo')),
-      h(Btn, { size: 'sm', variant: 'ghost', icon: 'redo', onClick: onRedo, disabled: !canRedo, title: t('redoHint') }, t('redo')),
+      h(Btn, { size: 'sm', variant: 'ghost', icon: 'undo', onClick: onUndo, disabled: !canUndo || busy, title: t('undoHint') }, t('undo')),
+      h(Btn, { size: 'sm', variant: 'ghost', icon: 'redo', onClick: onRedo, disabled: !canRedo || busy, title: t('redoHint') }, t('redo')),
     ),
     h('span', { className: 'avs-toolbar-sep', 'aria-hidden': 'true' }),
     h(
@@ -48,16 +53,21 @@ function TimelineToolbar({
       { className: 'avs-toolbar-group' },
       h(
         Btn,
-        { size: 'sm', variant: 'primary', icon: 'spark', onClick: onGenerateSelected, disabled: !hasSelection, title: t('generateSelectedHint') },
-        t('generateSelected'),
+        { size: 'sm', variant: 'primary', icon: 'spark', onClick: onGenerateSelected, disabled: !hasSelection || busy, title: t('generateSelectedHint') },
+        selectedBusy ? h('span', { className: 'avs-btn-spinner', 'aria-hidden': 'true' }) : null,
+        selectedBusy ? t('planBusy') : t('generateSelected'),
       ),
-      h(Btn, { size: 'sm', icon: 'spark', onClick: onGenerateAll, disabled: !hasShots, title: t('generateAllHint') }, t('generateAll')),
-      h(Btn, { size: 'sm', icon: 'play', onClick: onPreview, disabled: !hasShots, title: t('previewSequenceHint') }, t('previewSequence')),
+      h(
+        Btn,
+        { size: 'sm', icon: 'spark', onClick: onGenerateAll, disabled: !hasShots || busy, title: t('generateAllHint') },
+        allBusy ? h('span', { className: 'avs-btn-spinner', 'aria-hidden': 'true' }) : null,
+        allBusy ? t('planBusy') : t('generateAll'),
+      ),
     ),
     h(
       'div',
       { className: 'avs-toolbar-right' },
-      h('span', { className: 'avs-toolbar-count' }, tr(t, 'timelineSummary', { n: shots.length, seconds: totalDuration })),
+      h('span', { className: 'avs-toolbar-count' }, tr(t, 'timelineSummary', { n: shots.length, seconds: fmtSeconds(totalDuration) })),
       selectedShot
         ? h('span', { className: 'avs-toolbar-count avs-toolbar-selected' }, tr(t, 'selectedShot', { n: String(selectedIndex + 1).padStart(2, '0') }))
         : null,
@@ -83,32 +93,64 @@ function TimelineToolbar({
   );
 }
 
-function ShotCard({ t, shot, index, item, selected, status, assetNames, dragState, resizing, onSelect, onDragStart, onDragOver, onDrop, onDragEnd, onResizeStart, onResizeKey }) {
+function ShotCard({
+  t,
+  shot,
+  index,
+  item,
+  selected,
+  status,
+  assetNames,
+  durationInfo,
+  canResize,
+  resizeDisabledReason,
+  locked,
+  dragState,
+  resizing,
+  onSelect,
+  onDragStart,
+  onDragOver,
+  onDrop,
+  onDragEnd,
+  onResizeStart,
+  onResizeKey,
+}) {
   const title = (shot.title || '').trim() || t('shotUntitled');
   const summary = (shot.description || '').trim() || t('shotNoDescription');
-  const duration = resizing ? resizing.duration : shot.plannedDurationSec;
+  // While a fixed shot without active video is being resized we preview the
+  // draft duration; otherwise the effective duration (active video wins).
+  const duration = resizing ? resizing.duration : durationInfo.effective;
   const thumb = (status.video && status.video.posterUrl) || (status.keyframe ? generationImageUrl(status.keyframe) : '');
   const spinning = status.key === 'queued' || status.key === 'keyframe' || status.key === 'video';
   let dragClass = '';
   if (dragState && dragState.overIndex === index) dragClass = ' is-drop-' + dragState.side;
   if (dragState && dragState.from === index) dragClass += ' is-dragging';
   const className =
-    'avs-shot' + (selected ? ' is-selected' : '') + dragClass + (resizing ? ' is-resizing' : '') + ' is-tone-' + shotStatusTone(status.key);
+    'avs-shot' + (selected ? ' is-selected' : '') + dragClass + (resizing ? ' is-resizing' : '') + (locked ? ' is-locked' : '') + ' is-tone-' + shotStatusTone(status.key);
+  const auto = durationInfo.mode === 'auto';
   return h(
     'div',
     {
       className,
       role: 'button',
-      tabIndex: 0,
-      draggable: true,
+      tabIndex: locked ? -1 : 0,
+      draggable: !locked,
+      'aria-disabled': locked ? 'true' : undefined,
       'data-shot-id': shot.id,
       'data-shot-index': index,
       'data-status': status.key,
+      'data-duration-mode': durationInfo.mode,
+      'data-can-resize': canResize ? 'true' : 'false',
+      'data-effective-duration': String(durationInfo.effective),
+      'data-locked': locked ? 'true' : undefined,
       'aria-pressed': selected ? 'true' : 'false',
       'aria-label': tr(t, 'shotCardLabel', { n: index + 1, title, status: shotStatusLabel(t, status.key) }),
       style: { width: item.width + 'px' },
-      onClick: () => onSelect(shot.id),
+      onClick: () => {
+        if (!locked) onSelect(shot.id);
+      },
       onKeyDown: (event) => {
+        if (locked) return;
         if (event.target !== event.currentTarget) return;
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
@@ -124,7 +166,8 @@ function ShotCard({ t, shot, index, item, selected, status, assetNames, dragStat
       'div',
       { className: 'avs-shot-head' },
       h('span', { className: 'avs-shot-index' }, String(index + 1).padStart(2, '0')),
-      h('span', { className: 'avs-shot-dur' }, duration + 's'),
+      h('span', { className: 'avs-shot-dur', title: durationInfo.differs ? tr(t, 'planActualBadge', { actual: fmtSeconds(durationInfo.actual), planned: fmtSeconds(durationInfo.planned) }) : undefined }, fmtSeconds(duration)),
+      auto ? h(Badge, { tone: 'warn' }, t('durationModeAutoShort')) : null,
       h(Badge, { tone: shotStatusTone(status.key), spin: spinning }, shotStatusLabel(t, status.key)),
     ),
     h(
@@ -162,49 +205,90 @@ function ShotCard({ t, shot, index, item, selected, status, assetNames, dragStat
           )
         : h('span', { className: 'avs-shot-chip is-empty' }, t('shotNoAssets')),
       assetNames.length > 4 ? h('span', { className: 'avs-shot-chip is-more' }, '+' + (assetNames.length - 4)) : null,
+      durationInfo.differs
+        ? h('span', { className: 'avs-shot-chip is-diff', title: t('planActualHint') }, tr(t, 'planActualBadge', { actual: fmtSeconds(durationInfo.actual), planned: fmtSeconds(durationInfo.planned) }))
+        : null,
     ),
-    h(
-      'div',
-      {
-        className: 'avs-shot-resize',
-        role: 'slider',
-        tabIndex: 0,
-        'aria-label': tr(t, 'resizeHandleLabel', { n: index + 1 }),
-        'aria-valuemin': AVS_SHOT_MIN,
-        'aria-valuemax': AVS_SHOT_MAX,
-        'aria-valuenow': duration,
-        'aria-orientation': 'horizontal',
-        title: t('resizeHandleTitle'),
-        onClick: (event) => event.stopPropagation(),
-        onMouseDown: (event) => onResizeStart(event, shot),
-        onKeyDown: (event) => onResizeKey(event, shot),
-      },
-      h('span', { className: 'avs-shot-resize-grip', 'aria-hidden': 'true' }),
-    ),
+    canResize
+      ? h(
+          'div',
+          {
+            className: 'avs-shot-resize',
+            role: 'slider',
+            tabIndex: 0,
+            'aria-label': tr(t, 'resizeHandleLabel', { n: index + 1 }),
+            'aria-valuemin': AVS_SHOT_MIN,
+            'aria-valuemax': AVS_SHOT_MAX,
+            'aria-valuenow': duration,
+            'aria-orientation': 'horizontal',
+            title: t('resizeHandleTitle'),
+            onClick: (event) => event.stopPropagation(),
+            onMouseDown: (event) => onResizeStart(event, shot),
+            onKeyDown: (event) => onResizeKey(event, shot),
+          },
+          h('span', { className: 'avs-shot-resize-grip', 'aria-hidden': 'true' }),
+        )
+      : h(
+          'div',
+          {
+            className: 'avs-shot-resize is-disabled',
+            role: 'slider',
+            'aria-disabled': 'true',
+            'aria-valuemin': AVS_SHOT_MIN,
+            'aria-valuemax': AVS_SHOT_MAX,
+            'aria-valuenow': duration,
+            'aria-orientation': 'horizontal',
+            'aria-label': tr(t, 'resizeHandleLabel', { n: index + 1 }) + ' — ' + resizeDisabledReason,
+            title: resizeDisabledReason,
+            'data-resize-disabled': 'true',
+            onClick: (event) => event.stopPropagation(),
+          },
+          h('span', { className: 'avs-shot-resize-grip', 'aria-hidden': 'true' }),
+        ),
   );
 }
 
-function Timeline({ t, shots, assetsById, generations, jobs, selectedShotId, pxPerSec, onSelect, onReorder, onResize }) {
+function Timeline({
+  t,
+  shots,
+  assetsById,
+  generations,
+  jobs,
+  selectedShotId,
+  pxPerSec,
+  playheadSec,
+  showPlayhead,
+  locked,
+  onScrub,
+  onSelect,
+  onReorder,
+  onResize,
+}) {
   const containerRef = useRef(null);
   const [dragState, setDragState] = useState(null);
   const dragRef = useRef(null);
   const [resizing, setResizing] = useState(null);
   const resizeRef = useRef(null);
   const resizeCleanupRef = useRef(null);
+  const scrubCleanupRef = useRef(null);
+  const [scrubbing, setScrubbing] = useState(false);
 
   useEffect(
     () => () => {
       if (resizeCleanupRef.current) resizeCleanupRef.current();
+      if (scrubCleanupRef.current) scrubCleanupRef.current();
     },
     [],
   );
 
-  const baseLayout = useMemo(() => computeLayout(shots, pxPerSec, { minWidth: 64 }), [shots, pxPerSec]);
-  const previewShots = useMemo(() => {
-    if (!resizing) return shots;
-    return shots.map((shot) => (shot.id === resizing.shotId ? Object.assign({}, shot, { plannedDurationSec: resizing.duration }) : shot));
-  }, [shots, resizing]);
-  const layout = useMemo(() => computeLayout(previewShots, pxPerSec, { minWidth: 64 }), [previewShots, pxPerSec]);
+  const durationInfos = useMemo(() => shots.map((shot) => shotDurationInfo(shot, generations)), [shots, generations]);
+  const effectiveDurations = useMemo(() => durationInfos.map((info) => info.effective), [durationInfos]);
+  const baseLayout = useMemo(() => computeLayout(shots, pxPerSec, { minWidth: 64, durations: effectiveDurations }), [shots, pxPerSec, effectiveDurations]);
+  const previewDurations = useMemo(() => {
+    if (!resizing) return effectiveDurations;
+    return effectiveDurations.map((duration, index) => (shots[index] && shots[index].id === resizing.shotId ? resizing.duration : duration));
+  }, [effectiveDurations, resizing, shots]);
+  const layout = useMemo(() => computeLayout(shots, pxPerSec, { minWidth: 64, durations: previewDurations }), [shots, pxPerSec, previewDurations]);
   const ruler = useMemo(() => computeRuler(layout), [layout]);
 
   useEffect(() => {
@@ -231,7 +315,7 @@ function Timeline({ t, shots, assetsById, generations, jobs, selectedShotId, pxP
   };
 
   const handleDragStart = (event, index) => {
-    if (resizeRef.current) {
+    if (locked || resizeRef.current || scrubCleanupRef.current) {
       event.preventDefault();
       return;
     }
@@ -248,7 +332,7 @@ function Timeline({ t, shots, assetsById, generations, jobs, selectedShotId, pxP
   };
 
   const handleDragOver = (event, index) => {
-    if (!dragRef.current || resizeRef.current) return;
+    if (locked || !dragRef.current || resizeRef.current) return;
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
     const rect = event.currentTarget.getBoundingClientRect();
@@ -259,6 +343,11 @@ function Timeline({ t, shots, assetsById, generations, jobs, selectedShotId, pxP
 
   const handleDrop = (event, index) => {
     event.preventDefault();
+    if (locked) {
+      dragRef.current = null;
+      setDragState(null);
+      return;
+    }
     const current = dragRef.current;
     dragRef.current = null;
     setDragState(null);
@@ -273,6 +362,7 @@ function Timeline({ t, shots, assetsById, generations, jobs, selectedShotId, pxP
 
   const handleResizeStart = (event, shot) => {
     if (event.button !== undefined && event.button !== 0) return;
+    if (locked || !canResizeShot(shot, generations)) return;
     event.preventDefault();
     event.stopPropagation();
     onSelect(shot.id);
@@ -313,6 +403,7 @@ function Timeline({ t, shots, assetsById, generations, jobs, selectedShotId, pxP
 
   const handleResizeKey = (event, shot) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    if (locked || !canResizeShot(shot, generations)) return;
     event.preventDefault();
     event.stopPropagation();
     const delta = event.key === 'ArrowRight' ? 1 : -1;
@@ -320,12 +411,56 @@ function Timeline({ t, shots, assetsById, generations, jobs, selectedShotId, pxP
     if (next !== shot.plannedDurationSec) onResize(shot.id, next);
   };
 
+  const timeFromClientX = (clientX, rect) => {
+    const x = Number(clientX) - Number(rect.left);
+    return xToTime(baseLayout, x);
+  };
+
+  const handleRulerMouseDown = (event) => {
+    if (locked || !showPlayhead || typeof onScrub !== 'function') return;
+    if (event.button !== undefined && event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (scrubCleanupRef.current) scrubCleanupRef.current();
+    const emit = (clientX) => onScrub(timeFromClientX(clientX, rect));
+    emit(event.clientX);
+    setScrubbing(true);
+    const onMove = (moveEvent) => emit(moveEvent.clientX);
+    const cleanup = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      window.removeEventListener('blur', onUp);
+      scrubCleanupRef.current = null;
+    };
+    const onUp = (upEvent) => {
+      if (upEvent && Number.isFinite(upEvent.clientX)) emit(upEvent.clientX);
+      cleanup();
+      setScrubbing(false);
+    };
+    scrubCleanupRef.current = cleanup;
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    window.addEventListener('blur', onUp);
+  };
+
+  const handleRulerKey = (event) => {
+    if (locked || !showPlayhead || typeof onScrub !== 'function') return;
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    event.stopPropagation();
+    const delta = event.key === 'ArrowRight' ? 1 : -1;
+    const next = Math.min(baseLayout.totalDuration, Math.max(0, (Number(playheadSec) || 0) + delta));
+    onScrub(next);
+  };
+
   const itemById = new Map(layout.items.map((item) => [item.id, item]));
+  const playheadX = showPlayhead ? timeToX(layout, playheadSec) : 0;
 
   return h(
     'div',
     {
-      className: 'avs-timeline-scroll' + (resizing ? ' is-resizing' : '') + (dragState ? ' is-dragging' : ''),
+      className: 'avs-timeline-scroll' + (resizing ? ' is-resizing' : '') + (dragState ? ' is-dragging' : '') + (scrubbing ? ' is-scrubbing' : ''),
       ref: containerRef,
       'aria-label': t('timelineLabel'),
       role: 'group',
@@ -335,7 +470,20 @@ function Timeline({ t, shots, assetsById, generations, jobs, selectedShotId, pxP
       { className: 'avs-timeline-track', style: { width: Math.max(layout.contentWidth, 0) + 'px' } },
       h(
         'div',
-        { className: 'avs-ruler', 'aria-hidden': 'true' },
+        {
+          className: 'avs-ruler' + (showPlayhead && !locked ? ' is-scrubbable' : ''),
+          role: 'slider',
+          tabIndex: showPlayhead && !locked ? 0 : -1,
+          'aria-label': t('timelineScrubLabel'),
+          'aria-valuemin': 0,
+          'aria-valuemax': Math.round((baseLayout.totalDuration || 0) * 10) / 10,
+          'aria-valuenow': Math.round((Number(playheadSec) || 0) * 10) / 10,
+          'aria-valuetext': fmtClock(playheadSec) + ' / ' + fmtClock(baseLayout.totalDuration || 0),
+          'aria-disabled': showPlayhead && !locked ? 'false' : 'true',
+          title: showPlayhead && !locked ? t('playerScrubHint') : undefined,
+          onMouseDown: handleRulerMouseDown,
+          onKeyDown: handleRulerKey,
+        },
         ruler.ticks.map((tick) =>
           h(
             'span',
@@ -353,6 +501,15 @@ function Timeline({ t, shots, assetsById, generations, jobs, selectedShotId, pxP
           const names = boundAssetsInOrder(shot, assetsById)
             .map((entry) => entry.asset && entry.asset.name)
             .filter(Boolean);
+          const durationInfo = durationInfos[index] || shotDurationInfo(shot, generations);
+          const canResize = !locked && canResizeShot(shot, generations);
+          let resizeDisabledReason = '';
+          if (!canResize) {
+            if (locked) resizeDisabledReason = t('resizeDisabledPlanHint');
+            else if (durationInfo.mode === 'auto' && durationInfo.hasActiveVideo) resizeDisabledReason = t('resizeDisabledAutoVideoHint');
+            else if (durationInfo.hasActiveVideo) resizeDisabledReason = t('resizeDisabledVideoHint');
+            else resizeDisabledReason = t('resizeDisabledAutoHint');
+          }
           return h(ShotCard, {
             key: shot.id,
             t,
@@ -362,6 +519,10 @@ function Timeline({ t, shots, assetsById, generations, jobs, selectedShotId, pxP
             selected: shot.id === selectedShotId,
             status,
             assetNames: names,
+            durationInfo,
+            canResize,
+            resizeDisabledReason,
+            locked,
             dragState,
             resizing: resizing && resizing.shotId === shot.id ? resizing : null,
             onSelect,
@@ -374,6 +535,13 @@ function Timeline({ t, shots, assetsById, generations, jobs, selectedShotId, pxP
           });
         }),
       ),
+      showPlayhead
+        ? h(
+            'div',
+            { className: 'avs-playhead' + (scrubbing ? ' is-scrubbing' : ''), style: { left: playheadX + 'px' }, 'aria-hidden': 'true' },
+            h('span', { className: 'avs-playhead-handle' }),
+          )
+        : null,
     ),
   );
 }
@@ -384,21 +552,29 @@ function BatchGenerateModal({ t, shots, targetIds, engineState, mode, busy, erro
   let calls = 0;
   let keyframeCount = 0;
   let directCount = 0;
+  let autoCount = 0;
+  let fixedCount = 0;
   const issues = [];
   const capabilities = videoCapabilitiesOf(engineState);
   for (const id of ids) {
     const index = shots.findIndex((shot) => shot.id === id);
     if (index === -1) continue;
     const shot = shots[index];
-    const shotMode = shot.generationMode === 'direct' ? 'direct' : 'keyframe';
-    const shotCalls = shotMode === 'keyframe' ? 2 : 1;
+    const genMode = shot.generationMode === 'direct' ? 'direct' : 'keyframe';
+    const durationMode = shotDurationMode(shot);
+    const shotCalls = genMode === 'keyframe' ? 2 : 1;
     calls += shotCalls;
-    if (shotMode === 'keyframe') keyframeCount += 1;
+    if (genMode === 'keyframe') keyframeCount += 1;
     else directCount += 1;
-    entries.push({ shot, index, mode: shotMode, calls: shotCalls });
+    if (durationMode === 'auto') autoCount += 1;
+    else fixedCount += 1;
+    entries.push({ shot, index, genMode, durationMode, calls: shotCalls });
     if (!(shot.description || '').trim()) {
       issues.push({ key: 'description-' + shot.id, text: tr(t, 'batchIssueNoDescription', { n: index + 1 }) });
-    } else if (!durationSupported(engineState, shot.plannedDurationSec)) {
+    } else if (durationMode === 'fixed' && !durationSupported(engineState, shot.plannedDurationSec)) {
+      // AUTO shots must never be blocked just because the current estimate is
+      // outside the model range: they are re-estimated right before generation
+      // (and the server emits a warning instead of a blocking error).
       const min = capabilities && Number.isFinite(capabilities.minDuration) ? capabilities.minDuration : 4;
       const max = capabilities && Number.isFinite(capabilities.maxDuration) ? capabilities.maxDuration : 15;
       issues.push({
@@ -433,6 +609,9 @@ function BatchGenerateModal({ t, shots, targetIds, engineState, mode, busy, erro
       { className: 'avs-batch-summary' },
       h('div', { className: 'avs-batch-summary-head' }, h('strong', null, tr(t, 'batchTotals', { shots: entries.length, keyframe: keyframeCount, direct: directCount, calls }))),
       h('p', { className: 'avs-hint' }, t('batchFeeHint')),
+      autoCount
+        ? h('p', { className: 'avs-hint avs-batch-auto-hint' }, tr(t, 'batchAutoCount', { n: autoCount }), ' ', t('batchAutoHint'))
+        : null,
     ),
     h(
       'ul',
@@ -440,11 +619,17 @@ function BatchGenerateModal({ t, shots, targetIds, engineState, mode, busy, erro
       entries.map((entry) =>
         h(
           'li',
-          { key: entry.shot.id, className: 'avs-batch-item' },
+          { key: entry.shot.id, className: 'avs-batch-item', 'data-duration-mode': entry.durationMode },
           h('span', { className: 'avs-batch-index' }, String(entry.index + 1).padStart(2, '0')),
           h('span', { className: 'avs-batch-name' }, (entry.shot.title || '').trim() || t('shotUntitled')),
-          h(Badge, { tone: entry.mode === 'direct' ? 'brand' : 'idle' }, generationModeLabel(t, entry.mode)),
-          h('span', { className: 'avs-batch-calls' }, entry.mode === 'keyframe' ? t('callsTwo') : t('callsOne')),
+          h(Badge, { tone: entry.genMode === 'direct' ? 'brand' : 'idle' }, generationModeLabel(t, entry.genMode)),
+          h(
+            Badge,
+            { tone: entry.durationMode === 'auto' ? 'warn' : 'idle' },
+            entry.durationMode === 'auto' ? t('durationModeAutoShort') : t('durationModeFixedShort'),
+          ),
+          h('span', { className: 'avs-batch-duration', title: t('batchDurationTitle') }, fmtSeconds(entry.shot.plannedDurationSec)),
+          h('span', { className: 'avs-batch-calls' }, entry.genMode === 'keyframe' ? t('callsTwo') : t('callsOne')),
         ),
       ),
     ),

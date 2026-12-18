@@ -1,6 +1,6 @@
 # ai-video-studio M1 实现契约
 
-- 状态：M1 已实现（2026-12-19）；本文件为最终实现与验收基线
+- 状态：M1 已实现（2026-12-19）；本文件为 M1 实现与验收基线。M1.5 增补（自动/定长时长、时间轴播放头/播放器、版本删除）见 [M1.5 契约](./ai-video-studio-m1.5-contract.md)，冲突处以 M1.5 为准
 - 适用范围：新插件 `plugins/ai-video-studio` 的 M1 视觉链路；M2（配音、成片）不在本次实现范围
 - 关联方案：[AI 视频工坊方案](../proposals/ai-video-studio.md)
 - 运行环境：DSH 0.3.0-rc.2（本机实例）；目标目录名为 `ai-video-studio`

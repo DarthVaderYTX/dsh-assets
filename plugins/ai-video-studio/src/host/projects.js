@@ -6,6 +6,7 @@
 import {
   ASPECT_RATIOS,
   DIALOGUE_ID_PREFIX,
+  DURATION_MODES,
   GENERATION_MODES,
   LIMITS,
   SHOT_ID_PREFIX,
@@ -213,6 +214,7 @@ export function validateShots(rawShots, { existingShots = [], assetsById, defaul
       description: '',
       camera: '',
       plannedDurationSec: defaultDurationSec,
+      durationMode: 'fixed',
       sceneId: null,
       characterIds: [],
       propIds: [],
@@ -241,6 +243,16 @@ export function validateShots(rawShots, { existingShots = [], assetsById, defaul
         `shots[${index}].plannedDurationSec 必须是 ${LIMITS.minShotDuration}–${LIMITS.maxShotDuration} 的整数。`,
         { field: `shots[${index}].plannedDurationSec` },
       );
+    }
+
+    let durationMode;
+    if (raw.durationMode === undefined) {
+      durationMode = base.durationMode === 'auto' ? 'auto' : 'fixed';
+    } else {
+      if (!DURATION_MODES.includes(raw.durationMode)) {
+        throw badRequest(`shots[${index}].durationMode 只能为 auto 或 fixed。`, { field: `shots[${index}].durationMode` });
+      }
+      durationMode = raw.durationMode;
     }
 
     const characterIds = parseNameArray(raw.characterIds, `shots[${index}].characterIds`) ?? (Array.isArray(base.characterIds) ? [...base.characterIds] : []);
@@ -286,6 +298,7 @@ export function validateShots(rawShots, { existingShots = [], assetsById, defaul
       description,
       camera,
       plannedDurationSec,
+      durationMode,
       sceneId,
       characterIds,
       propIds,
@@ -303,6 +316,7 @@ export function validateShots(rawShots, { existingShots = [], assetsById, defaul
         existing.description === description &&
         existing.camera === camera &&
         existing.plannedDurationSec === plannedDurationSec &&
+        (existing.durationMode === 'auto' ? 'auto' : 'fixed') === durationMode &&
         (existing.sceneId ?? null) === sceneId &&
         JSON.stringify(existing.characterIds ?? []) === JSON.stringify(characterIds) &&
         JSON.stringify(existing.propIds ?? []) === JSON.stringify(propIds) &&
@@ -389,6 +403,7 @@ export function sanitizeRestoredShots(shots, { assetsById, defaultDurationSec, n
       description: typeof raw.description === 'string' ? raw.description.slice(0, LIMITS.shotDescription) : '',
       camera: typeof raw.camera === 'string' ? raw.camera.slice(0, LIMITS.shotCamera) : '',
       plannedDurationSec,
+      durationMode: raw.durationMode === 'auto' ? 'auto' : 'fixed',
       sceneId,
       characterIds,
       propIds,

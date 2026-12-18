@@ -12,6 +12,8 @@ import {
   compileShot,
   computeInputFingerprint,
   validateGeneration,
+  buildDurationCreativeText,
+  DURATION_CREATIVE_MAX_CHARS,
   DECLARATION_SHOT_OVER_ASSETS,
   DECLARATION_REFERENCES,
   FIRST_FRAME_INSTRUCTION,
@@ -269,6 +271,18 @@ test('compiler: inputFingerprint is sensitive to content/assets and ignores titl
   assert.notEqual(changed({ dialogue: [{ id: 'dlg_1', speakerId: char.id, text: '换一句台词。', delivery: '低声' }] }), fp);
   assert.notEqual(changed({ dialogue: [{ id: 'dlg_1', speakerId: null, text: '都结束了。', delivery: '低声' }] }), fp);
 
+  // M1.5: durationMode is not creative input — it never enters the prompt or
+  // the fingerprint. plannedDurationSec already does (tested above).
+  assert.equal(changed({ durationMode: 'auto' }), fp, 'durationMode does not affect the fingerprint');
+  const compiledAuto = compileShot({ project, shot: { ...shot, durationMode: 'auto' }, assetsById, settings });
+  const compiledFixed = compileShot({ project, shot: { ...shot, durationMode: 'fixed' }, assetsById, settings });
+  assert.equal(compiledAuto.inputFingerprint, compiledFixed.inputFingerprint);
+  assert.deepEqual(compiledAuto.prompts, compiledFixed.prompts);
+  assert.deepEqual(compiledAuto.layers, compiledFixed.layers);
+  assert.ok(!compiledAuto.prompts.video.includes('durationMode'));
+  assert.ok(!compiledAuto.prompts.image.includes('durationMode'));
+  assert.notEqual(changed({ plannedDurationSec: 9 }), fp, 'plannedDurationSec changing marks generations stale');
+
   // Sensitive: project aspect ratio/style and bound asset revision.
   assert.notEqual(fpWith({ project: { ...project, aspectRatio: '9:16' } }), fp);
   assert.notEqual(fpWith({ project: { ...project, style: '暖色胶片感' } }), fp);
@@ -501,4 +515,106 @@ test('validator: missing/archived assets, native-audio hint, truncation warnings
   assert.ok(compiled.warnings.some((warning) => warning.code === 'prompt-truncated'));
   assert.equal(validator.canGenerate, true, JSON.stringify(validator.errors));
   assert.ok(validator.warnings.some((warning) => warning.includes('截断')));
+});
+
+/* ── M1.5: durationMode validation & creative text ───────────────────── */
+
+test('validator: auto duration is warning-only in preview and strict for creation', () => {
+  const fixture = makeCompilerFixture();
+  const autoShot = (overrides = {}) => ({ ...fixture.shot, durationMode: 'auto', ...overrides });
+  const check = (shot, { preview = false, settings = fixture.settings } = {}) => {
+    const compiled = compileShot({ project: fixture.project, shot, assetsById: fixture.assetsById, settings });
+    return validateGeneration({ shot, compiled, engine: settings.engine, hasApiKey: true, preview });
+  };
+
+  // Preview: out-of-range current estimate is NOT blocking; warning carries the marker.
+  const previewOver = check(autoShot({ plannedDurationSec: 20 }), { preview: true });
+  assert.equal(previewOver.canGenerate, true, JSON.stringify(previewOver.errors));
+  assert.deepEqual(previewOver.errors, []);
+  assert.ok(previewOver.warnings.some((warning) => warning.includes('autoDurationPending')));
+  assert.ok(previewOver.warnings.some((warning) => warning.includes('20') && warning.includes('重新估算')));
+  assert.ok(previewOver.warnings.some((warning) => warning.includes('4–15')));
+
+  // Creation/execution: same auto shot is strictly rejected with a re-estimate hint.
+  const strictOver = check(autoShot({ plannedDurationSec: 20 }));
+  assert.equal(strictOver.canGenerate, false);
+  assert.deepEqual(strictOver.warnings, []);
+  assert.equal(strictOver.errors.length, 1);
+  assert.ok(strictOver.errors[0].includes('仅支持') && strictOver.errors[0].includes('4–15'));
+  assert.ok(strictOver.errors[0].includes('自动时长') && strictOver.errors[0].includes('重新估算'));
+
+  // Auto estimate inside the allowed range: no duration warning/error in either mode.
+  for (const preview of [true, false]) {
+    const okAuto = check(autoShot({ plannedDurationSec: 6 }), { preview });
+    assert.equal(okAuto.canGenerate, true, JSON.stringify(okAuto.errors));
+    assert.ok(!okAuto.warnings.some((warning) => warning.includes('autoDurationPending')));
+  }
+
+  // Fixed shots keep the strict error even in preview.
+  const fixedPreview = check({ ...fixture.shot, durationMode: 'fixed', plannedDurationSec: 20 }, { preview: true });
+  assert.equal(fixedPreview.canGenerate, false);
+  assert.ok(fixedPreview.errors.some((error) => error.includes('仅支持') && error.includes('计划时长')));
+  assert.ok(!fixedPreview.warnings.some((warning) => warning.includes('autoDurationPending')));
+
+  // Legacy video (6/10s): auto 8s is warning-only in preview, strict at creation.
+  const legacy = makeSettings({ videoModel: 'MiniMax-Hailuo-02' });
+  const legacyPreview = check(autoShot({ plannedDurationSec: 8, referenceMediaIds: [] }), { preview: true, settings: legacy });
+  assert.equal(legacyPreview.canGenerate, true, JSON.stringify(legacyPreview.errors));
+  assert.ok(legacyPreview.warnings.some((warning) => warning.includes('autoDurationPending') && warning.includes('8')));
+  const legacyStrict = check(autoShot({ plannedDurationSec: 8, referenceMediaIds: [] }), { settings: legacy });
+  assert.equal(legacyStrict.canGenerate, false);
+  assert.ok(legacyStrict.errors.some((error) => error.includes('6–10') && error.includes('重新估算')));
+
+  // Preview relaxation only affects the duration check: other errors still block.
+  const otherErrors = check(autoShot({ plannedDurationSec: 20, description: '   ' }), { preview: true });
+  assert.equal(otherErrors.canGenerate, false);
+  assert.ok(otherErrors.errors.some((error) => error.includes('分镜描述为空')));
+  assert.ok(otherErrors.warnings.some((warning) => warning.includes('autoDurationPending')));
+});
+
+test('compiler: duration creative text uses L1/L2/references/L3, excludes output spec, and truncates from the tail', () => {
+  const { project, shot, assetsById, settings } = makeCompilerFixture();
+  const compiled = compileShot({ project, shot, assetsById, settings });
+  const text = buildDurationCreativeText({ shot, compiled });
+
+  assert.ok(text.includes('[镜头标题] 雨夜撕信'));
+  assert.ok(text.includes('[镜头要求｜最高优先级]'));
+  assert.ok(text.includes(shot.description));
+  assert.ok(text.includes('镜头语言：中景，缓慢推近'));
+  assert.ok(text.includes('- 林夏：都结束了。（低声）'));
+  assert.ok(text.includes('【角色】林夏'));
+  assert.ok(text.includes('【场景】雨夜天台'));
+  assert.ok(text.includes('[参考图对应]'));
+  assert.ok(text.includes('参考图 1：角色「林夏」— 定妆照'));
+  assert.ok(text.includes('[项目风格｜默认]'));
+  assert.ok(text.includes(project.style));
+  // The L0 output spec (old duration/aspect/resolution/mode) must never be fed back.
+  assert.ok(!text.includes('[输出规格]'));
+  assert.ok(!text.includes('目标时长'));
+  assert.ok(!text.includes('视频分辨率'));
+  assert.ok(!text.includes('生成方式'));
+  assert.ok(!text.includes('画面比例'));
+
+  // A shot with no references omits the reference block.
+  const noRefs = compileShot({ project, shot: { ...shot, referenceMediaIds: [] }, assetsById, settings });
+  assert.ok(!buildDurationCreativeText({ shot, compiled: noRefs }).includes('[参考图对应]'));
+
+  // Overlong input is cut from the tail: title + L1 survive, total stays ~1800.
+  const longStyle = '风格'.repeat(3000);
+  const longCompiled = compileShot({ project: { ...project, style: longStyle }, shot, assetsById, settings });
+  const longText = buildDurationCreativeText({ shot, compiled: longCompiled });
+  assert.ok(longText.length <= DURATION_CREATIVE_MAX_CHARS, `length ${longText.length}`);
+  assert.ok(longText.includes('[镜头标题] 雨夜撕信'));
+  assert.ok(longText.includes(shot.description));
+  assert.ok(longText.includes('[镜头要求｜最高优先级]'));
+  assert.ok(longText.includes('- 林夏：都结束了。（低声）'));
+  assert.ok(!longText.includes(longStyle), 'style tail is truncated first');
+  assert.ok(!longText.includes('[输出规格]'));
+  assert.ok(longText.endsWith('…'));
+
+  // Custom limit and a shot whose own L1 is huge: title + shot content stay first.
+  const small = buildDurationCreativeText({ shot, compiled, maxChars: 260 });
+  assert.ok(small.length <= 260);
+  assert.ok(small.includes('[镜头标题] 雨夜撕信'));
+  assert.ok(small.includes('[镜头要求｜最高优先级]'));
 });

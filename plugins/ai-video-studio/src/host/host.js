@@ -8,9 +8,11 @@ import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { promises as fs } from 'node:fs';
 import {
+  ACTIVE_JOB_STATUSES,
   LIMITS,
   MIME_BY_EXT,
   badRequest,
+  conflict,
   extensionOf,
   isPlainObject,
   nowIso,
@@ -22,6 +24,7 @@ import { createProjectService } from './projects.js';
 import { createEngineService } from './engine.js';
 import { createJobManager } from './jobs.js';
 import { createBreakdownService } from './breakdown.js';
+import { createDurationService } from './durations.js';
 import { createMiniMaxProvider } from './minimax.js';
 import { compileShot, safeCompileShot, validateGeneration } from './compiler.js';
 
@@ -66,6 +69,17 @@ export function createHost(options = {}) {
   const engine = createEngineService({ store, service, env, version });
   const jobs = createJobManager({ store, assets, engine, provider, timing: options.timing || {}, logger });
   const breakdownService = createBreakdownService({ store, engine, service, timing: options.timing || {}, logger });
+  // `buildState` is a hoisted function declaration below; it is only invoked
+  // later, inside the plan transaction, so the returned state matches the
+  // revision/durations written by that transaction.
+  const durationService = createDurationService({
+    store,
+    engine,
+    service,
+    timing: options.timing || {},
+    logger,
+    buildState: (projectId) => getProjectState(projectId),
+  });
 
   /* ── generation / status views ─────────────────────────────────────── */
 
@@ -278,7 +292,10 @@ export function createHost(options = {}) {
     const assetsById = new Map(rawAssets.map((asset) => [asset.id, asset]));
     const compiled = compileShot({ project, shot, assetsById, settings });
     const hasApiKey = await engine.hasApiKey();
-    const validator = validateGeneration({ shot, compiled, engine: settings.engine, hasApiKey });
+    // Preview: an `auto` shot's current estimate being outside the model's
+    // allowed range is a warning (it is re-estimated before generation), not
+    // a blocker; fixed shots keep the strict duration error.
+    const validator = validateGeneration({ shot, compiled, engine: settings.engine, hasApiKey, preview: true });
     return { compiled, validator };
   }
 
@@ -311,6 +328,100 @@ export function createHost(options = {}) {
       }
     });
     return readStatus(projectId);
+  }
+
+  /* ── M1.5: automatic duration planning & generation version deletion ── */
+
+  async function planDurations(projectId, body, options = {}) {
+    return durationService.planDurations(projectId, body, options);
+  }
+
+  /**
+   * Permanently delete one generation version (M1.5 §4.1). Runs under the
+   * workspace mutex: validates ownership, refuses to delete a keyframe used by
+   * a video or referenced by an active job (409), repairs the per-kind active
+   * invariant, removes the directory, and returns the status shape + `deleted`.
+   * Project revision and backups are untouched.
+   */
+  async function deleteGeneration(projectId, shotId, generationId) {
+    let result = null;
+    await store.exclusive(async () => {
+      const project = await store.readProject(projectId);
+      if (!project) throw notFound('项目不存在。', 'project-not-found');
+      const shot = project.shots.find((entry) => entry.id === shotId);
+      if (!shot) throw notFound('分镜不存在。', 'shot-not-found');
+      const target = await store.readGeneration(projectId, shotId, generationId);
+      if (!target) throw notFound('生成记录不存在。', 'generation-not-found');
+      const records = await store.listShotGenerations(projectId, shotId);
+
+      // Protection 1: a keyframe referenced by any video of the same shot
+      // (regardless of the video's active flag).
+      const referencingVideos = records
+        .filter((record) => record.kind === 'video' && record.parentId === generationId)
+        .map((record) => ({ id: record.id, kind: 'video' }));
+      // Protection 2: referenced by any queued/running job (keyframe or video).
+      const referencingJobs = (await store.listJobs())
+        .filter(
+          (job) =>
+            ACTIVE_JOB_STATUSES.includes(job.status) &&
+            (job.keyframeGenerationId === generationId || job.videoGenerationId === generationId),
+        )
+        .map((job) => ({ id: job.id, status: job.status, projectId: job.projectId, shotId: job.shotId }));
+      if (referencingVideos.length > 0 || referencingJobs.length > 0) {
+        const reasons = [];
+        if (referencingVideos.length > 0) {
+          reasons.push(
+            `正被同镜视频版本使用：${referencingVideos.map((video) => video.id).join('、')}（请先删除对应视频版本）`,
+          );
+        }
+        if (referencingJobs.length > 0) {
+          reasons.push(
+            `正被进行中的任务引用：${referencingJobs.map((job) => job.id).join('、')}（请等待任务完成或先取消任务）`,
+          );
+        }
+        throw conflict(
+          `无法删除该${target.kind === 'keyframe' ? '首帧' : '视频'}版本：${reasons.join('；')}。`,
+          { videos: referencingVideos, jobs: referencingJobs },
+          'generation-in-use',
+        );
+      }
+
+      // Active invariant for the target's kind. Deleting the active record
+      // promotes the newest remaining same-kind record (compareGenerationDesc
+      // order = newest first); deleting a non-active record keeps the current
+      // active. A kind that anomalously has records but no active also gets
+      // its newest remaining record promoted.
+      const sameKind = records.filter((record) => record.id !== generationId && record.kind === target.kind);
+      let replacement = null;
+      if (sameKind.length > 0) {
+        replacement = target.active
+          ? sameKind[0]
+          : sameKind.find((record) => record.active === true) || sameKind[0];
+      }
+      // Deactivate the target first: if directory removal fails afterwards, no
+      // two records of the kind are left active and the delete can be retried.
+      if (target.active) {
+        await store.writeGenerationMeta(projectId, shotId, target.id, { ...target, active: false });
+      }
+      for (const record of sameKind) {
+        const shouldBeActive = replacement !== null && record.id === replacement.id;
+        if (record.active !== shouldBeActive) {
+          await store.writeGenerationMeta(projectId, shotId, record.id, { ...record, active: shouldBeActive });
+        }
+      }
+      await store.removeDir(store.generationDir(projectId, shotId, generationId));
+
+      const deleted = {
+        id: generationId,
+        kind: target.kind,
+        wasActive: target.active === true,
+        // Only an active deletion performs a replacement; non-active deletions
+        // leave the active selection untouched and report null.
+        activeReplacementId: target.active === true && replacement ? replacement.id : null,
+      };
+      result = { ...(await readStatus(projectId)), deleted };
+    });
+    return result;
   }
 
   /* ── assets ────────────────────────────────────────────────────────── */
@@ -519,6 +630,7 @@ export function createHost(options = {}) {
     engine,
     jobs,
     breakdown: breakdownService,
+    durations: durationService,
     compileShot,
     validateGeneration,
     // API surface
@@ -537,9 +649,11 @@ export function createHost(options = {}) {
     deleteProject,
     restoreStoryboard,
     breakdownProject,
+    planDurations,
     createGenerations,
     promptPreview,
     activateGeneration,
+    deleteGeneration,
     listAssets,
     getAsset,
     createAsset,

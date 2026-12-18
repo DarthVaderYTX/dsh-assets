@@ -3,13 +3,13 @@
  * auto-preview/validator, polling of /status while jobs run, undo/redo,
  * breakdown/restore/delete, and the script/storyboard composition.
  */
-function ScriptTab({ t, project, shotsCount, breakdown, onFieldChange, onBreakdown }) {
+function ScriptTab({ t, project, shotsCount, breakdown, onFieldChange, onBreakdown, locked }) {
   const script = project.script || '';
   const length = script.length;
   const tooLong = length > 12000;
   const empty = script.trim().length === 0;
-  const disabled = breakdown.busy || empty || tooLong;
-  const locked = Boolean(breakdown.busy);
+  const editLocked = Boolean(breakdown.busy) || Boolean(locked);
+  const disabled = editLocked || empty || tooLong;
   const projectDuration = clampNumber(Math.round(Number(project.defaultDurationSec) || 6), AVS_SHOT_MIN, AVS_SHOT_MAX);
   // String draft for the duration input (same pattern as the shot panel):
   // '' and intermediate values are allowed, valid integers commit, blur
@@ -60,7 +60,7 @@ function ScriptTab({ t, project, shotsCount, breakdown, onFieldChange, onBreakdo
         value: script,
         placeholder: t('scriptPlaceholder'),
         'aria-label': t('scriptTitle'),
-        disabled: locked,
+        disabled: editLocked,
         onChange: (event) => onFieldChange('script', event.target.value),
       }),
       tooLong
@@ -72,7 +72,7 @@ function ScriptTab({ t, project, shotsCount, breakdown, onFieldChange, onBreakdo
             { className: 'avs-form-error', role: 'alert' },
             h(Glyph, { name: 'warning', size: 14 }),
             h('div', null, h('strong', null, t('breakdownErrorTitle')), h('p', null, breakdown.error)),
-            h(Btn, { size: 'sm', icon: 'refresh', onClick: onBreakdown, disabled: breakdown.busy }, t('retry')),
+            h(Btn, { size: 'sm', icon: 'refresh', onClick: onBreakdown, disabled: editLocked }, t('retry')),
           )
         : null,
     ),
@@ -85,7 +85,7 @@ function ScriptTab({ t, project, shotsCount, breakdown, onFieldChange, onBreakdo
         { id: 'avs-script-ratio', label: t('projectAspectRatio'), hint: t('projectAspectRatioHint') },
         h(
           'select',
-          { id: 'avs-script-ratio', className: 'avs-select', value: project.aspectRatio || '16:9', disabled: locked, onChange: (event) => onFieldChange('aspectRatio', event.target.value) },
+          { id: 'avs-script-ratio', className: 'avs-select', value: project.aspectRatio || '16:9', disabled: editLocked, onChange: (event) => onFieldChange('aspectRatio', event.target.value) },
           ['16:9', '9:16', '1:1'].map((ratio) => h('option', { key: ratio, value: ratio }, ratio)),
         ),
       ),
@@ -100,7 +100,7 @@ function ScriptTab({ t, project, shotsCount, breakdown, onFieldChange, onBreakdo
           max: AVS_SHOT_MAX,
           step: 1,
           value: durationDraft,
-          disabled: locked,
+          disabled: editLocked,
           onFocus: () => {
             durationFocusedRef.current = true;
           },
@@ -121,7 +121,7 @@ function ScriptTab({ t, project, shotsCount, breakdown, onFieldChange, onBreakdo
           maxLength: 3000,
           value: project.style || '',
           placeholder: t('projectStylePlaceholder'),
-          disabled: locked,
+          disabled: editLocked,
           onChange: (event) => onFieldChange('style', event.target.value),
         }),
       ),
@@ -158,6 +158,25 @@ function ScriptTab({ t, project, shotsCount, breakdown, onFieldChange, onBreakdo
   );
 }
 
+/** "镜 1 → 6s，镜 2 → 5s" summary for auto-duration toasts. */
+function summarizeAutoPlan(t, plan, project) {
+  const shots = project && Array.isArray(project.shots) ? project.shots : [];
+  const parts = [];
+  for (const entry of Array.isArray(plan) ? plan : []) {
+    if (!entry) continue;
+    const index = shots.findIndex((shot) => shot.id === entry.shotId);
+    const n = index >= 0 ? index + 1 : '?';
+    const skipped = entry.skipped === 'active-job';
+    const seconds = fmtSeconds(skipped ? entry.previousDurationSec : entry.durationSec);
+    parts.push(
+      skipped
+        ? tr(t, 'autoDurationEntrySkipped', { n, seconds })
+        : tr(t, 'autoDurationEntry', { n, seconds }),
+    );
+  }
+  return parts.join(t('listSeparator'));
+}
+
 function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onProjectDeleted }) {
   const [phase, setPhase] = useState('loading');
   const [loadError, setLoadError] = useState('');
@@ -186,7 +205,6 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   const [restoreDialog, setRestoreDialog] = useState(null);
   const [deleteProjectDialog, setDeleteProjectDialog] = useState(null);
   const [batch, setBatch] = useState(null);
-  const [player, setPlayer] = useState(null);
   const [actionError, setActionError] = useState(null);
   const [activateBusyId, setActivateBusyId] = useState(null);
   const [statusError, setStatusError] = useState('');
@@ -194,6 +212,13 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   const [pxPerSec, setPxPerSec] = useState(40);
   const [menuOpen, setMenuOpen] = useState(false);
   const [leavePrompt, setLeavePrompt] = useState(null);
+  const [planning, setPlanning] = useState(null);
+  const [planWarnings, setPlanWarnings] = useState([]);
+  const [deleteVersion, setDeleteVersion] = useState(null);
+  const [playheadSec, setPlayheadSec] = useState(0);
+  const [playerPlaying, setPlayerPlaying] = useState(false);
+  const [playerMuted, setPlayerMuted] = useState(false);
+  const [playerError, setPlayerError] = useState('');
 
   const mountedRef = useRef(true);
   const projectRef = useRef(null);
@@ -216,12 +241,39 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   const cleanedSavePendingRef = useRef(false);
   const menuRef = useRef(null);
   const leaveResolverRef = useRef(null);
+  const planningRef = useRef(null);
+  const playheadRef = useRef(0);
+  const playingRef = useRef(false);
+  const segmentsRef = useRef([]);
+  const generationsRef = useRef({});
+  const currentSegmentRef = useRef(null);
+  const currentVideoIdRef = useRef('');
 
   const assetsById = useMemo(() => indexAssets(assets), [assets]);
   assetsByIdRef.current = assetsById;
   jobsRef.current = jobs;
   selectedShotIdRef.current = selectedShotId;
   subtabRef.current = subtab;
+
+  // M1.5: effective timeline durations (active video actual length wins over
+  // planned), plus derived player state. Memoised before any early return.
+  const timelineData = useMemo(
+    () => computeTimelineSegments(project && Array.isArray(project.shots) ? project.shots : [], generations),
+    [project, generations],
+  );
+  const segments = timelineData.segments;
+  const totalDuration = timelineData.totalDuration;
+  const playerVisible = useMemo(() => segments.some((segment) => segment.info.hasActiveVideo), [segments]);
+  const currentSegment = segmentAtTime(segments, playheadSec);
+  const currentVideo = currentSegment ? activeGeneration(generations, currentSegment.shot.id, 'video') : null;
+  const currentKeyframe = currentSegment ? activeGeneration(generations, currentSegment.shot.id, 'keyframe') : null;
+  const currentVideoId = currentVideo ? currentVideo.id : '';
+  currentSegmentRef.current = currentSegment;
+  currentVideoIdRef.current = currentVideoId;
+  playheadRef.current = playheadSec;
+  playingRef.current = playerPlaying;
+  segmentsRef.current = segments;
+  generationsRef.current = generations;
 
   const saveQueue = useMemo(
     () =>
@@ -281,13 +333,15 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
       const assetMap = Array.isArray(state.assets) ? indexAssets(state.assets) : null;
       let cleanedCount = 0;
       let projectToApply = nextProject;
-      if (assetMap) {
-        const cleanedShots = nextProject.shots.map((shot) => {
-          const cleaned = sanitizeShotBindings(shot, assetMap);
-          if (cleaned !== shot) cleanedCount += 1;
-          return cleaned;
-        });
-        if (cleanedCount) projectToApply = Object.assign({}, nextProject, { shots: cleanedShots });
+      const preparedShots = nextProject.shots.map((rawShot) => {
+        const withMode = normalizeShotDurationMode(rawShot);
+        if (!assetMap) return withMode;
+        const cleaned = sanitizeShotBindings(withMode, assetMap);
+        if (cleaned !== withMode) cleanedCount += 1;
+        return cleaned;
+      });
+      if (preparedShots.some((shot, index) => shot !== nextProject.shots[index])) {
+        projectToApply = Object.assign({}, nextProject, { shots: preparedShots });
       }
       cleanedSavePendingRef.current = cleanedCount > 0;
       projectRef.current = projectToApply;
@@ -314,7 +368,10 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
       setPromptBusy(false);
       setDeleteShot(null);
       setBatch(null);
-      setPlayer(null);
+      setPlayerPlaying(false);
+      setPlayerError('');
+      setPlanWarnings([]);
+      setDeleteVersion(null);
       setBreakdownConfirm(false);
       setRestoreDialog(null);
       if (opts.subtab) {
@@ -397,7 +454,9 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
       aspectRatio: current.aspectRatio || '16:9',
       style: current.style || '',
       defaultDurationSec: clampNumber(Math.round(Number(current.defaultDurationSec) || 6), AVS_SHOT_MIN, AVS_SHOT_MAX),
-      shots: current.shots || [],
+      // Always send an explicit durationMode; old shots (missing field) are
+      // persisted as 'fixed' so the server never has to guess.
+      shots: (current.shots || []).map((shot) => normalizeShotDurationMode(shot)),
     };
     const result = await api.updateProject(projectId, payload);
     if (!mountedRef.current) return;
@@ -477,7 +536,13 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
     setRestoreDialog(null);
     setDeleteProjectDialog(null);
     setBatch(null);
-    setPlayer(null);
+    setPlanning(null);
+    planningRef.current = null;
+    setPlanWarnings([]);
+    setDeleteVersion(null);
+    setPlayheadSec(0);
+    setPlayerPlaying(false);
+    setPlayerError('');
     setPromptModal(null);
     setPromptBusy(false);
     setActionError(null);
@@ -563,6 +628,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   );
 
   async function recheckPreview() {
+    if (planningRef.current) return;
     const shotId = selectedShotIdRef.current;
     if (!shotId) return;
     const saved = await ensureSaved();
@@ -572,7 +638,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
 
   async function openPromptPreview() {
     const shotId = selectedShotIdRef.current;
-    if (!shotId || promptBusy) return;
+    if (!shotId || promptBusy || planningRef.current) return;
     setPromptBusy(true);
     try {
       const saved = await ensureSaved();
@@ -600,10 +666,17 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
     setPreview(null);
   }
 
+  // True while the project/version state must not be edited: an AI breakdown
+  // or an auto-duration estimate is in flight. `planningRef` is set
+  // synchronously so guards work even before React re-renders the disabled UI.
+  function isEditLocked() {
+    return Boolean(breakdown.busy) || Boolean(planningRef.current);
+  }
+
   function updateProjectField(key, value) {
     // Script/settings editing is locked while a breakdown is running; this
     // guard is the last line of defence behind the disabled inputs.
-    if (breakdown.busy) return;
+    if (isEditLocked()) return;
     const current = projectRef.current;
     if (!current || current[key] === value) return;
     const next = Object.assign({}, current, { [key]: value });
@@ -622,13 +695,17 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   function commitShots(updater, options) {
+    if (isEditLocked()) return;
     const current = projectRef.current;
     if (!current) return;
     const opts = options || {};
     const before = current.shots;
     const after = typeof updater === 'function' ? updater(before) : updater;
     if (!after || after === before) return;
-    const sanitized = after.map((shot) => sanitizeShotBindings(shot, assetsByIdRef.current || {}));
+    const sanitized = after.map((shot) => normalizeShotDurationMode(sanitizeShotBindings(shot, assetsByIdRef.current || {})));
+    // Structural changes pause playback; the playhead is clamped and aligned
+    // with the selected shot by the player effects.
+    setPlayerPlaying(false);
     if (opts.history) pushUndoSnapshot(before);
     const nextProject = Object.assign({}, current, { shots: sanitized });
     projectRef.current = nextProject;
@@ -642,13 +719,15 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   function patchShot(shotId, patch, options) {
+    if (isEditLocked()) return;
     const current = projectRef.current;
     if (!current) return;
     const index = current.shots.findIndex((shot) => shot.id === shotId);
     if (index === -1) return;
     const before = current.shots;
     let nextShot = Object.assign({}, before[index], patch, { updatedAt: nowIso() });
-    nextShot = sanitizeShotBindings(nextShot, assetsByIdRef.current || {});
+    nextShot = normalizeShotDurationMode(sanitizeShotBindings(nextShot, assetsByIdRef.current || {}));
+    if (Object.prototype.hasOwnProperty.call(patch, 'plannedDurationSec')) setPlayerPlaying(false);
     if (options && options.history) pushUndoSnapshot(before);
     const nextShots = before.slice();
     nextShots[index] = nextShot;
@@ -672,13 +751,15 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   function applyHistoryShots(nextShots, nextUndo, nextRedo) {
+    if (isEditLocked()) return;
     const current = projectRef.current;
     if (!current) return;
     undoRef.current = nextUndo;
     redoRef.current = nextRedo;
     setUndoStack(nextUndo);
     setRedoStack(nextRedo);
-    const sanitized = nextShots.map((shot) => sanitizeShotBindings(shot, assetsByIdRef.current || {}));
+    const sanitized = nextShots.map((shot) => normalizeShotDurationMode(sanitizeShotBindings(shot, assetsByIdRef.current || {})));
+    setPlayerPlaying(false);
     const nextProject = Object.assign({}, current, { shots: sanitized });
     projectRef.current = nextProject;
     setProject(nextProject);
@@ -693,6 +774,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   function undo() {
+    if (isEditLocked()) return;
     const stack = undoRef.current;
     if (!stack.length || !projectRef.current) return;
     const previous = stack[stack.length - 1];
@@ -702,6 +784,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   function redo() {
+    if (isEditLocked()) return;
     const stack = redoRef.current;
     if (!stack.length || !projectRef.current) return;
     const nextShots = stack[stack.length - 1];
@@ -712,12 +795,20 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
 
   /* ── storyboard operations ── */
   function selectShotById(id) {
+    if (isEditLocked()) return;
     selectedShotIdRef.current = id;
     setSelectedShotId(id);
     setActionError(null);
+    // Selecting a shot (timeline card, panel prev/next) pauses playback and
+    // moves the playhead to that shot's start so selection and playhead stay
+    // in sync.
+    setPlayerPlaying(false);
+    const segment = segmentsRef.current.find((entry) => entry.shot.id === id);
+    if (segment) setPlayheadSec(segment.start);
   }
 
   function selectRelativeShot(id, delta) {
+    if (isEditLocked()) return;
     const current = projectRef.current;
     if (!current) return;
     const index = current.shots.findIndex((shot) => shot.id === id);
@@ -726,7 +817,112 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
     if (target) selectShotById(target.id);
   }
 
+  /* ── timeline player controls ── */
+  function stepPlayerShot(delta) {
+    if (planningRef.current) return;
+    const list = segmentsRef.current;
+    if (!list.length) return;
+    const at = segmentAtTime(list, playheadRef.current);
+    const index = at ? at.index : 0;
+    const targetIndex = Math.min(list.length - 1, Math.max(0, index + delta));
+    const target = list[targetIndex];
+    if (target) selectShotById(target.shot.id);
+  }
+
+  function handleTogglePlay() {
+    if (planningRef.current) return;
+    if (playingRef.current) {
+      setPlayerPlaying(false);
+      return;
+    }
+    const list = segmentsRef.current;
+    const gens = generationsRef.current;
+    const from = playheadRef.current;
+    // Play from the current playhead. If the current segment has no active
+    // video, jump to the next shot that has one; if the playhead is at/after
+    // the last video, restart from the first playable segment.
+    let hit = nextPlayableSegment(list, gens, from);
+    if (!hit) hit = nextPlayableSegment(list, gens, -1e-6);
+    if (!hit) return;
+    const targetTime = hit.segment.start + hit.offset;
+    if (Math.abs(targetTime - from) > 0.02) setPlayheadSec(targetTime);
+    if (selectedShotIdRef.current !== hit.segment.shot.id) {
+      selectedShotIdRef.current = hit.segment.shot.id;
+      setSelectedShotId(hit.segment.shot.id);
+    }
+    setPlayerError('');
+    setPlayerPlaying(true);
+  }
+
+  function handlePlayerTime(absTime, shotId, videoId) {
+    if (!playingRef.current) return;
+    // Ignore stale timeupdate events fired by a previous shot's media element
+    // after the playhead already moved to another shot.
+    if (shotId && currentSegmentRef.current && currentSegmentRef.current.shot.id !== shotId) return;
+    if (videoId && currentVideoIdRef.current !== videoId) return;
+    const list = segmentsRef.current;
+    const total = list.length ? list[list.length - 1].end : 0;
+    const next = Math.min(Math.max(Number(absTime) || 0, 0), total);
+    setPlayheadSec(next);
+  }
+
+  function handleVideoEnded(shotId, videoId) {
+    if (planningRef.current) return;
+    const list = segmentsRef.current;
+    const gens = generationsRef.current;
+    const at = segmentAtTime(list, playheadRef.current);
+    if (!at) {
+      setPlayerPlaying(false);
+      return;
+    }
+    if (shotId && at.shot.id !== shotId) return;
+    if (videoId && currentVideoIdRef.current !== videoId) return;
+    // Continuously play the next shot that has an active video, skipping
+    // shots without one. After the last video, stop at its end.
+    const next = nextPlayableSegment(list, gens, at.end + 1e-6);
+    if (next) {
+      const targetTime = next.segment.start + next.offset;
+      setPlayheadSec(targetTime);
+      selectedShotIdRef.current = next.segment.shot.id;
+      setSelectedShotId(next.segment.shot.id);
+      setPlayerPlaying(true);
+      return;
+    }
+    setPlayheadSec(Math.max(0, at.end - 0.01));
+    setPlayerPlaying(false);
+  }
+
+  function handleScrub(sec) {
+    if (planningRef.current) return;
+    const list = segmentsRef.current;
+    if (!list.length) return;
+    const total = list[list.length - 1].end;
+    const target = Math.min(Math.max(Number(sec) || 0, 0), total);
+    // Dragging pauses playback and synchronises the selected shot with the
+    // playhead so the right panel follows.
+    setPlayerPlaying(false);
+    setPlayheadSec(target);
+    const segment = segmentAtTime(list, target);
+    if (segment && selectedShotIdRef.current !== segment.shot.id) {
+      selectedShotIdRef.current = segment.shot.id;
+      setSelectedShotId(segment.shot.id);
+    }
+  }
+
+  function handleToggleMute() {
+    if (planningRef.current) return;
+    setPlayerMuted((value) => !value);
+  }
+
+  function handlePlayerError(videoId) {
+    if (videoId && currentVideoIdRef.current && currentVideoIdRef.current !== videoId) return;
+    setPlayerPlaying(false);
+    setPlayerError(t('playerVideoError'));
+  }
+
   function changeSubtab(next) {
+    if (isEditLocked()) return;
+    if (next !== 'storyboard') setPlayerPlaying(false);
     subtabRef.current = next;
     setSubtabState(next);
     setMenuOpen(false);
@@ -737,6 +933,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   function addShot() {
+    if (isEditLocked()) return;
     const current = projectRef.current;
     if (!current) return;
     const shot = newShot(current.defaultDurationSec || 6);
@@ -753,6 +950,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   function duplicateSelectedShot() {
+    if (isEditLocked()) return;
     const current = projectRef.current;
     if (!current) return;
     const selected = selectedShotIdRef.current;
@@ -770,6 +968,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   function splitSelectedShot() {
+    if (isEditLocked()) return;
     const current = projectRef.current;
     if (!current) return;
     const selected = selectedShotIdRef.current;
@@ -787,6 +986,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   function requestDeleteShot() {
+    if (isEditLocked()) return;
     const current = projectRef.current;
     if (!current) return;
     const selected = selectedShotIdRef.current;
@@ -802,6 +1002,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   function confirmDeleteShot() {
+    if (isEditLocked()) return;
     const target = deleteShot;
     if (!target) return;
     const current = projectRef.current;
@@ -822,11 +1023,15 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   function resizeShot(shotId, duration) {
+    if (isEditLocked()) return;
     const nextDuration = clampNumber(Math.round(Number(duration) || 1), AVS_SHOT_MIN, AVS_SHOT_MAX);
     const current = projectRef.current;
     if (!current) return;
     const shot = current.shots.find((entry) => entry.id === shotId);
     if (!shot || shot.plannedDurationSec === nextDuration) return;
+    // Only fixed-duration shots without an active video may be resized; the
+    // timeline handle is already disabled/explained, this is defence in depth.
+    if (!canResizeShot(shot, generationsRef.current)) return;
     commitShots(
       (shots) => shots.map((entry) => (entry.id === shotId ? Object.assign({}, entry, { plannedDurationSec: nextDuration, updatedAt: nowIso() }) : entry)),
       { history: true },
@@ -834,20 +1039,113 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   function reorderShots(fromIndex, overIndex, side) {
+    if (isEditLocked()) return;
     commitShots((shots) => reorderByDrop(shots, fromIndex, overIndex, side), { history: true });
   }
 
   /* ── generation ── */
-  function openBatch(mode) {
-    const current = projectRef.current;
-    if (!current || !current.shots.length) return;
-    if (mode === 'all') {
-      setBatch({ mode: 'all', targetIds: current.shots.map((shot) => shot.id), busy: false, error: '' });
+  function beginPlanning(kind) {
+    planningRef.current = kind;
+    setPlanning(kind);
+    // Planning is a brief locked state: pause view-only playback and close the
+    // project menu so selection/playhead cannot drift while the plan is in
+    // flight. Edit interactions are blocked by the `locked` props/guards.
+    setPlayerPlaying(false);
+    setMenuOpen(false);
+  }
+
+  function endPlanning() {
+    planningRef.current = null;
+    if (mountedRef.current) setPlanning(null);
+  }
+
+  function applyPlanResult(result) {
+    if (!mountedRef.current) return [];
+    const nextProject = result && result.project;
+    if (!nextProject || !Array.isArray(nextProject.shots)) throw new Error('Project state is missing project data');
+    // Plan returns a full ProjectState plus plan/warnings: merge it like any
+    // other full state (new revision, updated shots, stale generations), then
+    // surface the plan-specific extras.
+    applyFullState(result, { subtab: subtabRef.current });
+    const plan = Array.isArray(result.plan) ? result.plan : [];
+    const warnings = Array.isArray(result.warnings) ? result.warnings : [];
+    setPlanWarnings(warnings);
+    return plan;
+  }
+
+  function announcePlan(plan) {
+    const list = summarizeAutoPlan(t, plan, projectRef.current);
+    if (list) showToast(tr(t, 'autoDurationToast', { list }));
+  }
+
+  function handlePlanFailure(error, shotId) {
+    if (!mountedRef.current) return;
+    const message = formatApiError(error);
+    if (isConflictError(error)) {
+      // The plan ran against a stale revision (e.g. another tab changed the
+      // project). Local edits were flushed before planning, so reloading is
+      // safe; the user can retry or switch the shot to fixed.
+      showToast(t('planConflictReloaded'), 'error');
+      void reloadProject();
       return;
     }
-    const selected = selectedShotIdRef.current;
-    if (!selected || !current.shots.some((shot) => shot.id === selected)) return;
-    setBatch({ mode: 'selected', targetIds: [selected], busy: false, error: '' });
+    if (shotId) setActionError({ shotId, message });
+    showToast(tr(t, 'planFailed', { message }), 'error');
+  }
+
+  async function openBatch(mode) {
+    if (planningRef.current || batch || breakdown.busy) return;
+    const current = projectRef.current;
+    if (!current || !current.shots.length) return;
+    let targetIds;
+    if (mode === 'all') {
+      targetIds = current.shots.map((shot) => shot.id);
+    } else {
+      const selected = selectedShotIdRef.current;
+      if (!selected || !current.shots.some((shot) => shot.id === selected)) return;
+      targetIds = [selected];
+    }
+    const autoTargets = targetIds.filter((id) => {
+      const shot = current.shots.find((entry) => entry.id === id);
+      return shot && shotDurationMode(shot) === 'auto';
+    });
+    if (!autoTargets.length) {
+      // Fixed-only batch: no estimate call and no pre-flush; the confirmation
+      // opens directly (it flushes when the user confirms).
+      setBatch({ mode, targetIds, busy: false, error: '' });
+      return;
+    }
+    // Batch = estimate first, confirm second. Flush pending edits so the plan
+    // runs on the current revision, then open the confirmation with the
+    // updated durations/modes.
+    setActionError(null);
+    beginPlanning(mode);
+    try {
+      const saved = await ensureSaved();
+      if (!mountedRef.current) return;
+      if (!saved.ok) {
+        setActionError({ shotId: selectedShotIdRef.current, message: saved.error });
+        return;
+      }
+      let result;
+      try {
+        result = await api.planDurations(projectId, targetIds);
+      } catch (error) {
+        if (mountedRef.current) handlePlanFailure(error, selectedShotIdRef.current);
+        return;
+      }
+      if (!mountedRef.current) return;
+      const plan = applyPlanResult(result);
+      announcePlan(plan);
+      const updated = projectRef.current;
+      const validIds = targetIds.filter((id) => updated && updated.shots.some((shot) => shot.id === id));
+      if (!validIds.length) return;
+      setBatch({ mode, targetIds: validIds, busy: false, error: '' });
+    } catch (error) {
+      if (mountedRef.current) handlePlanFailure(error, selectedShotIdRef.current);
+    } finally {
+      endPlanning();
+    }
   }
 
   async function confirmBatch() {
@@ -875,32 +1173,201 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   async function generateShot() {
+    if (planningRef.current || breakdown.busy) return;
     const current = projectRef.current;
     const shotId = selectedShotIdRef.current;
     if (!current || !shotId) return;
     if (activeJobForShot(jobsRef.current, shotId)) return;
+    const shot = current.shots.find((entry) => entry.id === shotId);
+    if (!shot) return;
+    const auto = shotDurationMode(shot) === 'auto';
     setActionError(null);
-    const saved = await ensureSaved();
-    if (!saved.ok) {
-      setActionError({ shotId, message: saved.error });
+
+    const createTask = async () => {
+      try {
+        const result = await api.createGenerations(projectId, [shotId]);
+        if (!mountedRef.current) return;
+        const incoming = result && Array.isArray(result.jobs) ? result.jobs : [];
+        setJobs((previous) => mergeJobs(previous, incoming));
+        if (!incoming.length) void refreshStatusRef.current();
+      } catch (error) {
+        if (!mountedRef.current) return;
+        const message = formatApiError(error);
+        setActionError({ shotId, message });
+        showToast(tr(t, 'generateFailed', { message }), 'error');
+      }
+    };
+
+    if (!auto) {
+      // Fixed single generation has no duration estimate: keep the M1 flow
+      // (flush, then create) without entering the planning lock.
+      const saved = await ensureSaved();
+      if (!mountedRef.current) return;
+      if (!saved.ok) {
+        setActionError({ shotId, message: saved.error });
+        return;
+      }
+      await createTask();
       return;
     }
+
+    // Auto shots are re-estimated right before the task is created; a failed
+    // estimate aborts generation without creating any job. All edit
+    // interactions are locked while planning so the full-state merge below can
+    // never overwrite edits made in flight.
+    beginPlanning('shot');
     try {
-      const result = await api.createGenerations(projectId, [shotId]);
+      const saved = await ensureSaved();
       if (!mountedRef.current) return;
-      const incoming = result && Array.isArray(result.jobs) ? result.jobs : [];
-      setJobs((previous) => mergeJobs(previous, incoming));
-      if (!incoming.length) void refreshStatusRef.current();
+      if (!saved.ok) {
+        setActionError({ shotId, message: saved.error });
+        return;
+      }
+      let planResult;
+      try {
+        planResult = await api.planDurations(projectId, [shotId]);
+      } catch (error) {
+        if (mountedRef.current) handlePlanFailure(error, shotId);
+        return;
+      }
+      if (!mountedRef.current) return;
+      const plan = applyPlanResult(planResult);
+      announcePlan(plan);
+      await createTask();
+    } finally {
+      endPlanning();
+    }
+  }
+
+  async function reestimateShot() {
+    if (planningRef.current || breakdown.busy) return;
+    const shotId = selectedShotIdRef.current;
+    const current = projectRef.current;
+    if (!shotId || !current) return;
+    const shot = current.shots.find((entry) => entry.id === shotId);
+    if (!shot || shotDurationMode(shot) !== 'auto') return;
+    if (activeJobForShot(jobsRef.current, shotId)) {
+      showToast(t('reestimateBlockedActiveJob'), 'error');
+      return;
+    }
+    setActionError(null);
+    beginPlanning('reestimate');
+    try {
+      const saved = await ensureSaved();
+      if (!mountedRef.current) return;
+      if (!saved.ok) {
+        setActionError({ shotId, message: saved.error });
+        return;
+      }
+      let result;
+      try {
+        result = await api.planDurations(projectId, [shotId]);
+      } catch (error) {
+        if (mountedRef.current) handlePlanFailure(error, shotId);
+        return;
+      }
+      if (!mountedRef.current) return;
+      const plan = applyPlanResult(result);
+      announcePlan(plan);
+    } finally {
+      endPlanning();
+    }
+  }
+
+  /* ── version deletion ── */
+  function requestDeleteGeneration(generation) {
+    if (!generation || deleteVersion || isEditLocked()) return;
+    const current = projectRef.current;
+    if (!current) return;
+    const shotId = generation.shotId || selectedShotIdRef.current;
+    if (!shotId) return;
+    const shot = current.shots.find((entry) => entry.id === shotId);
+    if (!shot) return;
+    const gens = shotGenerations(generations, shotId);
+    const sameKind = gens.filter((entry) => entry.kind === generation.kind);
+    const videos = gens.filter((entry) => entry.kind === 'video');
+    setDeleteVersion({
+      generation,
+      shotId,
+      shotIndex: current.shots.findIndex((entry) => entry.id === shotId),
+      shotTitle: (shot.title || '').trim() || t('shotUntitled'),
+      wasActive: Boolean(generation.active),
+      lastOfKind: sameKind.length <= 1,
+      lastVideoForShot: generation.kind === 'video' && videos.length <= 1,
+      busy: false,
+      error: '',
+    });
+  }
+
+  async function confirmDeleteVersion() {
+    if (isEditLocked()) return;
+    const dialog = deleteVersion;
+    if (!dialog || dialog.busy) return;
+    const { generation, shotId } = dialog;
+    const beforeSegments = segmentsRef.current;
+    const beforePlayhead = playheadRef.current;
+    const beforeSeg = segmentAtTime(beforeSegments, beforePlayhead);
+    const affected = Boolean(beforeSeg && beforeSeg.shot.id === shotId);
+    const playheadShotId = beforeSeg ? beforeSeg.shot.id : null;
+    // Removing an active video changes effective timeline durations; pause and
+    // re-anchor the playhead inside the shot that was at the playhead (even if
+    // the deleted video belonged to another shot). Deleting any version of the
+    // playhead shot also pauses it.
+    const handlePlayer = affected || (generation.kind === 'video' && Boolean(generation.active));
+    const offset = beforeSeg ? Math.max(0, beforePlayhead - beforeSeg.start) : 0;
+    if (handlePlayer) setPlayerPlaying(false);
+    setDeleteVersion(Object.assign({}, dialog, { busy: true, error: '' }));
+    try {
+      const result = await api.deleteGeneration(projectId, shotId, generation.id);
+      if (!mountedRef.current) return;
+      let nextGenerations = generationsRef.current;
+      if (result && result.generations && typeof result.generations === 'object') {
+        nextGenerations = result.generations;
+        setGenerations(nextGenerations);
+      }
+      if (result && Array.isArray(result.jobs)) setJobs(result.jobs);
+      if (result && result.backup !== undefined) setBackup(result.backup || null);
+      // Delete does not bump the project revision; merge the returned
+      // projectRevision when it is safe (no unsaved local edits in flight).
+      if (result && Number.isFinite(result.projectRevision) && !saveQueue.isDirty() && !saveQueue.isSaving()) {
+        const serverRevision = Number(result.projectRevision);
+        if (serverRevision > baseRevisionRef.current) {
+          baseRevisionRef.current = serverRevision;
+          const latest = projectRef.current;
+          if (latest && latest.revision !== serverRevision) {
+            const nextProject = Object.assign({}, latest, { revision: serverRevision });
+            projectRef.current = nextProject;
+            setProject(nextProject);
+          }
+        }
+      }
+      setDeleteVersion(null);
+      showToast(t('versionDeletedToast'));
+      if (handlePlayer && playheadShotId) {
+        // The active version changed (or disappeared): keep the playhead near
+        // the same offset inside the shot if possible, otherwise restart at
+        // the shot start. The player effect reloads the new active video.
+        setPlayerPlaying(false);
+        const shotsNow = projectRef.current && Array.isArray(projectRef.current.shots) ? projectRef.current.shots : [];
+        const nextSegments = computeTimelineSegments(shotsNow, nextGenerations).segments;
+        const nextSeg = nextSegments.find((entry) => entry.shot.id === playheadShotId);
+        if (nextSeg) setPlayheadSec(nextSeg.start + Math.min(offset, Math.max(0, nextSeg.duration - 0.01)));
+        else setPlayheadSec(0);
+        if (nextSeg && selectedShotIdRef.current !== playheadShotId) {
+          selectedShotIdRef.current = playheadShotId;
+          setSelectedShotId(playheadShotId);
+        }
+      }
     } catch (error) {
       if (!mountedRef.current) return;
       const message = formatApiError(error);
-      setActionError({ shotId, message });
-      showToast(tr(t, 'generateFailed', { message }), 'error');
+      setDeleteVersion(Object.assign({}, dialog, { busy: false, error: message }));
+      showToast(tr(t, 'deleteVersionFailed', { message }), 'error');
     }
   }
 
   async function cancelJob(job) {
-    if (!job) return;
+    if (!job || isEditLocked()) return;
     try {
       const result = await api.cancelJob(job.id);
       if (!mountedRef.current) return;
@@ -914,7 +1381,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   async function retryJob(job) {
-    if (!job) return;
+    if (!job || isEditLocked()) return;
     setActionError(null);
     try {
       const result = await api.retryJob(job.id);
@@ -932,9 +1399,20 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   async function activateGeneration(generation) {
-    if (!generation || activateBusyId) return;
+    if (!generation || activateBusyId || isEditLocked()) return;
     const shotId = generation.shotId || selectedShotIdRef.current;
     if (!shotId) return;
+    const beforeSeg = segmentAtTime(segmentsRef.current, playheadRef.current);
+    const affected = Boolean(beforeSeg && beforeSeg.shot.id === shotId);
+    const playheadShotId = beforeSeg ? beforeSeg.shot.id : null;
+    const offset = beforeSeg ? Math.max(0, playheadRef.current - beforeSeg.start) : 0;
+    // Switching the current version of the shot at the playhead pauses the
+    // player; after the refresh it resumes from the same offset (clamped).
+    // Activating any video can also change the timeline layout (a different
+    // active video means a different effective duration), so pause and
+    // re-anchor the playhead in the shot it was on.
+    const handlePlayer = affected || generation.kind === 'video';
+    if (handlePlayer) setPlayerPlaying(false);
     setActivateBusyId(generation.id);
     setActionError(null);
     try {
@@ -945,9 +1423,26 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
       }
       const result = await api.activateGeneration(projectId, shotId, generation.id, generation.kind);
       if (!mountedRef.current) return;
-      if (result && result.generations && typeof result.generations === 'object') setGenerations(result.generations);
+      let nextGenerations = generationsRef.current;
+      if (result && result.generations && typeof result.generations === 'object') {
+        nextGenerations = result.generations;
+        setGenerations(nextGenerations);
+      }
       if (result && Array.isArray(result.jobs)) setJobs(result.jobs);
+      if (result && result.backup !== undefined) setBackup(result.backup || null);
       if (!result || !result.generations) void refreshStatusRef.current();
+      if (handlePlayer && playheadShotId) {
+        const shotsNow = projectRef.current && Array.isArray(projectRef.current.shots) ? projectRef.current.shots : [];
+        const nextSegments = computeTimelineSegments(shotsNow, nextGenerations).segments;
+        const nextSeg = nextSegments.find((entry) => entry.shot.id === playheadShotId);
+        if (nextSeg) {
+          setPlayheadSec(nextSeg.start + Math.min(offset, Math.max(0, nextSeg.duration - 0.01)));
+          if (selectedShotIdRef.current !== playheadShotId) {
+            selectedShotIdRef.current = playheadShotId;
+            setSelectedShotId(playheadShotId);
+          }
+        }
+      }
       showToast(t('versionActivatedToast'));
     } catch (error) {
       if (!mountedRef.current) return;
@@ -961,7 +1456,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
 
   /* ── breakdown / restore / delete ── */
   async function runBreakdown() {
-    if (breakdown.busy) return;
+    if (breakdown.busy || planningRef.current) return;
     setBreakdown({ busy: true, error: '' });
     setBreakdownConfirm(false);
     const saved = await ensureSaved();
@@ -985,7 +1480,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   function requestBreakdown() {
-    if (breakdown.busy) return;
+    if (breakdown.busy || planningRef.current) return;
     const current = projectRef.current;
     if (!current) return;
     const script = (current.script || '').trim();
@@ -1005,12 +1500,12 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   function openRestoreDialog() {
-    if (!backup || !backup.available) return;
+    if (!backup || !backup.available || isEditLocked()) return;
     setRestoreDialog({ busy: false, error: '' });
   }
 
   async function confirmRestore() {
-    if (!restoreDialog || restoreDialog.busy) return;
+    if (!restoreDialog || restoreDialog.busy || isEditLocked()) return;
     setRestoreDialog({ busy: true, error: '' });
     const saved = await ensureSaved();
     if (!saved.ok) {
@@ -1030,7 +1525,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   }
 
   async function confirmDeleteProject() {
-    if (!deleteProjectDialog || deleteProjectDialog.busy) return;
+    if (!deleteProjectDialog || deleteProjectDialog.busy || isEditLocked()) return;
     setDeleteProjectDialog({ busy: true, error: '' });
     saveQueue.reset();
     try {
@@ -1104,6 +1599,68 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   useEffect(() => {
     setActionError(null);
   }, [selectedShotId]);
+
+  // Clamp the playhead whenever the effective timeline duration changes.
+  useEffect(() => {
+    setPlayheadSec((previous) => {
+      const clamped = Math.min(Math.max(previous, 0), Math.max(0, totalDuration));
+      return Math.abs(clamped - previous) < 0.0005 ? previous : clamped;
+    });
+  }, [totalDuration]);
+
+  // While paused, keep the playhead at the selected shot's start (selection ↔
+  // playhead sync for clicks, undo/redo, plan/restore and deletions).
+  useEffect(() => {
+    if (playerPlaying) return;
+    if (!selectedShotId) return;
+    const segment = segments.find((entry) => entry.shot.id === selectedShotId);
+    if (!segment) return;
+    const at = segmentAtTime(segments, playheadSec);
+    if (!at || at.shot.id !== selectedShotId) setPlayheadSec(segment.start);
+  }, [selectedShotId, playerPlaying, segments, playheadSec]);
+
+  // While playing, selection follows the playhead.
+  useEffect(() => {
+    if (!playerPlaying) return;
+    const segment = segmentAtTime(segments, playheadSec);
+    if (!segment) return;
+    if (selectedShotIdRef.current !== segment.shot.id) {
+      selectedShotIdRef.current = segment.shot.id;
+      setSelectedShotId(segment.shot.id);
+    }
+  }, [playerPlaying, playheadSec, segments]);
+
+  // If the segment at the playhead loses its active video while playing
+  // (version deleted, structure change, etc.), skip to the next playable shot
+  // or stop when none remains.
+  useEffect(() => {
+    if (!playerPlaying) return;
+    const segment = segmentAtTime(segments, playheadSec);
+    if (!segment) {
+      setPlayerPlaying(false);
+      return;
+    }
+    if (segment.info.hasActiveVideo) return;
+    const next = nextPlayableSegment(segments, generations, segment.end + 1e-6);
+    if (next) {
+      const targetTime = next.segment.start + next.offset;
+      setPlayheadSec(targetTime);
+      selectedShotIdRef.current = next.segment.shot.id;
+      setSelectedShotId(next.segment.shot.id);
+    } else {
+      setPlayerPlaying(false);
+    }
+  }, [playerPlaying, playheadSec, segments, generations]);
+
+  // The player (and playhead) only exists while at least one active video exists.
+  useEffect(() => {
+    if (!playerVisible && playerPlaying) setPlayerPlaying(false);
+  }, [playerVisible, playerPlaying]);
+
+  // Clear a previous media error when the player switches to another video.
+  useEffect(() => {
+    setPlayerError('');
+  }, [currentVideoId]);
 
   const hasActiveJobs = jobs.some((job) => isActiveJob(job));
 
@@ -1184,10 +1741,13 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
   const shots = project.shots;
   const selectedIndex = shots.findIndex((shot) => shot.id === selectedShotId);
   const selectedShot = selectedIndex !== -1 ? shots[selectedIndex] : null;
-  const totalDuration = shots.reduce((sum, shot) => sum + (Number(shot.plannedDurationSec) || 0), 0);
   const backupAvailable = Boolean(backup && backup.available);
   const selectedActionError = actionError && actionError.shotId === selectedShotId ? actionError.message : '';
   const promptShotIndex = promptModal ? shots.findIndex((shot) => shot.id === promptModal.shotId) : -1;
+  // Auto-duration estimation locks all edit interactions (the plan response is
+  // merged as a full ProjectState, so in-flight edits could otherwise be lost).
+  const planBusy = Boolean(planning);
+  const editingLocked = planBusy || breakdown.busy;
 
   return h(
     'div',
@@ -1208,7 +1768,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
             maxLength: 120,
             placeholder: t('projectUntitled'),
             'aria-label': t('projectTitle'),
-            disabled: breakdown.busy,
+            disabled: editingLocked,
             onChange: (event) => updateProjectField('title', event.target.value),
             onBlur: () => {
               const current = projectRef.current;
@@ -1225,7 +1785,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
         h(
           'div',
           { className: 'avs-projecthead-actions' },
-          h('span', { className: 'avs-project-meta' }, tr(t, 'projectMeta', { shots: shots.length, seconds: totalDuration, ratio: project.aspectRatio || '16:9' })),
+          h('span', { className: 'avs-project-meta' }, tr(t, 'projectMeta', { shots: shots.length, seconds: fmtSeconds(totalDuration), ratio: project.aspectRatio || '16:9' })),
           h(
             'div',
             { className: 'avs-menu-wrap', ref: menuRef },
@@ -1237,9 +1797,11 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
                 'aria-label': t('projectMenu'),
                 'aria-haspopup': 'menu',
                 'aria-expanded': menuOpen ? 'true' : 'false',
-                disabled: breakdown.busy,
+                disabled: editingLocked,
                 title: t('projectMenu'),
-                onClick: () => setMenuOpen((value) => !value),
+                onClick: () => {
+                  if (!editingLocked) setMenuOpen((value) => !value);
+                },
               },
               h(Glyph, { name: 'dots', size: 15 }),
             ),
@@ -1300,7 +1862,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
               role: 'tab',
               'aria-selected': subtab === entry.id ? 'true' : 'false',
               className: 'avs-subtab' + (subtab === entry.id ? ' is-active' : ''),
-              disabled: breakdown.busy,
+              disabled: editingLocked,
               onClick: () => changeSubtab(entry.id),
             },
             h(Glyph, { name: entry.icon, size: 14 }),
@@ -1376,6 +1938,36 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
           ),
         )
       : null,
+    planWarnings.length
+      ? h(
+          'div',
+          { className: 'avs-warningbox avs-banner', role: 'status' },
+          h(
+            'div',
+            { className: 'avs-warning-body' },
+            h(
+              'div',
+              { className: 'avs-warning-head' },
+              h('strong', null, tr(t, 'planWarningsTitle', { n: planWarnings.length })),
+              h(Btn, { size: 'sm', variant: 'ghost', icon: 'close', onClick: () => setPlanWarnings([]) }, t('dismiss')),
+            ),
+            h('ul', null, planWarnings.map((entry, index) => h('li', { key: index }, entry))),
+          ),
+        )
+      : null,
+    planBusy
+      ? h(
+          'div',
+          { className: 'avs-planbusy avs-banner', role: 'status', 'aria-live': 'polite' },
+          h('span', { className: 'avs-spinner', 'aria-hidden': 'true' }),
+          h(
+            'div',
+            { className: 'avs-banner-copy' },
+            h('strong', null, t('planBusy')),
+            h('p', { className: 'avs-hint' }, t('planLockHint')),
+          ),
+        )
+      : null,
     h(
       'div',
       { className: 'avs-workspace-body' },
@@ -1388,6 +1980,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
               project,
               shotsCount: shots.length,
               breakdown,
+              locked: planBusy,
               onFieldChange: updateProjectField,
               onBreakdown: requestBreakdown,
             }),
@@ -1412,12 +2005,36 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
                 onDelete: requestDeleteShot,
                 onUndo: undo,
                 onRedo: redo,
-                onGenerateSelected: () => openBatch('selected'),
-                onGenerateAll: () => openBatch('all'),
-                onPreview: () => setPlayer({ startIndex: selectedIndex >= 0 ? selectedIndex : 0 }),
+                onGenerateSelected: () => void openBatch('selected'),
+                onGenerateAll: () => void openBatch('all'),
                 pxPerSec,
                 onZoom: (value) => setPxPerSec(clampNumber(Math.round(value), 24, 80)),
+                planning: Boolean(planning),
+                planningMode: planning === 'selected' || planning === 'all' ? planning : null,
               }),
+              playerVisible
+                ? h(TimelinePlayer, {
+                    t,
+                    segments,
+                    segment: currentSegment,
+                    info: currentSegment ? currentSegment.info : null,
+                    video: currentVideo,
+                    keyframe: currentKeyframe,
+                    playheadSec,
+                    totalDuration,
+                    playing: playerPlaying,
+                    muted: playerMuted,
+                    error: playerError,
+                    locked: planBusy,
+                    onTogglePlay: handleTogglePlay,
+                    onPrev: () => stepPlayerShot(-1),
+                    onNext: () => stepPlayerShot(1),
+                    onToggleMute: handleToggleMute,
+                    onTimeUpdate: handlePlayerTime,
+                    onEnded: handleVideoEnded,
+                    onVideoError: handlePlayerError,
+                  })
+                : null,
               shots.length
                 ? h(Timeline, {
                     t,
@@ -1427,6 +2044,10 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
                     jobs,
                     selectedShotId,
                     pxPerSec,
+                    playheadSec,
+                    showPlayhead: playerVisible,
+                    locked: planBusy,
+                    onScrub: handleScrub,
                     onSelect: selectShotById,
                     onReorder: reorderShots,
                     onResize: resizeShot,
@@ -1469,6 +2090,7 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
                     promptBusy,
                     onGenerateShot: () => void generateShot(),
                     generateError: '',
+                    locked: editingLocked,
                     onCancelJob: (job) => void cancelJob(job),
                     onRetryJob: (job) => void retryJob(job),
                     onActivate: (generation) => void activateGeneration(generation),
@@ -1476,6 +2098,10 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
                     actionError: selectedActionError,
                     onCreateDraftAsset: createDraftAsset,
                     onRecheckPreview: () => void recheckPreview(),
+                    onReestimate: () => void reestimateShot(),
+                    reestimating: planning === 'reestimate',
+                    planBusy: Boolean(planning),
+                    onDeleteVersion: requestDeleteGeneration,
                   })
                 : h(EmptyState, { icon: 'film', title: t('selectShotTitle'), hint: t('selectShotHint') }),
             ),
@@ -1581,13 +2207,41 @@ function ProjectWorkspace({ t, projectId, showToast, setLeaveGuard, onExit, onPr
           onClose: () => setPromptModal(null),
         })
       : null,
-    player
-      ? h(SequentialPreviewModal, {
-          t,
-          shots,
-          generations,
-          startIndex: player.startIndex,
-          onClose: () => setPlayer(null),
+    deleteVersion
+      ? h(ConfirmDialog, {
+          title: t('deleteVersionTitle'),
+          danger: true,
+          busy: deleteVersion.busy,
+          error: deleteVersion.error,
+          confirmLabel: deleteVersion.busy ? t('deleteVersionDeleting') : t('deleteVersionConfirm'),
+          cancelLabel: t('cancel'),
+          closeLabel: t('close'),
+          onCancel: () => {
+            if (!deleteVersion.busy) setDeleteVersion(null);
+          },
+          onConfirm: () => void confirmDeleteVersion(),
+          message: [
+            h(
+              'p',
+              { key: 'a' },
+              tr(t, 'deleteVersionMessage', {
+                kind: deleteVersion.generation.kind === 'video' ? t('versionKindVideo') : t('versionKindKeyframe'),
+                time: fmtDateTime(deleteVersion.generation.createdAt),
+              }),
+            ),
+            deleteVersion.wasActive
+              ? h(
+                  'p',
+                  { key: 'b', className: 'avs-hint avs-field-error' },
+                  deleteVersion.lastOfKind
+                    ? tr(t, 'deleteVersionActiveLastNote', {
+                        kind: deleteVersion.generation.kind === 'video' ? t('versionKindVideo') : t('versionKindKeyframe'),
+                      })
+                    : t('deleteVersionActiveNote'),
+                )
+              : null,
+            deleteVersion.lastVideoForShot ? h('p', { key: 'c', className: 'avs-hint avs-field-error' }, t('deleteVersionLastVideoNote')) : null,
+          ],
         })
       : null,
     leavePrompt

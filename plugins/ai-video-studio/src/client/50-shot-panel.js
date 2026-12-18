@@ -17,7 +17,7 @@ function PanelSection({ title, hint, actions, children }) {
   );
 }
 
-function AssetBindingField({ t, label, hint, ids, assetsById, onPick, onRemove, onMove, pickLabel, emptyText, reorder = false }) {
+function AssetBindingField({ t, label, hint, ids, assetsById, onPick, onRemove, onMove, pickLabel, emptyText, reorder = false, locked = false }) {
   const entries = (Array.isArray(ids) ? ids : []).map((id) => ({ id, asset: assetsById[id] || null }));
   return h(
     'div',
@@ -26,7 +26,7 @@ function AssetBindingField({ t, label, hint, ids, assetsById, onPick, onRemove, 
       'div',
       { className: 'avs-binding-head' },
       h('span', { className: 'avs-field-label' }, label),
-      h('button', { type: 'button', className: 'avs-linkbtn', onClick: onPick }, h(Glyph, { name: 'plus', size: 12 }), pickLabel),
+      h('button', { type: 'button', className: 'avs-linkbtn', onClick: () => { if (!locked) onPick(); }, disabled: Boolean(locked) }, h(Glyph, { name: 'plus', size: 12 }), pickLabel),
     ),
     entries.length
       ? h(
@@ -52,7 +52,7 @@ function AssetBindingField({ t, label, hint, ids, assetsById, onPick, onRemove, 
                         className: 'avs-chip-btn',
                         'aria-label': tr(t, 'moveUpLabel', { name: asset ? asset.name : entry.id }),
                         title: t('moveUp'),
-                        disabled: index === 0,
+                        disabled: locked || index === 0,
                         onClick: () => onMove(entry.id, -1),
                       },
                       h(Glyph, { name: 'arrowUp', size: 11 }),
@@ -64,7 +64,7 @@ function AssetBindingField({ t, label, hint, ids, assetsById, onPick, onRemove, 
                         className: 'avs-chip-btn',
                         'aria-label': tr(t, 'moveDownLabel', { name: asset ? asset.name : entry.id }),
                         title: t('moveDown'),
-                        disabled: index === entries.length - 1,
+                        disabled: locked || index === entries.length - 1,
                         onClick: () => onMove(entry.id, 1),
                       },
                       h(Glyph, { name: 'arrowDown', size: 11 }),
@@ -78,7 +78,10 @@ function AssetBindingField({ t, label, hint, ids, assetsById, onPick, onRemove, 
                   className: 'avs-chip-btn avs-chip-remove',
                   'aria-label': tr(t, 'removeBindingLabel', { name: asset ? asset.name : entry.id }),
                   title: t('remove'),
-                  onClick: () => onRemove(entry.id),
+                  disabled: locked,
+                  onClick: () => {
+                    if (!locked) onRemove(entry.id);
+                  },
                 },
                 h(Glyph, { name: 'close', size: 11 }),
               ),
@@ -448,7 +451,7 @@ function PromptPreviewModal({ t, data, shotIndex, onClose }) {
   );
 }
 
-function VersionRow({ t, generation, active, stale, previewing, busy, onPreview, onActivate }) {
+function VersionRow({ t, generation, active, stale, previewing, busy, canDelete, deleteBlockedReason, locked, onPreview, onActivate, onDelete }) {
   const thumb = generationThumbUrl(generation);
   const params = generation.params || {};
   const meta = [generation.model || '', generationModeLabel(t, generation.mode || (generation.kind === 'keyframe' ? 'keyframe' : 'video')), params.durationSec ? params.durationSec + 's' : '', params.resolution || '']
@@ -483,19 +486,28 @@ function VersionRow({ t, generation, active, stale, previewing, busy, onPreview,
         stale ? h(Badge, { tone: 'warn', icon: 'warning' }, t('statusChanged')) : null,
       ),
       h('span', { className: 'avs-version-meta', title: meta }, meta || t('versionMetaUnknown')),
+      !canDelete && deleteBlockedReason ? h('span', { className: 'avs-version-blocked', title: deleteBlockedReason }, deleteBlockedReason) : null,
     ),
     h(
       'span',
       { className: 'avs-version-actions' },
-      h(Btn, { size: 'sm', variant: 'ghost', icon: 'eye', onClick: onPreview, disabled: previewing }, previewing ? t('versionPreviewing') : t('preview')),
+      h(Btn, { size: 'sm', variant: 'ghost', icon: 'eye', onClick: onPreview, disabled: previewing || Boolean(locked) }, previewing ? t('versionPreviewing') : t('preview')),
       active
         ? null
         : h(
             Btn,
-            { size: 'sm', icon: 'check', onClick: onActivate, disabled: busy },
+            { size: 'sm', icon: 'check', onClick: onActivate, disabled: busy || Boolean(locked) },
             busy ? h('span', { className: 'avs-btn-spinner', 'aria-hidden': 'true' }) : null,
             busy ? t('activating') : t('setActiveVersion'),
           ),
+      h(IconBtn, {
+        name: 'trash',
+        tone: 'danger',
+        label: canDelete ? t('deleteVersion') : deleteBlockedReason || t('deleteVersion'),
+        title: canDelete ? t('deleteVersion') : deleteBlockedReason,
+        disabled: !canDelete || Boolean(locked),
+        onClick: onDelete,
+      }),
     ),
   );
 }
@@ -527,6 +539,11 @@ function ShotPanel({
   actionError,
   onCreateDraftAsset,
   onRecheckPreview,
+  onReestimate,
+  reestimating,
+  planBusy,
+  onDeleteVersion,
+  locked,
 }) {
   const [picker, setPicker] = useState(null);
   const [viewGenId, setViewGenId] = useState(null);
@@ -535,6 +552,7 @@ function ShotPanel({
   // committed only when the draft is a valid integer, and normalised on blur.
   const [durationDraft, setDurationDraft] = useState(() => String(shot.plannedDurationSec));
   const durationFocusedRef = useRef(false);
+  const shotId = shot.id;
 
   useEffect(() => {
     setViewGenId(null);
@@ -546,7 +564,12 @@ function ShotPanel({
     if (!durationFocusedRef.current) setDurationDraft(String(shot.plannedDurationSec));
   }, [shot.id, shot.plannedDurationSec]);
 
-  const shotId = shot.id;
+  useEffect(() => {
+    // A previewed version can be deleted from the version list; fall back to
+    // the current active preview when the viewed generation no longer exists.
+    if (viewGenId && !shotGenerations(generations, shotId).some((entry) => entry.id === viewGenId)) setViewGenId(null);
+  }, [viewGenId, generations, shotId]);
+
   const previewForShot = preview && preview.shotId === shotId ? preview : null;
   const allGens = shotGenerations(generations, shotId).slice().sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
   const videoList = allGens.filter((entry) => entry.kind === 'video');
@@ -558,6 +581,15 @@ function ShotPanel({
   const failedJob = !activeJob && latestJob && (latestJob.status === 'failed' || latestJob.status === 'cancelled') ? latestJob : null;
   const fingerprint = previewForShot && previewForShot.phase === 'ready' && previewForShot.compiled ? previewForShot.compiled.inputFingerprint : null;
   const isStale = (generation) => Boolean(generation.stale) || Boolean(fingerprint && generation.inputFingerprint && generation.inputFingerprint !== fingerprint);
+  const durationMode = shotDurationMode(shot);
+  const activeJobsForShot = (Array.isArray(jobs) ? jobs : []).filter((job) => job && job.shotId === shotId && isActiveJob(job));
+  const deleteInfoFor = (generation) => {
+    if (generation.kind !== 'keyframe') return { canDelete: true, reason: '' };
+    const reasons = [];
+    if (allGens.some((entry) => entry.kind === 'video' && entry.parentId === generation.id)) reasons.push(t('versionDeleteBlockedVideo'));
+    if (activeJobsForShot.some((job) => job.keyframeGenerationId === generation.id || job.videoGenerationId === generation.id)) reasons.push(t('versionDeleteBlockedJob'));
+    return { canDelete: reasons.length === 0, reason: reasons.join(' / ') };
+  };
   const viewGen = viewGenId ? allGens.find((entry) => entry.id === viewGenId) || null : null;
   const defaultPreviewGen = activeVideo || activeKeyframe || null;
   const previewGen = viewGen || defaultPreviewGen;
@@ -587,7 +619,9 @@ function ShotPanel({
 
   const issues = [];
   if (!(shot.description || '').trim()) issues.push({ key: 'desc', text: t('issueDescriptionRequired') });
-  if (!durationSupported(engineState, shot.plannedDurationSec)) {
+  // AUTO shots are re-estimated right before generation and the server emits a
+  // warning instead of blocking; only fixed durations are checked locally.
+  if (durationMode === 'fixed' && !durationSupported(engineState, shot.plannedDurationSec)) {
     const caps = videoCapabilitiesOf(engineState);
     const min = caps && Number.isFinite(caps.minDuration) ? caps.minDuration : 4;
     const max = caps && Number.isFinite(caps.maxDuration) ? caps.maxDuration : 15;
@@ -610,15 +644,29 @@ function ShotPanel({
   for (const entry of validatorWarnings.concat(compiledWarnings)) {
     if (entry && panelWarnings.indexOf(entry) === -1) panelWarnings.push(entry);
   }
-  const generateDisabled = Boolean(activeJob) || issues.length > 0 || (validatorReady && previewForShot.validator.canGenerate === false);
-  const firstIssue = (validatorReady && validatorErrors[0]) || (issues[0] && issues[0].text) || (previewForShot && previewForShot.phase === 'error' ? tr(t, 'validatorCheckFailedShort', { message: previewForShot.error || '' }) : '');
+  const generateDisabled = Boolean(activeJob) || Boolean(planBusy) || Boolean(locked) || issues.length > 0 || (validatorReady && previewForShot.validator.canGenerate === false);
+  const firstIssue = planBusy || locked
+    ? t('planBusy')
+    : (validatorReady && validatorErrors[0]) || (issues[0] && issues[0].text) || (previewForShot && previewForShot.phase === 'error' ? tr(t, 'validatorCheckFailedShort', { message: previewForShot.error || '' }) : '');
   const generateLabel = activeVideo ? t('regenerateShot') : t('generateShot');
   const elapsed = activeJob ? Math.max(0, nowTick - Date.parse(activeJob.startedAt || activeJob.createdAt)) : 0;
   const boundCharacters = (shot.characterIds || []).map((id) => assetsById[id]).filter(Boolean);
   const dialogue = Array.isArray(shot.dialogue) ? shot.dialogue : [];
   const canAddDialogue = dialogue.length < 20;
+  const caps = videoCapabilitiesOf(engineState);
+  const durationInvalid = !durationSupported(engineState, shot.plannedDurationSec);
+  const canReestimate = durationMode === 'auto' && !activeJob && !planBusy && !locked;
 
-  const openPicker = (config) => setPicker(config);
+  const openPicker = (config) => {
+    if (locked) return;
+    setPicker(config);
+  };
+
+  // Only local preview selection; blocked while the board is locked so no
+  // version/preview state can drift during a plan merge.
+  const previewVersion = (id) => {
+    if (!locked) setViewGenId(id);
+  };
 
   const confirmPicker = (config, ids) => {
     const current = shot[config.field];
@@ -678,19 +726,23 @@ function ShotPanel({
   };
 
   const addDialogue = () => {
+    if (locked) return;
     if (!canAddDialogue) return;
     onPatchShot(shotId, { dialogue: dialogue.concat([newDialogue()]) }, { history: true });
   };
 
   const removeDialogue = (dialogueIndex) => {
+    if (locked) return;
     onPatchShot(shotId, { dialogue: dialogue.filter((entry, entryIndex) => entryIndex !== dialogueIndex) }, { history: true });
   };
 
   const toggleReference = (mediaId) => {
+    if (locked) return;
     onPatchShot(shotId, { referenceMediaIds: toggleReferenceId(shot, assetsById, mediaId) }, { history: true });
   };
 
   const handleRetry = (job) => {
+    if (locked) return;
     if (job) onRetryJob(job);
   };
 
@@ -721,8 +773,8 @@ function ShotPanel({
       h(
         'div',
         { className: 'avs-panel-nav' },
-        h(IconBtn, { name: 'chevronLeft', label: t('previousShot'), onClick: () => onSelectShot(shotId, -1), disabled: index <= 0 }),
-        h(IconBtn, { name: 'chevronRight', label: t('nextShot'), onClick: () => onSelectShot(shotId, 1), disabled: index >= totalShots - 1 }),
+        h(IconBtn, { name: 'chevronLeft', label: t('previousShot'), onClick: () => onSelectShot(shotId, -1), disabled: index <= 0 || Boolean(locked) }),
+        h(IconBtn, { name: 'chevronRight', label: t('nextShot'), onClick: () => onSelectShot(shotId, 1), disabled: index >= totalShots - 1 || Boolean(locked) }),
       ),
     ),
     h(
@@ -751,7 +803,7 @@ function ShotPanel({
                   ? h(Badge, { tone: 'success' }, t('versionCurrent'))
                   : null,
               viewingNonDefault
-                ? h(Btn, { size: 'sm', variant: 'ghost', icon: 'undo', onClick: () => setViewGenId(null) }, t('backToCurrent'))
+                ? h(Btn, { size: 'sm', variant: 'ghost', icon: 'undo', onClick: () => previewVersion(null), disabled: Boolean(locked) }, t('backToCurrent'))
                 : null,
             ),
             previewGen.kind === 'video'
@@ -797,7 +849,8 @@ function ShotPanel({
                       type: 'button',
                       className: 'avs-firstframe-thumb' + (previewGen.id === activeKeyframe.id ? ' is-active' : ''),
                       title: t('previewKeyframe'),
-                      onClick: () => setViewGenId(activeKeyframe.id),
+                      disabled: Boolean(locked),
+                      onClick: () => previewVersion(activeKeyframe.id),
                     },
                     generationImageUrl(activeKeyframe)
                       ? h('img', { src: generationImageUrl(activeKeyframe), alt: t('activeKeyframeLabel'), loading: 'lazy' })
@@ -827,17 +880,24 @@ function ShotPanel({
                   { className: 'avs-version-group' },
                   h('div', { className: 'avs-version-group-title' }, h('strong', null, tr(t, 'videoVersions', { n: videoList.length }))),
                   videoList.map((generation) =>
-                    h(VersionRow, {
-                      key: generation.id,
-                      t,
-                      generation,
-                      active: Boolean(generation.active),
-                      stale: isStale(generation),
-                      previewing: Boolean(previewGen && previewGen.id === generation.id),
-                      busy: activateBusyId === generation.id,
-                      onPreview: () => setViewGenId(generation.id),
-                      onActivate: () => onActivate(generation),
-                    }),
+                    (() => {
+                      const del = deleteInfoFor(generation);
+                      return h(VersionRow, {
+                        key: generation.id,
+                        t,
+                        generation,
+                        active: Boolean(generation.active),
+                        stale: isStale(generation),
+                        previewing: Boolean(previewGen && previewGen.id === generation.id),
+                        busy: activateBusyId === generation.id,
+                        canDelete: del.canDelete,
+                        deleteBlockedReason: del.reason,
+                        onPreview: () => previewVersion(generation.id),
+                        onActivate: () => onActivate(generation),
+                        onDelete: () => onDeleteVersion(generation),
+                        locked: Boolean(locked),
+                      });
+                    })(),
                   ),
                 )
               : null,
@@ -847,17 +907,24 @@ function ShotPanel({
                   { className: 'avs-version-group' },
                   h('div', { className: 'avs-version-group-title' }, h('strong', null, tr(t, 'keyframeVersions', { n: keyframeList.length }))),
                   keyframeList.map((generation) =>
-                    h(VersionRow, {
-                      key: generation.id,
-                      t,
-                      generation,
-                      active: Boolean(generation.active),
-                      stale: isStale(generation),
-                      previewing: Boolean(previewGen && previewGen.id === generation.id),
-                      busy: activateBusyId === generation.id,
-                      onPreview: () => setViewGenId(generation.id),
-                      onActivate: () => onActivate(generation),
-                    }),
+                    (() => {
+                      const del = deleteInfoFor(generation);
+                      return h(VersionRow, {
+                        key: generation.id,
+                        t,
+                        generation,
+                        active: Boolean(generation.active),
+                        stale: isStale(generation),
+                        previewing: Boolean(previewGen && previewGen.id === generation.id),
+                        busy: activateBusyId === generation.id,
+                        canDelete: del.canDelete,
+                        deleteBlockedReason: del.reason,
+                        onPreview: () => previewVersion(generation.id),
+                        onActivate: () => onActivate(generation),
+                        onDelete: () => onDeleteVersion(generation),
+                        locked: Boolean(locked),
+                      });
+                    })(),
                   ),
                 )
               : null,
@@ -874,7 +941,7 @@ function ShotPanel({
             h('span', { className: 'avs-spinner', 'aria-hidden': 'true' }),
             h('strong', null, jobStageLabel(t, activeJob)),
             h('span', { className: 'avs-jobcard-elapsed' }, tr(t, 'jobElapsed', { elapsed: fmtElapsed(elapsed) })),
-            h(Btn, { size: 'sm', icon: 'close', onClick: () => onCancelJob(activeJob) }, t('cancelJob')),
+            h(Btn, { size: 'sm', icon: 'close', onClick: () => onCancelJob(activeJob), disabled: Boolean(locked) }, t('cancelJob')),
           ),
           activeJob.mode === 'keyframe'
             ? h(
@@ -900,7 +967,7 @@ function ShotPanel({
             h('p', null, jobErrorText(failedJob) || t('jobFailedNoMessage')),
             h('span', { className: 'avs-hint' }, tr(t, 'jobFailedMeta', { model: failedJob.model || '—', time: fmtDateTime(failedJob.finishedAt || failedJob.updatedAt) })),
           ),
-          h(Btn, { size: 'sm', icon: 'refresh', onClick: () => handleRetry(failedJob) }, t('retryJob')),
+          h(Btn, { size: 'sm', icon: 'refresh', onClick: () => handleRetry(failedJob), disabled: Boolean(locked) }, t('retryJob')),
         )
       : null,
     h(
@@ -915,6 +982,7 @@ function ShotPanel({
           value: shot.title || '',
           maxLength: 120,
           placeholder: t('fieldTitlePlaceholder'),
+          disabled: Boolean(locked),
           onFocus: onBeginTextEdit,
           onBlur: onCommitTextEdit,
           onChange: (event) => patchText({ title: event.target.value }),
@@ -937,6 +1005,7 @@ function ShotPanel({
           value: shot.description || '',
           placeholder: t('fieldDescriptionPlaceholder'),
           'aria-required': 'true',
+          disabled: Boolean(locked),
           onFocus: onBeginTextEdit,
           onBlur: onCommitTextEdit,
           onChange: (event) => patchText({ description: event.target.value }),
@@ -952,6 +1021,7 @@ function ShotPanel({
           maxLength: 500,
           value: shot.camera || '',
           placeholder: t('fieldCameraPlaceholder'),
+          disabled: Boolean(locked),
           onFocus: onBeginTextEdit,
           onBlur: onCommitTextEdit,
           onChange: (event) => patchText({ camera: event.target.value }),
@@ -962,49 +1032,104 @@ function ShotPanel({
         {
           id: 'avs-shot-duration',
           label: t('fieldDuration'),
-          hint: videoCapabilitiesOf(engineState)
-            ? tr(t, 'durationAllowedHint', {
-                min: videoCapabilitiesOf(engineState).minDuration !== undefined ? videoCapabilitiesOf(engineState).minDuration : 4,
-                max: videoCapabilitiesOf(engineState).maxDuration !== undefined ? videoCapabilitiesOf(engineState).maxDuration : 15,
-              })
-            : t('durationHint'),
+          hint:
+            durationMode === 'auto'
+              ? t('durationModeHint')
+              : caps
+                ? tr(t, 'durationAllowedHint', {
+                    min: caps.minDuration !== undefined ? caps.minDuration : 4,
+                    max: caps.maxDuration !== undefined ? caps.maxDuration : 15,
+                  })
+                : t('durationHint'),
         },
         h(
           'div',
-          { className: 'avs-duration-row' },
-          h('input', {
-            id: 'avs-shot-duration',
-            className: 'avs-input avs-input-narrow',
-            type: 'number',
-            min: AVS_SHOT_MIN,
-            max: AVS_SHOT_MAX,
-            step: 1,
-            value: durationDraft,
-            onFocus: () => {
-              durationFocusedRef.current = true;
-              onBeginTextEdit();
-            },
-            onBlur: () => {
-              durationFocusedRef.current = false;
-              normalizeDurationDraft();
-              onCommitTextEdit();
-            },
-            onChange: (event) => {
-              const raw = event.target.value;
-              setDurationDraft(raw);
-              const trimmed = String(raw).trim();
-              if (trimmed === '') return;
-              const parsed = Number(trimmed);
-              if (Number.isInteger(parsed) && parsed >= AVS_SHOT_MIN && parsed <= AVS_SHOT_MAX) {
-                patchText({ plannedDurationSec: parsed });
-              }
-            },
-          }),
-          h('span', { className: 'avs-hint' }, t('secondsUnit')),
-          !durationSupported(engineState, shot.plannedDurationSec)
-            ? h(Badge, { tone: 'warn', icon: 'warning' }, t('durationUnsupportedBadge'))
-            : null,
+          { className: 'avs-duration-modes', role: 'radiogroup', 'aria-label': t('fieldDurationMode') },
+          ['auto', 'fixed'].map((entry) =>
+            h(
+              'button',
+              {
+                key: entry,
+                type: 'button',
+                role: 'radio',
+                'aria-checked': durationMode === entry ? 'true' : 'false',
+                className: 'avs-duration-mode' + (durationMode === entry ? ' is-active' : ''),
+                'data-duration-mode': entry,
+                disabled: Boolean(locked),
+                onClick: () => {
+                  if (!locked && durationMode !== entry) onPatchShot(shotId, { durationMode: entry }, { history: true });
+                },
+              },
+              entry === 'auto' ? t('durationModeAutoShort') : t('durationModeFixedShort'),
+            ),
+          ),
         ),
+        durationMode === 'auto'
+          ? h(
+              'div',
+              { className: 'avs-auto-duration' },
+              h(
+                'div',
+                { className: 'avs-auto-duration-head' },
+                h(
+                  'strong',
+                  { className: 'avs-auto-duration-value', 'data-auto-estimate': String(shot.plannedDurationSec) },
+                  tr(t, 'autoEstimateCurrent', { seconds: fmtSeconds(shot.plannedDurationSec) }),
+                ),
+                h(
+                  Btn,
+                  {
+                    size: 'sm',
+                    icon: 'refresh',
+                    onClick: onReestimate,
+                    disabled: !canReestimate,
+                    title: activeJob ? t('reestimateBlockedActiveJob') : t('reestimate'),
+                  },
+                  reestimating ? h('span', { className: 'avs-btn-spinner', 'aria-hidden': 'true' }) : null,
+                  reestimating ? t('reestimating') : t('reestimate'),
+                ),
+              ),
+              h('p', { className: 'avs-hint' }, t('autoEstimateHint')),
+              durationInvalid
+                ? h('p', { className: 'avs-hint avs-auto-invalid', role: 'note' }, h(Glyph, { name: 'warning', size: 13 }), t('autoDurationInvalidHint'))
+                : null,
+              activeJob ? h('p', { className: 'avs-hint avs-auto-blocked' }, t('reestimateBlockedActiveJob')) : null,
+            )
+          : h(
+              'div',
+              { className: 'avs-duration-row' },
+              h('input', {
+                id: 'avs-shot-duration',
+                className: 'avs-input avs-input-narrow',
+                type: 'number',
+                min: AVS_SHOT_MIN,
+                max: AVS_SHOT_MAX,
+                step: 1,
+                value: durationDraft,
+                disabled: Boolean(locked),
+                onFocus: () => {
+                  durationFocusedRef.current = true;
+                  onBeginTextEdit();
+                },
+                onBlur: () => {
+                  durationFocusedRef.current = false;
+                  normalizeDurationDraft();
+                  onCommitTextEdit();
+                },
+                onChange: (event) => {
+                  const raw = event.target.value;
+                  setDurationDraft(raw);
+                  const trimmed = String(raw).trim();
+                  if (trimmed === '') return;
+                  const parsed = Number(trimmed);
+                  if (Number.isInteger(parsed) && parsed >= AVS_SHOT_MIN && parsed <= AVS_SHOT_MAX) {
+                    patchText({ plannedDurationSec: parsed });
+                  }
+                },
+              }),
+              h('span', { className: 'avs-hint' }, t('secondsUnit')),
+              durationInvalid ? h(Badge, { tone: 'warn', icon: 'warning' }, t('durationUnsupportedBadge')) : null,
+            ),
       ),
     ),
     h(
@@ -1022,18 +1147,19 @@ function ShotPanel({
                   'div',
                   { className: 'avs-dialogue-head' },
                   h('span', { className: 'avs-dialogue-n' }, tr(t, 'dialogueN', { n: dialogueIndex + 1 })),
-                  h(
-                    'select',
-                    {
-                      className: 'avs-select avs-select-grow',
-                      value: entry.speakerId || '',
-                      'aria-label': tr(t, 'dialogueSpeakerLabel', { n: dialogueIndex + 1 }),
-                      onChange: (event) => updateDialogue(dialogueIndex, { speakerId: event.target.value || null }, true),
+          h(
+            'select',
+            {
+              className: 'avs-select avs-select-grow',
+              value: entry.speakerId || '',
+              'aria-label': tr(t, 'dialogueSpeakerLabel', { n: dialogueIndex + 1 }),
+              disabled: Boolean(locked),
+              onChange: (event) => updateDialogue(dialogueIndex, { speakerId: event.target.value || null }, true),
                     },
                     h('option', { value: '' }, t('speakerNarration')),
                     boundCharacters.map((asset) => h('option', { key: asset.id, value: asset.id }, asset.name || t('unknownAsset'))),
                   ),
-                  h(IconBtn, { name: 'trash', label: tr(t, 'dialogueRemoveLabel', { n: dialogueIndex + 1 }), tone: 'danger', onClick: () => removeDialogue(dialogueIndex) }),
+                h(IconBtn, { name: 'trash', label: tr(t, 'dialogueRemoveLabel', { n: dialogueIndex + 1 }), tone: 'danger', onClick: () => removeDialogue(dialogueIndex), disabled: Boolean(locked) }),
                 ),
                 h('textarea', {
                   className: 'avs-textarea',
@@ -1042,6 +1168,7 @@ function ShotPanel({
                   value: entry.text || '',
                   placeholder: t('dialogueTextPlaceholder'),
                   'aria-label': tr(t, 'dialogueTextLabel', { n: dialogueIndex + 1 }),
+                  disabled: Boolean(locked),
                   onFocus: onBeginTextEdit,
                   onBlur: onCommitTextEdit,
                   onChange: (event) => updateDialogue(dialogueIndex, { text: event.target.value }, false),
@@ -1052,6 +1179,7 @@ function ShotPanel({
                   value: entry.delivery || '',
                   placeholder: t('dialogueDeliveryPlaceholder'),
                   'aria-label': tr(t, 'dialogueDeliveryLabel', { n: dialogueIndex + 1 }),
+                  disabled: Boolean(locked),
                   onFocus: onBeginTextEdit,
                   onBlur: onCommitTextEdit,
                   onChange: (event) => updateDialogue(dialogueIndex, { delivery: event.target.value }, false),
@@ -1063,7 +1191,7 @@ function ShotPanel({
       h(
         'div',
         { className: 'avs-dialogue-add' },
-        h(Btn, { size: 'sm', icon: 'plus', onClick: addDialogue, disabled: !canAddDialogue, title: canAddDialogue ? t('addDialogueHint') : t('dialogueLimitHint') }, t('addDialogue')),
+        h(Btn, { size: 'sm', icon: 'plus', onClick: addDialogue, disabled: !canAddDialogue || Boolean(locked), title: canAddDialogue ? t('addDialogueHint') : t('dialogueLimitHint') }, t('addDialogue')),
         h('span', { className: 'avs-hint' }, tr(t, 'dialogueCount', { n: dialogue.length, max: 20 })),
       ),
     ),
@@ -1072,6 +1200,7 @@ function ShotPanel({
       { title: t('bindingSectionTitle'), hint: t('bindingSectionHint') },
       h(AssetBindingField, {
         t,
+        locked: Boolean(locked),
         label: t('fieldCharacters'),
         ids: shot.characterIds || [],
         assetsById,
@@ -1092,6 +1221,7 @@ function ShotPanel({
       }),
       h(AssetBindingField, {
         t,
+        locked: Boolean(locked),
         label: t('fieldScene'),
         ids: shot.sceneId ? [shot.sceneId] : [],
         assetsById,
@@ -1108,6 +1238,7 @@ function ShotPanel({
       }),
       h(AssetBindingField, {
         t,
+        locked: Boolean(locked),
         label: t('fieldProps'),
         ids: shot.propIds || [],
         assetsById,
@@ -1127,6 +1258,7 @@ function ShotPanel({
       }),
       h(AssetBindingField, {
         t,
+        locked: Boolean(locked),
         label: t('fieldExtras'),
         ids: shot.extraAssetIds || [],
         assetsById,
@@ -1170,19 +1302,19 @@ function ShotPanel({
                   variant: 'ghost',
                   icon: 'check',
                   onClick: () => onPatchShot(shotId, { referenceMediaIds: allReferenceIds(shot, assetsById) }, { history: true }),
-                  disabled: referenceState.mode === 'custom' && referenceState.ids.length === referenceOptions.length,
+                  disabled: Boolean(locked) || (referenceState.mode === 'custom' && referenceState.ids.length === referenceOptions.length),
                 },
                 t('refSelectAll'),
               )
             : null,
           h(
             Btn,
-            { size: 'sm', variant: 'ghost', icon: 'undo', onClick: () => onPatchShot(shotId, { referenceMediaIds: null }, { history: true }), disabled: referenceState.mode === 'auto' || shot.referenceMediaIds === null },
+            { size: 'sm', variant: 'ghost', icon: 'undo', onClick: () => onPatchShot(shotId, { referenceMediaIds: null }, { history: true }), disabled: Boolean(locked) || referenceState.mode === 'auto' || shot.referenceMediaIds === null },
             t('refRestoreAuto'),
           ),
           h(
             Btn,
-            { size: 'sm', variant: 'ghost', icon: 'close', onClick: () => onPatchShot(shotId, { referenceMediaIds: [] }, { history: true }), disabled: referenceState.mode === 'none' },
+            { size: 'sm', variant: 'ghost', icon: 'close', onClick: () => onPatchShot(shotId, { referenceMediaIds: [] }, { history: true }), disabled: Boolean(locked) || referenceState.mode === 'none' },
             t('refUseNone'),
           ),
         ),
@@ -1198,6 +1330,7 @@ function ShotPanel({
                 h('input', {
                   type: 'checkbox',
                   checked: referenceState.ids.indexOf(option.mediaId) !== -1,
+                  disabled: Boolean(locked),
                   onChange: () => toggleReference(option.mediaId),
                 }),
                 option.url
@@ -1234,8 +1367,9 @@ function ShotPanel({
               role: 'radio',
               'aria-checked': mode === entry ? 'true' : 'false',
               className: 'avs-mode-option' + (mode === entry ? ' is-active' : ''),
+              disabled: Boolean(locked),
               onClick: () => {
-                if (mode !== entry) onPatchShot(shotId, { generationMode: entry }, { history: true });
+                if (!locked && mode !== entry) onPatchShot(shotId, { generationMode: entry }, { history: true });
               },
             },
             h('span', { className: 'avs-mode-radio', 'aria-hidden': 'true' }),
@@ -1253,7 +1387,7 @@ function ShotPanel({
     ),
     h(
       PanelSection,
-      { title: t('checkSectionTitle'), hint: t('checkSectionHint'), actions: h(Btn, { size: 'sm', variant: 'ghost', icon: 'refresh', onClick: onRecheckPreview, disabled: !onRecheckPreview || (previewForShot && previewForShot.phase === 'loading') }, t('recheck')) },
+      { title: t('checkSectionTitle'), hint: t('checkSectionHint'), actions: h(Btn, { size: 'sm', variant: 'ghost', icon: 'refresh', onClick: onRecheckPreview, disabled: !onRecheckPreview || Boolean(locked) || (previewForShot && previewForShot.phase === 'loading') }, t('recheck')) },
       previewForShot && previewForShot.phase === 'loading'
         ? h('div', { className: 'avs-check-line' }, h('span', { className: 'avs-spinner', 'aria-hidden': 'true' }), h('span', { className: 'avs-hint' }, t('validatorChecking')))
         : previewForShot && previewForShot.phase === 'error'
@@ -1261,7 +1395,7 @@ function ShotPanel({
               'div',
               { className: 'avs-form-error', role: 'alert' },
               h('div', null, h('strong', null, t('validatorCheckFailed')), h('p', null, previewForShot.error || '')),
-              h(Btn, { size: 'sm', icon: 'refresh', onClick: onRecheckPreview }, t('retry')),
+              h(Btn, { size: 'sm', icon: 'refresh', onClick: onRecheckPreview, disabled: Boolean(locked) }, t('retry')),
             )
           : null,
       validatorReady
@@ -1293,6 +1427,7 @@ function ShotPanel({
             h('div', null, h('strong', null, t('warningsTitle')), h('ul', null, panelWarnings.map((entry, warningIndex) => h('li', { key: warningIndex }, entry)))),
           )
         : null,
+      durationMode === 'auto' ? h('p', { className: 'avs-hint' }, t('generateAutoPlanHint')) : null,
       h('p', { className: 'avs-hint' }, mode === 'keyframe' ? t('generateCallsKeyframe') : t('generateCallsDirect')),
       h('p', { className: 'avs-hint' }, t('generateSaveFirstHint')),
     ),
@@ -1307,6 +1442,8 @@ function ShotPanel({
         { className: 'avs-panel-foot-hint' },
         activeJob
           ? h('span', null, tr(t, 'footerJobHint', { stage: jobStageLabel(t, activeJob) }))
+          : planBusy
+            ? h('span', null, t('planBusy'))
           : generateDisabled
             ? h('span', { className: 'avs-foot-error', title: firstIssue }, firstIssue || t('generateDisabledHint'))
             : h('span', null, activeVideo ? t('footerRegenerateHint') : t('footerGenerateHint')),
@@ -1316,7 +1453,7 @@ function ShotPanel({
         { className: 'avs-panel-foot-actions' },
         h(
           Btn,
-          { icon: 'doc', onClick: onOpenPrompt, disabled: promptBusy, title: t('openPromptHint') },
+          { icon: 'doc', onClick: onOpenPrompt, disabled: promptBusy || Boolean(locked), title: t('openPromptHint') },
           promptBusy ? h('span', { className: 'avs-btn-spinner', 'aria-hidden': 'true' }) : null,
           promptBusy ? t('promptLoading') : t('openPrompt'),
         ),
@@ -1329,7 +1466,8 @@ function ShotPanel({
             disabled: generateDisabled,
             title: generateDisabled ? firstIssue || t('generateDisabledHint') : t('generateShotHint'),
           },
-          activeVideo ? t('regenerateShot') : t('generateShot'),
+          planBusy ? h('span', { className: 'avs-btn-spinner', 'aria-hidden': 'true' }) : null,
+          planBusy ? t('planBusy') : activeVideo ? t('regenerateShot') : t('generateShot'),
         ),
       ),
     ),

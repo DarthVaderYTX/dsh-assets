@@ -41,6 +41,9 @@ export const VIDEO_DURATION_MAX = 15;
 export const LEGACY_DURATIONS = [6, 10];
 
 export const GENERATION_MODES = ['keyframe', 'direct'];
+/** Shot duration mode (M1.5): `auto` re-estimates before generation; `fixed` keeps the user value. */
+export const DURATION_MODES = ['auto', 'fixed'];
+export const DEFAULT_DURATION_MODE = 'fixed';
 export const JOB_STATUSES = ['queued', 'running', 'succeeded', 'failed', 'cancelled'];
 export const JOB_STAGES = ['keyframe', 'video', 'done'];
 export const ACTIVE_JOB_STATUSES = ['queued', 'running'];

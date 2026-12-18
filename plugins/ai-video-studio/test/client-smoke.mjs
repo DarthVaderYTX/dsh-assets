@@ -1021,7 +1021,7 @@ test('built bundle contains the contracted screens, routes and interaction hooks
     // prompt preview + generation
     'PromptPreviewModal',
     'BatchGenerateModal',
-    'SequentialPreviewModal',
+    'TimelinePlayer',
     'AssetPickerModal',
     'ConfirmDialog',
     'validator.canGenerate',
@@ -1052,9 +1052,14 @@ test('built bundle contains the contracted screens, routes and interaction hooks
     'engine402Hint',
     'posterUrl',
     'capabilities',
-    // player
-    'playerMissingTitle',
-    'playerAutoAdvanceHint',
+    // timeline player + M1.5 durations / version deletion
+    'avs-tplayer',
+    'avs-playhead',
+    'playerScrubHint',
+    'durationMode',
+    'planDurations',
+    'deleteGeneration',
+    'resizeDisabledAutoHint',
   ];
   for (const token of tokens) assert.ok(code.includes(token), `client.js should contain ${token}`);
   // Sanity: no direct provider calls or credential values are embedded.
@@ -1515,13 +1520,17 @@ function dialog(root) {
 }
 
 
-test('UI render integration: project → shot edit/save/undo → generate/poll → 409 → picker → breakdown → restore → player → engine → assets → delete', async () => {
+test('UI render integration: project → shot edit/save/undo → generate/poll → 409 → picker → breakdown → restore → inline player/scrub → version delete → engine → assets → delete', async () => {
 const breakdownValue = F.sampleBreakdownValue();
 breakdownValue.shots[0].durationSec = 20; // unsupported → adjusted + warning
 breakdownValue.shots[1].durationSec = 3; // unsupported → adjusted + warning
 breakdownValue.shots[1].characters.push('神秘人'); // not in candidates → draft + warning
 const llmFake = F.createFakeLlm({
-  responses: [{ text: JSON.stringify(breakdownValue) }],
+  responses: [
+    { text: JSON.stringify(breakdownValue) },
+    { text: JSON.stringify(breakdownValue) },
+    { text: JSON.stringify({ plans: [{ index: 1, durationSec: 5, reason: '短句对白，动作集中' }, { index: 2, durationSec: 8, reason: '动作与对白较长' }] }) },
+  ],
   defaultSelection: { provider: 'deepseek-official', model: 'deepseek-v4' },
 });
 const creds = F.createFakeCredentials({ initial: CRED_KEY });
@@ -1813,19 +1822,21 @@ await withApp(
     assert.ok(compact(textOf(runtime.tree)).includes('拆解提示'), 'breakdown warnings banner shown');
     assert.ok(compact(textOf(runtime.tree)).includes('周叔追来'), 'new shots visible after breakdown');
 
-    click(findButton(runtime.tree, '顺序预览'));
-    await ui.settle();
-    dlg = dialog(runtime.tree);
-    assert.ok(dlg && compact(textOf(dlg)).includes('顺序预览'), 'player dialog opens');
-    assert.ok(compact(textOf(dlg)).includes('尚未生成视频'), 'player pauses with missing-shot hint');
-    assert.equal(findAll(dlg, (node) => node.type === 'video').length, 0, 'no video is faked for a missing shot');
-    click(findButton(dlg, '跳过此镜'));
-    await ui.settle();
-    dlg = dialog(runtime.tree);
-    assert.ok(dlg && compact(textOf(dlg)).includes('镜头02尚未生成视频'), 'skip advances to the next missing shot');
-    click(findButton(dlg, '关闭'));
-    await ui.settle();
-    assert.equal(dialog(runtime.tree), null, 'player closes');
+    // M1.5: the old sequence-preview button/modal is gone. After a breakdown the
+    // new shots have no active videos, so the inline player and playhead stay hidden.
+    assert.equal(findAll(runtime.tree, (node) => node.type === 'button' && compact(node.props['aria-label'] || '') === '顺序预览').length, 0, 'old sequence-preview button removed');
+    assert.equal(findAll(runtime.tree, (node) => node.props && node.props.className === 'avs-tplayer').length, 0, 'inline player hidden when no shot has an active video');
+    assert.equal(findAll(runtime.tree, (node) => node.props && String(node.props.className || '').split(' ').includes('avs-playhead')).length, 0, 'playhead hidden with the player');
+    assert.equal(findAll(runtime.tree, (node) => node.type === 'video').length, 0, 'no video is faked for shots without generations');
+    // Host M1.5 breakdown output is auto-duration; the selected shot shows the
+    // read-only estimate + re-estimate control, and cards carry the auto marker.
+    const firstBrokenCard = findAll(runtime.tree, (node) => node.props && node.props['data-shot-id'])[0];
+    assert.ok(firstBrokenCard, 'timeline shows breakdown shots');
+    assert.equal(firstBrokenCard.props['data-duration-mode'], 'auto', 'breakdown shots default to auto duration');
+    assert.ok(compact(textOf(runtime.tree)).includes('当前估算'), 'auto duration shows the current estimate');
+    assert.equal(byId(runtime.tree, 'avs-shot-duration'), null, 'auto duration has no numeric input');
+    assert.ok(findButton(runtime.tree, '重新估算'), 'auto duration offers a re-estimate button');
+    assert.ok(compact(textOf(runtime.tree)).includes('自动'), 'auto badge/hint shown');
 
     /* ── restore previous storyboard from the project menu ── */
     click(findAll(runtime.tree, (node) => node.type === 'button' && compact(node.props['aria-label'] || '') === '项目菜单')[0]);
@@ -1843,15 +1854,94 @@ await withApp(
     assert.ok(compact(textOf(runtime.tree)).includes('雨夜撕信'), 'restored shot visible');
     assert.ok(!compact(textOf(runtime.tree)).includes('拆解提示'), 'warnings cleared after restore');
 
-    // Player now finds the active video (generated earlier) and uses the server URL.
-    click(findButton(runtime.tree, '顺序预览'));
+    // M1.5: inline timeline player replaces the old sequence-preview modal.
+    // The restored shot has an active video, so the player + playhead appear
+    // above the timeline and use the server-provided active video URL.
+    await ui.settle();
+    const playerRoot = findAll(runtime.tree, (node) => node.props && node.props.className === 'avs-tplayer')[0];
+    assert.ok(playerRoot, 'inline timeline player appears when an active video exists');
+    assert.equal(findAll(runtime.tree, (node) => node.props && node.props.role === 'dialog').length, 0, 'player is inline, not a modal');
+    const playerVideoNodesNow = () => {
+      const root = findAll(runtime.tree, (node) => node.props && node.props.className === 'avs-tplayer')[0];
+      return root ? findAll(root, (node) => node.type === 'video') : [];
+    };
+    let playerVideoNodes = playerVideoNodesNow();
+    assert.ok(playerVideoNodes.length === 1 && String(playerVideoNodes[0].props.src || '').includes('/ai-video-api/media/generation/'), 'player uses the active video URL');
+    assert.equal(findAll(runtime.tree, (node) => node.props && String(node.props.className || '').split(' ').includes('avs-playhead')).length, 1, 'vertical playhead line shown');
+    assert.ok(compact(textOf(runtime.tree)).includes('00:00/00:10'), 'player shows current time and effective timeline duration');
+    assert.ok(findButton(runtime.tree, '播放'), 'play control present');
+
+    // Play → pause via the custom controls; timeupdate advances the playhead.
+    click(findButton(runtime.tree, '播放'));
+    await ui.settle();
+    assert.ok(findButton(runtime.tree, '暂停'), 'play toggles to pause');
+    playerVideoNodes[0].props.onTimeUpdate({ currentTarget: { currentTime: 3 } });
+    await ui.settle();
+    assert.ok(compact(textOf(runtime.tree)).includes('00:03/00:10'), 'timeupdate moves the playhead');
+    assert.equal(findAll(runtime.tree, (node) => node.props && node.props.role === 'dialog').length, 0, 'no modal opens during playback');
+
+    // Scrubbing the ruler pauses playback, moves the playhead and follows the drag.
+    const rulerNode = findAll(runtime.tree, (node) => node.props && String(node.props.className || '').split(' ').includes('avs-ruler'))[0];
+    assert.ok(rulerNode && typeof rulerNode.props.onMouseDown === 'function', 'ruler has a scrub handler');
+    const rulerEvent = (clientX) => ({ clientX, button: 0, currentTarget: { getBoundingClientRect: () => ({ left: 0, width: 400 }) }, preventDefault() {}, stopPropagation() {} });
+    rulerNode.props.onMouseDown(rulerEvent(160));
+    await ui.settle();
+    assert.ok(findButton(runtime.tree, '播放'), 'dragging pauses playback');
+    assert.ok(compact(textOf(runtime.tree)).includes('00:04/00:10'), 'scrubbing maps x=160px to 4s at 40px/s');
+    ui.window.dispatch('mousemove', { clientX: 200 });
+    await ui.settle();
+    assert.ok(compact(textOf(runtime.tree)).includes('00:05/00:10'), 'dragging the ruler updates the playhead');
+    ui.window.dispatch('mouseup', { clientX: 200 });
+    await ui.settle();
+    assert.ok(compact(textOf(runtime.tree)).includes('00:05/00:10'), 'playhead stays at the dragged position after release');
+
+    // Play from the playhead; ending the last video stops at its end (no loop).
+    click(findButton(runtime.tree, '播放'));
+    await ui.settle();
+    playerVideoNodes = playerVideoNodesNow();
+    playerVideoNodes[0].props.onEnded();
+    await ui.settle();
+    assert.ok(findButton(runtime.tree, '播放'), 'playback stops after the last video');
+    assert.ok(compact(textOf(runtime.tree)).includes('00:10/00:10'), 'playhead stops at the end of the last video');
+
+    // Mute toggle.
+    click(findButton(runtime.tree, '静音'));
+    await ui.settle();
+    assert.ok(findButton(runtime.tree, '取消静音'), 'mute toggles');
+    click(findButton(runtime.tree, '取消静音'));
+    await ui.settle();
+    assert.ok(findButton(runtime.tree, '静音'), 'unmute toggles back');
+
+    /* ── version deletion (real Host) ── */
+    const deleteVersionButtons = () =>
+      findAll(
+        runtime.tree,
+        (node) =>
+          node.type === 'button' &&
+          (node.props['aria-label'] === '删除版本' || String(node.props['aria-label'] || '').includes('被同镜视频版本引用')),
+      );
+    let versionDeletes = deleteVersionButtons();
+    assert.ok(versionDeletes.some((node) => node.props.disabled === true && String(node.props['aria-label']).includes('被同镜视频版本引用')), 'keyframe delete is disabled while a video uses it');
+    assert.ok(versionDeletes.some((node) => node.props.disabled !== true && node.props['aria-label'] === '删除版本'), 'video delete is enabled');
+    click(versionDeletes.find((node) => node.props.disabled !== true && node.props['aria-label'] === '删除版本'));
     await ui.settle();
     dlg = dialog(runtime.tree);
-    assert.ok(dlg && compact(textOf(dlg)).includes('顺序预览'), 'player opens for the restored shot');
-    const playerVideos = findAll(dlg, (node) => node.type === 'video');
-    assert.ok(playerVideos.length === 1 && String(playerVideos[0].props.src || '').includes('/ai-video-api/media/generation/'), 'player uses the active video URL');
-    click(findButton(dlg, '关闭'));
+    assert.ok(dlg && compact(textOf(dlg)).includes('删除这个版本'), 'version delete confirmation opens');
+    assert.ok(compact(textOf(dlg)).includes('最后一个视频版本'), 'deleting the last video explains the player fallback');
+    click(findButton(dlg, '确认删除'));
     await ui.settle();
+    assert.ok(compact(textOf(runtime.tree)).includes('版本已删除'), 'version deletion toast shown');
+    assert.equal(findAll(runtime.tree, (node) => node.props && node.props.className === 'avs-tplayer').length, 0, 'player hides when the last active video is deleted');
+    assert.equal(findAll(runtime.tree, (node) => node.props && String(node.props.className || '').split(' ').includes('avs-playhead')).length, 0, 'playhead hides with the player');
+    versionDeletes = deleteVersionButtons();
+    assert.ok(versionDeletes.some((node) => node.props.disabled !== true && node.props['aria-label'] === '删除版本'), 'keyframe becomes deletable once the video is gone');
+    click(versionDeletes.find((node) => node.props.disabled !== true && node.props['aria-label'] === '删除版本'));
+    await ui.settle();
+    dlg = dialog(runtime.tree);
+    assert.ok(dlg && compact(textOf(dlg)).includes('删除这个版本'), 'keyframe delete confirmation opens');
+    click(findButton(dlg, '确认删除'));
+    await ui.settle();
+    assert.ok(compact(textOf(runtime.tree)).includes('还没有生成版本'), 'version list is empty after deleting the last keyframe');
 
     /* ── engine tab: notice, model save, capability refresh, key remove/update ── */
     click(findButton(runtime.tree, '引擎'));
@@ -1987,6 +2077,30 @@ await withApp(
     assert.ok(compact(textOf(runtime.tree)).includes('拆解提示'), 'breakdown warnings shown for the new project');
     assert.ok(findButton(runtime.tree, '生成全部'), 'storyboard toolbar visible after breakdown');
     assert.ok(compact(textOf(runtime.tree)).includes('雨夜天台'), 'breakdown shot rendered');
+
+    // M1.5: breakdown shots are auto-duration. A batch generate flushes, calls
+    // POST /durations/plan for the auto targets, then opens the confirmation
+    // with the updated durations + auto labels. Cancelling creates no jobs.
+    const newAutoCards = findAll(runtime.tree, (node) => node.props && node.props['data-shot-id']);
+    assert.equal(newAutoCards.length, 2, 'new project has two shots');
+    assert.ok(newAutoCards.every((node) => node.props['data-duration-mode'] === 'auto'), 'breakdown shots default to auto');
+    click(findButton(runtime.tree, '生成全部'));
+    await ui.settle();
+    await ui.settle();
+    dlg = dialog(runtime.tree);
+    assert.ok(dlg && compact(textOf(dlg)).includes('确认生成'), 'batch confirmation opens after auto estimation');
+    assert.ok(compact(textOf(dlg)).includes('5s') && compact(textOf(dlg)).includes('8s'), 'batch confirmation shows estimated durations');
+    const batchAutoItems = findAll(dlg, (node) => node.props && node.props['data-duration-mode']);
+    assert.equal(batchAutoItems.length, 2, 'batch list shows duration labels');
+    assert.ok(batchAutoItems.every((node) => node.props['data-duration-mode'] === 'auto'), 'batch items carry auto labels');
+    assert.ok(compact(textOf(dlg)).includes('自动时长'), 'batch confirmation explains auto-duration model calls');
+    assert.equal(llmFake.calls.length, 3, 'plan estimates once (after two breakdown calls), before the confirmation opens');
+    click(findButton(dlg, '取消'));
+    await ui.settle();
+    const plannedState = await apiState(`/projects/${secondPid}`);
+    assert.deepEqual(Array.from(plannedState.project.shots, (shot) => shot.plannedDurationSec), [5, 8], 'auto estimate writes the new planned durations');
+    assert.ok(plannedState.project.shots.every((shot) => shot.durationMode === 'auto'), 'auto mode preserved after the estimate');
+    assert.equal((await apiState(`/projects/${secondPid}/status`)).jobs.length, 0, 'cancelling the confirmation creates no jobs');
   },
 );
 });
@@ -2574,5 +2688,2238 @@ test('script and project settings are locked while AI breakdown is running', asy
   click(findButton(runtime.tree, '剧本'));
   await ui.settle();
   assert.equal(byId(runtime.tree, 'avs-script-input').props.disabled, false, 'script unlocked after breakdown completes');
+  assert.equal(runtime.errors.length, 0, 'no render errors');
+});
+
+/* ── M1.5 fixtures for fake-fetch UI tests ───────────────────────────── */
+const FAKE_TS = '2026-01-01T00:00:00.000Z';
+
+function fakeShotData(overrides) {
+  return Object.assign(
+    {
+      id: 'sht_x',
+      title: '镜头标题',
+      description: '镜头描述',
+      camera: '',
+      plannedDurationSec: 6,
+      durationMode: 'fixed',
+      generationMode: 'keyframe',
+      sceneId: null,
+      characterIds: [],
+      propIds: [],
+      extraAssetIds: [],
+      dialogue: [],
+      referenceMediaIds: null,
+      createdAt: FAKE_TS,
+      updatedAt: FAKE_TS,
+    },
+    overrides || {},
+  );
+}
+
+function fakeGenData(shotId, overrides) {
+  const opts = overrides || {};
+  const kind = opts.kind || 'video';
+  const id = opts.id || (kind === 'video' ? 'gen_v_' + shotId : 'gen_k_' + shotId);
+  const actualDuration = opts.actualDuration !== undefined ? opts.actualDuration : 6;
+  const base =
+    kind === 'video'
+      ? {
+          id,
+          shotId,
+          kind,
+          mode: 'keyframe',
+          active: true,
+          stale: false,
+          model: 'MiniMax-H3',
+          params: { durationSec: 6, resolution: '768P' },
+          createdAt: FAKE_TS,
+          inputFingerprint: 'fp',
+          parentId: 'gen_k_' + shotId,
+          files: [{ kind: 'video', durationSec: actualDuration, mime: 'video/mp4', url: '/ai-video-api/media/generation/' + shotId + '/' + id + '/video.mp4' }],
+          posterUrl: '/ai-video-api/media/generation/' + shotId + '/' + id + '/poster.png',
+        }
+      : {
+          id,
+          shotId,
+          kind,
+          mode: 'keyframe',
+          active: true,
+          stale: false,
+          model: 'MiniMax-H3-Image',
+          params: { resolution: '2K' },
+          createdAt: FAKE_TS,
+          inputFingerprint: 'fp',
+          parentId: null,
+          files: [{ kind: 'image', mime: 'image/png', url: '/ai-video-api/media/generation/' + shotId + '/' + id + '/keyframe.png' }],
+          posterUrl: '/ai-video-api/media/generation/' + shotId + '/' + id + '/keyframe.png',
+        };
+  return Object.assign(base, opts);
+}
+
+function fakeProjectData(id, shots, overrides) {
+  return Object.assign(
+    {
+      id,
+      title: '测试项目',
+      script: '测试剧本',
+      aspectRatio: '16:9',
+      style: '',
+      defaultDurationSec: 6,
+      shots,
+      revision: 1,
+      createdAt: FAKE_TS,
+      updatedAt: FAKE_TS,
+    },
+    overrides || {},
+  );
+}
+
+function fakeOverviewData(project) {
+  return {
+    version: '1.0.0',
+    workspace: '/tmp/avs',
+    assetCount: 0,
+    projects: [
+      {
+        id: project.id,
+        title: project.title,
+        scriptPreview: project.script || '',
+        shotCount: project.shots.length,
+        generatedCount: 0,
+        aspectRatio: project.aspectRatio,
+        updatedAt: project.updatedAt,
+      },
+    ],
+  };
+}
+
+function fakePreviewForShot(shot) {
+  const planned = Number(shot.plannedDurationSec) || 6;
+  const mode = shot.durationMode === 'auto' ? 'auto' : 'fixed';
+  const allowed = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+  const supported = allowed.indexOf(planned) !== -1;
+  const warnings = mode === 'auto' && !supported ? ['自动时长待重新估算（autoDurationPending）：当前估算不在模型允许时长内'] : [];
+  const errors = mode === 'fixed' && !supported ? ['当前固定时长不在模型允许时长内'] : [];
+  return {
+    compiled: {
+      inputFingerprint: 'fp',
+      layers: [],
+      prompts: { image: '', video: '' },
+      references: [],
+      warnings: [],
+      limits: { imagePromptMax: 32000, videoPromptMax: 7000, maxImageReferences: 16, maxVideoReferences: 9 },
+      mode: 'keyframe',
+      durationSec: planned,
+    },
+    validator: { canGenerate: errors.length === 0, errors, warnings },
+  };
+}
+
+function fakePlanState(project, generations, jobs, plan, warnings) {
+  return {
+    project,
+    assets: [],
+    generations: generations || {},
+    jobs: jobs || [],
+    backup: null,
+    currentFingerprints: {},
+    plan: Array.isArray(plan) ? plan : [],
+    warnings: Array.isArray(warnings) ? warnings : [],
+  };
+}
+
+function openProjectButton(root) {
+  return findAll(root, (node) => node.type === 'button' && compact(node.props['aria-label'] || '').includes('打开项目'))[0];
+}
+
+test('duration modes: fixed drafts survive, auto is read-only, unsupported auto estimate does not block, re-estimate updates', async () => {
+  let project = fakeProjectData('prj_auto', [
+    fakeShotData({ id: 'sht_auto', title: '自动镜头', description: '测试描述', plannedDurationSec: 6, durationMode: 'fixed' }),
+  ]);
+  let generations = { sht_auto: [] };
+  const jobs = [];
+  const patches = [];
+  const planBodies = [];
+  let generationCalls = 0;
+
+  const ui = createUi({
+    baseUrl: 'http://avs.test',
+    fetchImpl: async (url, init) => {
+      const target = String(url);
+      const method = (init && init.method) || 'GET';
+      if (target.endsWith('/ai-video-api/overview')) return fakeJsonResponse(fakeOverviewData(project));
+      if (target.endsWith('/ai-video-api/engine')) return fakeJsonResponse(fakeEngineState());
+      if (target.endsWith('/ai-video-api/projects/prj_auto') && method === 'GET') {
+        return fakeJsonResponse(Object.assign({ project, assets: [], generations, jobs, backup: null }, { currentFingerprints: {} }));
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_auto') && method === 'PATCH') {
+        const body = JSON.parse(init.body);
+        patches.push(body);
+        project = Object.assign({}, project, {
+          title: body.title,
+          script: body.script,
+          aspectRatio: body.aspectRatio,
+          style: body.style,
+          defaultDurationSec: body.defaultDurationSec,
+          shots: body.shots,
+          revision: body.baseRevision + 1,
+        });
+        return fakeJsonResponse(Object.assign({ project, generations, jobs, backup: null }, { currentFingerprints: {} }));
+      }
+      if (target.includes('/prompt-preview')) {
+        const shot = project.shots[0];
+        return fakeJsonResponse(fakePreviewForShot(shot));
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_auto/durations/plan')) {
+        const body = JSON.parse(init.body || '{}');
+        planBodies.push(body);
+        const shot = project.shots[0];
+        const previous = shot.plannedDurationSec;
+        project = Object.assign({}, project, {
+          revision: project.revision + 1,
+          shots: [Object.assign({}, shot, { plannedDurationSec: 9, durationMode: 'auto', updatedAt: '2026-01-02T00:00:00.000Z' })],
+        });
+        const plan = [{ shotId: shot.id, title: shot.title, previousDurationSec: previous, durationSec: 9, changed: previous !== 9, reason: '对白较长', skipped: null }];
+        return fakeJsonResponse(fakePlanState(project, generations, jobs, plan, []));
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_auto/generations') && method === 'POST') {
+        generationCalls += 1;
+        return fakeJsonResponse({ jobs: [] });
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_auto/status')) {
+        return fakeJsonResponse({ projectRevision: project.revision, generations, jobs, backup: null });
+      }
+      throw new Error('unexpected request in duration-mode test: ' + method + ' ' + target);
+    },
+  });
+  const { runtime } = ui;
+  await ui.settle();
+  click(openProjectButton(runtime.tree));
+  await ui.settle();
+  await ui.advance(400);
+  await ui.settle();
+
+  // Fixed mode: numeric input keeps the M1 string-draft behaviour; 6s is valid.
+  assert.equal(byId(runtime.tree, 'avs-shot-duration').props.value, '6', 'fixed duration shows the current value');
+  assert.equal(findButton(runtime.tree, '生成此镜').props.disabled, false, 'valid fixed duration enables generation');
+  assert.equal(byId(runtime.tree, 'avs-auto-duration-value'), null, 'auto estimate block hidden in fixed mode');
+
+  // Fixed 20s: local + server validation block generation.
+  focus(byId(runtime.tree, 'avs-shot-duration'));
+  typeInto(byId(runtime.tree, 'avs-shot-duration'), '');
+  await ui.settle();
+  typeInto(byId(runtime.tree, 'avs-shot-duration'), '20');
+  await ui.settle();
+  blur(byId(runtime.tree, 'avs-shot-duration'));
+  await ui.settle();
+  await ui.advance(700);
+  await ui.settle();
+  await ui.advance(400);
+  await ui.settle();
+  assert.equal(patches.length, 1, 'fixed duration edit auto-saved');
+  assert.equal(patches[0].shots[0].plannedDurationSec, 20);
+  assert.equal(patches[0].shots[0].durationMode, 'fixed');
+  assert.equal(findButton(runtime.tree, '生成此镜').props.disabled, true, 'unsupported fixed duration disables generation');
+  assert.ok(compact(textOf(runtime.tree)).includes('当前模型不支持该时长'), 'unsupported fixed duration is flagged');
+
+  // Auto mode: current estimate 20s is unsupported, but generation must NOT be
+  // blocked by a stale auto estimate (server returns canGenerate + warning).
+  const autoModeBtn = findAll(runtime.tree, (node) => node.type === 'button' && node.props['data-duration-mode'] === 'auto' && node.props.role === 'radio')[0];
+  assert.ok(autoModeBtn, 'auto mode button present');
+  click(autoModeBtn);
+  await ui.settle();
+  await ui.advance(700);
+  await ui.settle();
+  await ui.advance(400);
+  await ui.settle();
+  assert.equal(patches.length, 2, 'mode switch auto-saved durationMode only');
+  assert.equal(patches[1].shots[0].durationMode, 'auto');
+  assert.equal(patches[1].shots[0].plannedDurationSec, 20, 'switching mode keeps the current value');
+  assert.equal(byId(runtime.tree, 'avs-shot-duration'), null, 'auto mode has no numeric input');
+  assert.ok(compact(textOf(runtime.tree)).includes('当前估算：20s'), 'auto mode shows the read-only estimate');
+  assert.ok(compact(textOf(runtime.tree)).includes('生成前会自动重新估算'), 'unsupported auto estimate is only a hint');
+  assert.ok(compact(textOf(runtime.tree)).includes('自动时长待重新估算'), 'validator warning for pending auto estimate is shown');
+  assert.equal(findButton(runtime.tree, '生成此镜').props.disabled, false, 'unsupported auto estimate does not disable generation');
+  assert.ok(findButton(runtime.tree, '重新估算'), 're-estimate button available');
+
+  // Manual re-estimate: flush (clean) → plan → merge → toast + updated estimate.
+  click(findButton(runtime.tree, '重新估算'));
+  await ui.settle();
+  await ui.settle();
+  await ui.advance(400);
+  await ui.settle();
+  assert.equal(planBodies.length, 1, 'manual re-estimate calls /durations/plan once');
+  assert.deepEqual(Array.from(planBodies[0].shotIds), ['sht_auto'], 'plan receives the auto shot id');
+  assert.ok(compact(textOf(runtime.tree)).includes('当前估算：9s'), 'estimate updated from the plan response');
+  assert.ok(compact(textOf(runtime.tree)).includes('自动时长：镜1→9s'), 'auto-duration toast shown');
+  assert.equal(compact(textOf(runtime.tree)).includes('生成前会自动重新估算'), false, 'invalid hint disappears once the estimate is supported');
+  assert.equal(findButton(runtime.tree, '生成此镜').props.disabled, false, 'generation stays enabled after re-estimate');
+  assert.equal(patches.length, 2, 'plan result is merged without an extra PATCH');
+  assert.equal(generationCalls, 0, 're-estimate alone creates no generation task');
+  assert.equal(runtime.errors.length, 0, 'no render errors');
+});
+
+test('single generation: flush → plan → create for auto, plan failure aborts, fixed shots never call plan, busy prevents double submit', async () => {
+  let project = fakeProjectData('prj_gen', [
+    fakeShotData({ id: 'sht_a', title: '自动镜头A', description: '描述A', plannedDurationSec: 6, durationMode: 'auto' }),
+    fakeShotData({ id: 'sht_b', title: '固定镜头B', description: '描述B', plannedDurationSec: 6, durationMode: 'fixed' }),
+  ]);
+  const generations = { sht_a: [], sht_b: [] };
+  const jobs = [];
+  const events = [];
+  const patches = [];
+  const planBodies = [];
+  const generationBodies = [];
+  let planCalls = 0;
+  let generationCalls = 0;
+  let planGate = null;
+
+  const ui = createUi({
+    baseUrl: 'http://avs.test',
+    fetchImpl: async (url, init) => {
+      const target = String(url);
+      const method = (init && init.method) || 'GET';
+      if (target.endsWith('/ai-video-api/overview')) return fakeJsonResponse(fakeOverviewData(project));
+      if (target.endsWith('/ai-video-api/engine')) return fakeJsonResponse(fakeEngineState());
+      if (target.endsWith('/ai-video-api/projects/prj_gen') && method === 'GET') {
+        return fakeJsonResponse(Object.assign({ project, assets: [], generations, jobs: [], backup: null }, { currentFingerprints: {} }));
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_gen') && method === 'PATCH') {
+        const body = JSON.parse(init.body);
+        events.push('patch');
+        patches.push(body);
+        project = Object.assign({}, project, {
+          title: body.title,
+          script: body.script,
+          aspectRatio: body.aspectRatio,
+          style: body.style,
+          defaultDurationSec: body.defaultDurationSec,
+          shots: body.shots,
+          revision: body.baseRevision + 1,
+        });
+        return fakeJsonResponse(Object.assign({ project, generations, jobs: [], backup: null }, { currentFingerprints: {} }));
+      }
+      if (target.includes('/prompt-preview')) {
+        const shotId = target.split('/shots/')[1].split('/')[0];
+        const shot = project.shots.find((entry) => entry.id === shotId);
+        return fakeJsonResponse(fakePreviewForShot(shot));
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_gen/durations/plan')) {
+        planCalls += 1;
+        events.push('plan');
+        const body = JSON.parse(init.body || '{}');
+        planBodies.push(body);
+        if (planCalls === 1) {
+          return { ok: false, status: 502, text: async () => JSON.stringify({ error: { code: 'llm-failed', message: '模型调用失败' } }) };
+        }
+        if (planCalls === 2) {
+          planGate = deferred();
+          await planGate.promise;
+        }
+        const shot = project.shots.find((entry) => entry.id === 'sht_a');
+        const previous = shot.plannedDurationSec;
+        project = Object.assign({}, project, {
+          revision: project.revision + 1,
+          shots: project.shots.map((entry) => (entry.id === 'sht_a' ? Object.assign({}, entry, { plannedDurationSec: 8, durationMode: 'auto' }) : entry)),
+        });
+        const plan = [{ shotId: 'sht_a', title: shot.title, previousDurationSec: previous, durationSec: 8, changed: true, reason: '对白较长', skipped: null }];
+        return fakeJsonResponse(fakePlanState(project, generations, [], plan, []));
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_gen/generations') && method === 'POST') {
+        const body = JSON.parse(init.body);
+        events.push('generate');
+        generationCalls += 1;
+        generationBodies.push(body);
+        const incoming = body.shotIds.map((shotId, index) => ({
+          id: 'job_' + generationCalls + '_' + index,
+          shotId,
+          status: 'queued',
+          stage: 'queued',
+          mode: 'keyframe',
+          model: 'MiniMax-H3',
+          createdAt: FAKE_TS,
+          updatedAt: FAKE_TS,
+          startedAt: null,
+        }));
+        return fakeJsonResponse({ jobs: incoming });
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_gen/status')) {
+        return fakeJsonResponse({ projectRevision: project.revision, generations, jobs: [], backup: null });
+      }
+      throw new Error('unexpected request in single-generation test: ' + method + ' ' + target);
+    },
+  });
+  const { runtime } = ui;
+  await ui.settle();
+  click(openProjectButton(runtime.tree));
+  await ui.settle();
+  await ui.advance(400);
+  await ui.settle();
+  assert.ok(byId(runtime.tree, 'avs-shot-description'), 'auto shot selected');
+  typeInto(byId(runtime.tree, 'avs-shot-description'), '描述A（修改）');
+  await ui.settle();
+
+  // 1) Auto single generation: flush first, then plan. A plan failure aborts
+  // without creating a task and surfaces the server error.
+  click(findButton(runtime.tree, '生成此镜'));
+  await ui.settle();
+  await ui.settle();
+  assert.deepEqual(events, ['patch', 'plan'], 'flush (PATCH) happens before the plan call');
+  assert.ok(patches[0].shots[0].description.includes('修改'), 'pending edits are flushed before planning');
+  assert.equal(generationCalls, 0, 'a failed estimate creates no generation task');
+  assert.ok(compact(textOf(runtime.tree)).includes('自动时长估算失败：模型调用失败'), 'plan failure shown in the panel');
+  assert.equal(dialog(runtime.tree), null, 'no confirmation dialog on plan failure');
+  assert.equal(findButton(runtime.tree, '生成此镜').props.disabled, false, 'user can retry after a plan failure');
+
+  // 2) Retry: plan is gated; while it runs the button shows busy and a second
+  // click cannot create a second task.
+  click(findButton(runtime.tree, '生成此镜'));
+  await F.waitUntil(() => planCalls === 2 && Boolean(planGate), { timeoutMs: 1500, pollMs: 5, label: 'gated plan request' });
+  await runtime.renderOnce();
+  const busyBtn = findButton(runtime.tree, '正在估算自动时长…');
+  assert.ok(busyBtn && busyBtn.props.disabled === true, 'generate button shows the estimating busy state');
+  assert.equal(findButton(runtime.tree, '重新估算').props.disabled, true, 're-estimate disabled while planning');
+  assert.equal(findButton(runtime.tree, '新增分镜').props.disabled, true, 'toolbar mutations disabled while planning');
+  click(busyBtn);
+  await runtime.renderOnce();
+  assert.equal(planCalls, 2, 'clicking the busy generate button does not start another plan');
+  assert.equal(generationCalls, 0, 'no task is created while the estimate is pending');
+  planGate.resolve();
+  await ui.settle();
+  await ui.settle();
+  assert.equal(planCalls, 2, 'estimate called once for the retry');
+  assert.equal(generationCalls, 1, 'generation starts only after the estimate resolves');
+  assert.ok(events.indexOf('plan') < events.indexOf('generate'), 'plan precedes task creation');
+  assert.deepEqual(Array.from(planBodies[1].shotIds), ['sht_a'], 'plan targets the auto shot');
+  assert.deepEqual(Array.from(generationBodies[0].shotIds), ['sht_a'], 'task created for the auto shot');
+  assert.ok(compact(textOf(runtime.tree)).includes('自动时长：镜1→8s'), 'auto-duration toast shown');
+  assert.ok(compact(textOf(runtime.tree)).includes('排队中'), 'created job is shown');
+
+  // 3) Fixed single generation: no estimate call at all.
+  const cardB = findAll(runtime.tree, (node) => node.props && node.props['data-shot-id'] === 'sht_b')[0];
+  assert.ok(cardB, 'fixed shot card');
+  click(cardB);
+  await ui.settle();
+  assert.ok(byId(runtime.tree, 'avs-shot-duration'), 'fixed shot shows the numeric input');
+  click(findButton(runtime.tree, '生成此镜'));
+  await ui.settle();
+  await ui.settle();
+  assert.equal(planCalls, 2, 'fixed shot generation never calls /durations/plan');
+  assert.equal(generationCalls, 2, 'fixed shot task created directly after flush');
+  assert.deepEqual(Array.from(generationBodies[1].shotIds), ['sht_b'], 'task target is the fixed shot');
+  assert.deepEqual(events, ['patch', 'plan', 'plan', 'generate', 'generate'], 'exact request order for the three attempts');
+  assert.equal(runtime.errors.length, 0, 'no render errors');
+});
+
+test('batch generation: auto targets estimate before the confirmation, failure creates nothing, fixed-only batches skip the plan, busy prevents duplicates', async () => {
+  let project = fakeProjectData('prj_batch', [
+    fakeShotData({ id: 'sht_a', title: '自动镜头A', description: '描述A', plannedDurationSec: 6, durationMode: 'auto' }),
+    fakeShotData({ id: 'sht_b', title: '固定镜头B', description: '描述B', plannedDurationSec: 6, durationMode: 'fixed' }),
+  ]);
+  const generations = { sht_a: [], sht_b: [] };
+  const events = [];
+  const patches = [];
+  const planBodies = [];
+  const generationBodies = [];
+  let planCalls = 0;
+  let generationCalls = 0;
+  let planGate = null;
+
+  const ui = createUi({
+    baseUrl: 'http://avs.test',
+    fetchImpl: async (url, init) => {
+      const target = String(url);
+      const method = (init && init.method) || 'GET';
+      if (target.endsWith('/ai-video-api/overview')) return fakeJsonResponse(fakeOverviewData(project));
+      if (target.endsWith('/ai-video-api/engine')) return fakeJsonResponse(fakeEngineState());
+      if (target.endsWith('/ai-video-api/projects/prj_batch') && method === 'GET') {
+        return fakeJsonResponse(Object.assign({ project, assets: [], generations, jobs: [], backup: null }, { currentFingerprints: {} }));
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_batch') && method === 'PATCH') {
+        const body = JSON.parse(init.body);
+        events.push('patch');
+        patches.push(body);
+        project = Object.assign({}, project, {
+          title: body.title,
+          script: body.script,
+          aspectRatio: body.aspectRatio,
+          style: body.style,
+          defaultDurationSec: body.defaultDurationSec,
+          shots: body.shots,
+          revision: body.baseRevision + 1,
+        });
+        return fakeJsonResponse(Object.assign({ project, generations, jobs: [], backup: null }, { currentFingerprints: {} }));
+      }
+      if (target.includes('/prompt-preview')) {
+        const shotId = target.split('/shots/')[1].split('/')[0];
+        return fakeJsonResponse(fakePreviewForShot(project.shots.find((entry) => entry.id === shotId)));
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_batch/durations/plan')) {
+        planCalls += 1;
+        events.push('plan');
+        const body = JSON.parse(init.body || '{}');
+        planBodies.push(body);
+        if (planCalls === 2) {
+          return { ok: false, status: 502, text: async () => JSON.stringify({ error: { code: 'llm-failed', message: '模型调用失败' } }) };
+        }
+        if (planCalls === 3) {
+          planGate = deferred();
+          await planGate.promise;
+        }
+        const targets = Array.isArray(body.shotIds) ? body.shotIds : [];
+        const plan = [];
+        let changed = false;
+        const nextShots = project.shots.map((shot) => {
+          if (targets.indexOf(shot.id) === -1 || shot.durationMode !== 'auto') return shot;
+          const previous = shot.plannedDurationSec;
+          if (previous === 8) {
+            plan.push({ shotId: shot.id, title: shot.title, previousDurationSec: previous, durationSec: 8, changed: false, reason: '', skipped: null });
+            return shot;
+          }
+          changed = true;
+          plan.push({ shotId: shot.id, title: shot.title, previousDurationSec: previous, durationSec: 8, changed: true, reason: '对白较长', skipped: null });
+          return Object.assign({}, shot, { plannedDurationSec: 8, updatedAt: '2026-01-02T00:00:00.000Z' });
+        });
+        if (changed) project = Object.assign({}, project, { shots: nextShots, revision: project.revision + 1 });
+        return fakeJsonResponse(fakePlanState(project, generations, [], plan, []));
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_batch/generations') && method === 'POST') {
+        const body = JSON.parse(init.body);
+        events.push('generate');
+        generationCalls += 1;
+        generationBodies.push(body);
+        const incoming = body.shotIds.map((shotId, index) => ({
+          id: 'job_' + generationCalls + '_' + index,
+          shotId,
+          status: 'queued',
+          stage: 'queued',
+          mode: 'keyframe',
+          model: 'MiniMax-H3',
+          createdAt: FAKE_TS,
+          updatedAt: FAKE_TS,
+          startedAt: null,
+        }));
+        return fakeJsonResponse({ jobs: incoming });
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_batch/status')) {
+        return fakeJsonResponse({ projectRevision: project.revision, generations, jobs: [], backup: null });
+      }
+      throw new Error('unexpected request in batch test: ' + method + ' ' + target);
+    },
+  });
+  const { runtime } = ui;
+  await ui.settle();
+  click(openProjectButton(runtime.tree));
+  await ui.settle();
+  await ui.advance(400);
+  await ui.settle();
+
+  // 1) Dirty edit → Generate all: PATCH flushes first, then the auto plan runs,
+  // and only then the confirmation opens with updated durations + auto labels.
+  typeInto(byId(runtime.tree, 'avs-shot-description'), '描述A（修改）');
+  await ui.settle();
+  click(findButton(runtime.tree, '生成全部'));
+  await ui.settle();
+  await ui.settle();
+  assert.deepEqual(events, ['patch', 'plan'], 'batch estimate flushes edits then plans before opening the dialog');
+  assert.ok(patches[0].shots[0].description.includes('修改'), 'pending edit flushed before planning');
+  assert.deepEqual(Array.from(planBodies[0].shotIds), ['sht_a', 'sht_b'], 'plan targets all batch targets');
+  let dlg = dialog(runtime.tree);
+  assert.ok(dlg && compact(textOf(dlg)).includes('确认生成'), 'batch confirmation opens after estimating');
+  let batchItems = findAll(dlg, (node) => node.props && node.props['data-duration-mode']);
+  assert.equal(batchItems.length, 2, 'both targets listed in the confirmation');
+  const autoItem = batchItems.find((node) => node.props['data-duration-mode'] === 'auto');
+  const fixedItem = batchItems.find((node) => node.props['data-duration-mode'] === 'fixed');
+  assert.ok(autoItem && compact(textOf(autoItem)).includes('8s') && compact(textOf(autoItem)).includes('自动'), 'auto item shows the estimated duration + auto label');
+  assert.ok(fixedItem && compact(textOf(fixedItem)).includes('6s') && compact(textOf(fixedItem)).includes('定长'), 'fixed item shows its duration + fixed label');
+  assert.ok(compact(textOf(dlg)).includes('自动时长'), 'confirmation explains the extra model call');
+  assert.equal(generationCalls, 0, 'opening the confirmation creates no task');
+  assert.equal(planCalls, 1, 'one estimate call for the batch');
+  click(findButton(dlg, '取消'));
+  await ui.settle();
+  assert.equal(dialog(runtime.tree), null, 'confirmation closes on cancel');
+  assert.ok(compact(textOf(runtime.tree)).includes('总时长14s'), 'estimated durations are kept after cancelling');
+  assert.equal(generationCalls, 0, 'cancelling creates no tasks');
+
+  // 2) Plan failure: no confirmation, no tasks, server error shown.
+  click(findButton(runtime.tree, '生成全部'));
+  await ui.settle();
+  await ui.settle();
+  assert.equal(planCalls, 2, 'second batch attempt calls the estimate');
+  assert.equal(dialog(runtime.tree), null, 'no confirmation when the estimate fails');
+  assert.equal(generationCalls, 0, 'estimate failure creates no tasks');
+  assert.ok(compact(textOf(runtime.tree)).includes('自动时长估算失败：模型调用失败'), 'estimate failure shown');
+  assert.equal(findButton(runtime.tree, '生成全部').props.disabled, false, 'user can retry the batch');
+
+  // 3) Fixed-only selected batch: no plan call, no pre-flush; dialog opens directly.
+  click(findAll(runtime.tree, (node) => node.props && node.props['data-shot-id'] === 'sht_b')[0]);
+  await ui.settle();
+  click(findButton(runtime.tree, '生成选中'));
+  await ui.settle();
+  assert.equal(planCalls, 2, 'fixed-only batch never calls /durations/plan');
+  assert.equal(generationCalls, 0, 'fixed-only batch still waits for confirmation');
+  dlg = dialog(runtime.tree);
+  assert.ok(dlg && compact(textOf(dlg)).includes('确认生成'), 'fixed-only confirmation opens directly');
+  batchItems = findAll(dlg, (node) => node.props && node.props['data-duration-mode']);
+  assert.equal(batchItems.length, 1, 'only the selected fixed shot listed');
+  assert.equal(batchItems[0].props['data-duration-mode'], 'fixed');
+  assert.equal(compact(textOf(dlg)).includes('自动时长'), false, 'no auto-duration hint for fixed-only batches');
+  click(findButton(dlg, '取消'));
+  await ui.settle();
+
+  // 4) Auto batch with a gated plan: busy state, no double submit, then confirm.
+  click(findAll(runtime.tree, (node) => node.props && node.props['data-shot-id'] === 'sht_a')[0]);
+  await ui.settle();
+  click(findButton(runtime.tree, '生成全部'));
+  await F.waitUntil(() => planCalls === 3 && Boolean(planGate), { timeoutMs: 1500, pollMs: 5, label: 'gated batch plan' });
+  await runtime.renderOnce();
+  const busyBatch = findButton(runtime.tree, '正在估算自动时长…');
+  assert.ok(busyBatch && busyBatch.props.disabled === true, 'generate-all shows the estimating busy state');
+  assert.equal(findButton(runtime.tree, '新增分镜').props.disabled, true, 'toolbar mutations disabled while estimating');
+  assert.equal(dialog(runtime.tree), null, 'confirmation stays closed while estimating');
+  click(busyBatch);
+  await runtime.renderOnce();
+  assert.equal(planCalls, 3, 'clicking the busy button does not start another estimate');
+  assert.equal(generationCalls, 0, 'no tasks created while estimating');
+  planGate.resolve();
+  await ui.settle();
+  await ui.settle();
+  dlg = dialog(runtime.tree);
+  assert.ok(dlg && compact(textOf(dlg)).includes('确认生成'), 'confirmation opens after the estimate resolves');
+  assert.equal(generationCalls, 0, 'still no task before confirming');
+  click(findButton(dlg, '确认生成'));
+  await ui.settle();
+  await ui.settle();
+  assert.equal(generationCalls, 1, 'confirm creates the batch tasks once');
+  assert.deepEqual(Array.from(generationBodies[0].shotIds), ['sht_a', 'sht_b'], 'tasks created for both targets');
+  assert.equal(dialog(runtime.tree), null, 'confirmation closes after submitting');
+  assert.deepEqual(events, ['patch', 'plan', 'plan', 'plan', 'generate'], 'exact request order for the batch scenarios');
+  assert.ok(compact(textOf(runtime.tree)).includes('排队中'), 'batch jobs shown');
+  assert.equal(runtime.errors.length, 0, 'no render errors');
+});
+
+test('timeline uses effective durations, flags plan/actual and resize locks, and the inline player scrubs/skips/plays across shots', async () => {
+  const now = '2026-03-01T00:00:00.000Z';
+  let project = fakeProjectData('prj_time', [
+    fakeShotData({ id: 'sht_1', title: '镜头一', description: '一', plannedDurationSec: 8, durationMode: 'fixed' }),
+    fakeShotData({ id: 'sht_2', title: '镜头二', description: '二', plannedDurationSec: 6, durationMode: 'auto' }),
+    fakeShotData({ id: 'sht_3', title: '镜头三', description: '三', plannedDurationSec: 9, durationMode: 'auto' }),
+    fakeShotData({ id: 'sht_4', title: '镜头四', description: '四', plannedDurationSec: 2, durationMode: 'fixed' }),
+  ]);
+  let generations = {
+    sht_1: [
+      fakeGenData('sht_1', { id: 'gen_k1', kind: 'keyframe', active: true, createdAt: '2026-01-10T00:00:00.000Z' }),
+      fakeGenData('sht_1', { id: 'gen_v1', kind: 'video', active: true, parentId: 'gen_k1', createdAt: now, actualDuration: 5 }),
+      fakeGenData('sht_1', { id: 'gen_v2', kind: 'video', active: false, parentId: 'gen_k1', createdAt: '2026-02-01T00:00:00.000Z', actualDuration: 7 }),
+    ],
+    sht_2: [fakeGenData('sht_2', { id: 'gen_k2', kind: 'keyframe', active: true, createdAt: '2026-01-10T00:00:00.000Z' })],
+    sht_3: [
+      fakeGenData('sht_3', { id: 'gen_k3', kind: 'keyframe', active: true, createdAt: '2026-01-10T00:00:00.000Z' }),
+      fakeGenData('sht_3', { id: 'gen_v3', kind: 'video', active: true, parentId: 'gen_k3', createdAt: now, actualDuration: 4 }),
+    ],
+    sht_4: [],
+  };
+  const patches = [];
+  const ui = createUi({
+    baseUrl: 'http://avs.test',
+    fetchImpl: async (url, init) => {
+      const target = String(url);
+      const method = (init && init.method) || 'GET';
+      if (target.endsWith('/ai-video-api/overview')) return fakeJsonResponse(fakeOverviewData(project));
+      if (target.endsWith('/ai-video-api/engine')) return fakeJsonResponse(fakeEngineState());
+      if (target.endsWith('/ai-video-api/projects/prj_time') && method === 'GET') {
+        return fakeJsonResponse(Object.assign({ project, assets: [], generations, jobs: [], backup: null }, { currentFingerprints: {} }));
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_time') && method === 'PATCH') {
+        const body = JSON.parse(init.body);
+        patches.push(body);
+        project = Object.assign({}, project, {
+          title: body.title,
+          script: body.script,
+          aspectRatio: body.aspectRatio,
+          style: body.style,
+          defaultDurationSec: body.defaultDurationSec,
+          shots: body.shots,
+          revision: body.baseRevision + 1,
+        });
+        return fakeJsonResponse(Object.assign({ project, generations, jobs: [], backup: null }, { currentFingerprints: {} }));
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_time/shots/sht_1/generations/gen_v2/activate') && method === 'POST') {
+        const keyframes = generations.sht_1.filter((entry) => entry.kind === 'keyframe');
+        const nextVideos = generations.sht_1
+          .filter((entry) => entry.kind === 'video')
+          .map((entry) => Object.assign({}, entry, { active: entry.id === 'gen_v2' }));
+        generations = Object.assign({}, generations, { sht_1: keyframes.concat(nextVideos) });
+        return fakeJsonResponse({ projectRevision: project.revision, generations, jobs: [], backup: null, currentFingerprints: {} });
+      }
+      if (target.includes('/prompt-preview')) {
+        const shotId = target.split('/shots/')[1].split('/')[0];
+        return fakeJsonResponse(fakePreviewForShot(project.shots.find((entry) => entry.id === shotId)));
+      }
+      throw new Error('unexpected request in timeline-player test: ' + method + ' ' + target);
+    },
+  });
+  const { runtime } = ui;
+  await ui.settle();
+  click(openProjectButton(runtime.tree));
+  await ui.settle();
+  await ui.advance(400);
+  await ui.settle();
+
+  const playerRootNow = () => findAll(runtime.tree, (node) => node.props && node.props.className === 'avs-tplayer')[0];
+  const playerVideoNodesNow = () => {
+    const root = playerRootNow();
+    return root ? findAll(root, (node) => node.type === 'video') : [];
+  };
+  const cardById = (id) => findAll(runtime.tree, (node) => node.props && node.props['data-shot-id'] === id)[0];
+  const selectedCard = () => findAll(runtime.tree, (node) => node.props && node.props['data-shot-id'] && node.props['aria-pressed'] === 'true')[0];
+
+  // Effective durations: active video actual length wins over the plan.
+  // sht_1: 8 planned → 5 actual; sht_2: 6; sht_3: 9 planned → 4 actual; sht_4: 2.
+  assert.ok(compact(textOf(runtime.tree)).includes('总时长17s'), 'timeline total uses effective durations');
+  assert.ok(compact(textOf(runtime.tree)).includes('共17s'), 'project meta total uses effective durations');
+  assert.equal(cardById('sht_1').props['data-effective-duration'], '5', 'active video actual duration is effective');
+  assert.equal(cardById('sht_2').props['data-effective-duration'], '6');
+  assert.equal(cardById('sht_3').props['data-effective-duration'], '4');
+  assert.equal(cardById('sht_4').props['data-effective-duration'], '2');
+  assert.equal(cardById('sht_1').props['data-duration-mode'], 'fixed');
+  assert.equal(cardById('sht_2').props['data-duration-mode'], 'auto');
+  assert.equal(cardById('sht_3').props['data-duration-mode'], 'auto');
+  assert.ok(compact(textOf(cardById('sht_1'))).includes('实际5s·计划8s'), 'plan/actual mismatch shown on the card');
+  assert.ok(compact(textOf(cardById('sht_3'))).includes('实际4s·计划9s'), 'plan/actual mismatch shown for auto+video');
+  assert.ok(compact(textOf(cardById('sht_2'))).includes('自动'), 'auto badge shown on the card');
+
+  // Resize locks: auto and/or active video disable the handle with a reason;
+  // only the fixed shot without a video keeps an interactive handle.
+  const disabledResize = (id) => {
+    const card = cardById(id);
+    return findAll(card, (node) => node.props && node.props['data-resize-disabled'] === 'true')[0] || null;
+  };
+  assert.ok(disabledResize('sht_1') && String(disabledResize('sht_1').props.title).includes('已有当前视频'), 'video locks resize with a video reason');
+  assert.ok(disabledResize('sht_2') && String(disabledResize('sht_2').props.title).includes('自动时长'), 'auto locks resize with an auto reason');
+  assert.ok(disabledResize('sht_3') && String(disabledResize('sht_3').props.title).includes('自动时长且已有当前视频'), 'auto+video lock explains both');
+  assert.equal(disabledResize('sht_4'), null, 'fixed shot without video keeps resize enabled');
+
+  // Player renders inline above the timeline for the active video of shot 1.
+  assert.ok(playerRootNow(), 'inline player visible with an active video');
+  let videos = playerVideoNodesNow();
+  assert.ok(videos.length === 1 && String(videos[0].props.src).includes('/generation/sht_1/gen_v1/video.mp4'), 'player renders the active video of the selected shot');
+  assert.ok(compact(textOf(playerRootNow())).includes('00:00/00:17'), 'player time starts at 0 with the effective total');
+  assert.equal(selectedCard().props['data-shot-id'], 'sht_1');
+
+  // Scrub on the ruler: 40px/s → x=160 is 4s inside shot 1; dragging to 240px
+  // crosses into shot 2 (no video): playback pauses, selection follows, and
+  // the stage shows the missing-video placeholder.
+  const rulerNode = findAll(runtime.tree, (node) => node.props && String(node.props.className || '').split(' ').includes('avs-ruler'))[0];
+  const rulerEvent = (clientX) => ({ clientX, button: 0, currentTarget: { getBoundingClientRect: () => ({ left: 0, width: 680 }) }, preventDefault() {}, stopPropagation() {} });
+  rulerNode.props.onMouseDown(rulerEvent(160));
+  await ui.settle();
+  assert.ok(compact(textOf(runtime.tree)).includes('00:04/00:17'), 'scrubbing moves the playhead to 4s');
+  assert.equal(selectedCard().props['data-shot-id'], 'sht_1');
+  ui.window.dispatch('mousemove', { clientX: 240 });
+  await ui.settle();
+  assert.ok(compact(textOf(runtime.tree)).includes('00:06/00:17'), 'dragging moves the playhead to 6s');
+  assert.equal(selectedCard().props['data-shot-id'], 'sht_2', 'selection follows the playhead into the missing shot');
+  assert.equal(playerVideoNodesNow().length, 0, 'no video element for a shot without an active video');
+  assert.ok(compact(textOf(playerRootNow())).includes('此分镜尚未生成视频'), 'missing-video placeholder shown');
+  const keyframeFallback = findAll(playerRootNow(), (node) => node.type === 'img' && String(node.props.className || '').split(' ').includes('avs-tplayer-keyframe'))[0];
+  assert.ok(keyframeFallback && String(keyframeFallback.props.src).includes('/generation/sht_2/gen_k2/keyframe.png'), 'missing video falls back to the active keyframe image');
+  assert.ok(compact(textOf(runtime.tree)).includes('当前估算：6s'), 'panel follows the selected auto shot');
+  ui.window.dispatch('mouseup', { clientX: 240 });
+  await ui.settle();
+  assert.equal(findButton(playerRootNow(), '播放') && findButton(playerRootNow(), '播放').props.disabled, false, 'dragging left playback paused');
+
+  // Play from the missing shot: skip to the next playable shot (shot 3, start 11s).
+  click(findButton(playerRootNow(), '播放'));
+  await ui.settle();
+  assert.ok(compact(textOf(runtime.tree)).includes('00:11/00:17'), 'play skips the missing shot to the next video start');
+  assert.equal(selectedCard().props['data-shot-id'], 'sht_3', 'selection follows the skipped playback start');
+  videos = playerVideoNodesNow();
+  assert.ok(videos.length === 1 && String(videos[0].props.src).includes('/generation/sht_3/gen_v3/video.mp4'), 'player switches to the next active video');
+  assert.ok(findButton(playerRootNow(), '暂停'), 'player reports playing after skipping');
+
+  // End of the last playable video: stop at its end (trailing shot 4 has no video).
+  videos[0].props.onEnded();
+  await ui.settle();
+  assert.ok(findButton(playerRootNow(), '播放'), 'playback stops after the last video');
+  assert.ok(compact(textOf(runtime.tree)).includes('00:15/00:17'), 'playhead stops at the end of the last playable video');
+  assert.equal(selectedCard().props['data-shot-id'], 'sht_3', 'last video shot stays selected');
+
+  // Cross-shot continuous playback: from 4s in shot 1, ending the video skips
+  // the missing shot 2 and continues with shot 3 without a pause.
+  rulerNode.props.onMouseDown(rulerEvent(160));
+  await ui.settle();
+  ui.window.dispatch('mouseup', { clientX: 160 });
+  await ui.settle();
+  click(findButton(playerRootNow(), '播放'));
+  await ui.settle();
+  videos = playerVideoNodesNow();
+  videos[0].props.onTimeUpdate({ currentTarget: { currentTime: 3 } });
+  await ui.settle();
+  assert.ok(compact(textOf(runtime.tree)).includes('00:03/00:17'), 'timeupdate advances the playhead within the shot');
+  videos[0].props.onEnded();
+  await ui.settle();
+  assert.ok(compact(textOf(runtime.tree)).includes('00:11/00:17'), 'ending a shot continues at the next playable shot start');
+  assert.equal(selectedCard().props['data-shot-id'], 'sht_3', 'selection follows continuous playback');
+  assert.ok(findButton(playerRootNow(), '暂停'), 'continuous playback stays in the playing state');
+  videos = playerVideoNodesNow();
+  assert.ok(videos.length === 1 && String(videos[0].props.src).includes('/generation/sht_3/gen_v3/video.mp4'), 'next shot video loaded for continuous playback');
+  videos[0].props.onTimeUpdate({ currentTarget: { currentTime: 1 } });
+  await ui.settle();
+  assert.ok(compact(textOf(runtime.tree)).includes('00:12/00:17'), 'timeupdate continues on the next shot');
+
+  // Previous / next shot controls move to adjacent shots (including missing
+  // ones), pause playback and place the playhead at the shot start.
+  click(findButton(playerRootNow(), '下一镜'));
+  await ui.settle();
+  assert.equal(selectedCard().props['data-shot-id'], 'sht_4', 'next moves to the following shot');
+  assert.ok(compact(textOf(runtime.tree)).includes('00:15/00:17'), 'next places the playhead at the shot start');
+  assert.equal(playerVideoNodesNow().length, 0, 'missing shot shows no video');
+  assert.ok(compact(textOf(playerRootNow())).includes('此分镜尚未生成视频'), 'shot without video or keyframe shows the placeholder');
+  assert.ok(findButton(playerRootNow(), '播放'), 'next pauses playback');
+  click(findButton(playerRootNow(), '上一镜'));
+  await ui.settle();
+  assert.equal(selectedCard().props['data-shot-id'], 'sht_3', 'previous moves back to the video shot');
+  assert.ok(compact(textOf(runtime.tree)).includes('00:11/00:17'), 'previous places the playhead at the shot start');
+  videos = playerVideoNodesNow();
+  assert.ok(videos.length === 1 && String(videos[0].props.src).includes('/generation/sht_3/gen_v3/video.mp4'), 'previous reloads the shot video');
+
+  // Version switch while playing: activating another video of the shot at the
+  // playhead pauses playback, keeps the offset and reloads the new active
+  // video; effective duration + totals follow the new actual duration.
+  click(cardById('sht_1'));
+  await ui.settle();
+  click(findButton(playerRootNow(), '播放'));
+  await ui.settle();
+  videos = playerVideoNodesNow();
+  videos[0].props.onTimeUpdate({ currentTarget: { currentTime: 2 } });
+  await ui.settle();
+  assert.ok(compact(textOf(runtime.tree)).includes('00:02/00:17'), 'playing shot 1 at offset 2s');
+  const altRow = findAll(runtime.tree, (node) => node.props && String(node.props.className || '').split(' ').includes('avs-version-row') && compact(textOf(node)).includes('设为当前'))[0];
+  assert.ok(altRow, 'inactive alternative video row has Set active');
+  click(findButton(altRow, '设为当前'));
+  await ui.settle();
+  await ui.settle();
+  assert.ok(findButton(playerRootNow(), '播放'), 'version switch pauses playback');
+  assert.ok(compact(textOf(runtime.tree)).includes('00:02/00:19'), 'playhead keeps the offset; total follows the new actual duration');
+  videos = playerVideoNodesNow();
+  assert.ok(videos.length === 1 && String(videos[0].props.src).includes('/generation/sht_1/gen_v2/video.mp4'), 'player reloads the newly active video');
+  assert.equal(cardById('sht_1').props['data-effective-duration'], '7', 'effective duration follows the new active video');
+  assert.ok(compact(textOf(cardById('sht_1'))).includes('实际7s·计划8s'), 'plan/actual label updates after the switch');
+
+  // Structure change: deleting the shot at the playhead pauses playback,
+  // recomputes the total, re-syncs selection/playhead to the remaining shots
+  // and refreshes the player (the deleted shot's video is gone; shot 1 remains).
+  click(cardById('sht_3'));
+  await ui.settle();
+  click(findButton(playerRootNow(), '播放'));
+  await ui.settle();
+  assert.ok(compact(textOf(runtime.tree)).includes('00:13/00:19'), 'playing shot 3 at its new start after the switch');
+  click(findButton(runtime.tree, '删除镜头'));
+  await ui.settle();
+  let dlg = dialog(runtime.tree);
+  assert.ok(dlg && compact(textOf(dlg)).includes('删除分镜'), 'delete-shot confirmation opens');
+  click(findButton(dlg, '删除镜头'));
+  await ui.settle();
+  await ui.settle();
+  assert.ok(findButton(playerRootNow(), '播放'), 'structure change pauses playback');
+  assert.equal(findAll(runtime.tree, (node) => node.props && node.props['data-shot-id']).length, 3, 'deleted shot removed from the timeline');
+  assert.equal(selectedCard().props['data-shot-id'], 'sht_4', 'selection falls back to the next remaining shot');
+  assert.ok(compact(textOf(runtime.tree)).includes('总时长15s'), 'timeline total recomputed after deletion');
+  assert.ok(compact(textOf(runtime.tree)).includes('00:13/00:15'), 'playhead re-syncs inside the new total/selection');
+  assert.equal(playerVideoNodesNow().length, 0, 'newly selected shot without video shows the placeholder');
+  assert.ok(compact(textOf(playerRootNow())).includes('此分镜尚未生成视频'), 'placeholder shown after the structure change');
+  await ui.advance(700);
+  await ui.settle();
+  assert.equal(patches.length, 1, 'shot deletion auto-saved');
+  assert.equal(patches[0].shots.length, 3, 'PATCH persists the 3 remaining shots');
+
+  // Resize keyboard + undo/redo still work for a fixed shot without a video;
+  // playhead/selection stay in sync while the effective total changes.
+  const resizeHandle = findAll(cardById('sht_4'), (node) => node.props && node.props.role === 'slider' && typeof node.props.onKeyDown === 'function')[0];
+  assert.ok(resizeHandle, 'fixed shot without video keeps an interactive resize handle');
+  resizeHandle.props.onKeyDown({ key: 'ArrowRight', preventDefault() {}, stopPropagation() {} });
+  await ui.settle();
+  assert.equal(cardById('sht_4').props['data-effective-duration'], '3', 'keyboard resize updates the fixed planned duration');
+  assert.ok(compact(textOf(runtime.tree)).includes('总时长16s'), 'total follows the resized shot');
+  await ui.advance(700);
+  await ui.settle();
+  assert.equal(patches.length, 2, 'resize auto-saved');
+  assert.equal(patches[1].shots.find((shot) => shot.id === 'sht_4').plannedDurationSec, 3, 'resize PATCH contains the new planned duration');
+  click(findButton(runtime.tree, '撤销'));
+  await ui.settle();
+  assert.equal(cardById('sht_4').props['data-effective-duration'], '2', 'undo restores the resized duration');
+  assert.ok(compact(textOf(runtime.tree)).includes('总时长15s'), 'total follows undo');
+  click(findButton(runtime.tree, '重做'));
+  await ui.settle();
+  assert.equal(cardById('sht_4').props['data-effective-duration'], '3', 'redo re-applies the resize');
+  assert.ok(compact(textOf(runtime.tree)).includes('总时长16s'), 'total follows redo');
+  assert.equal(runtime.errors.length, 0, 'no render errors');
+});
+
+test('version deletion: keyframe locks (video + active job), viewGen fallback, 409 dialog error, active fallback refreshes the player', async () => {
+  const project = fakeProjectData('prj_del', [
+    fakeShotData({ id: 'sht_1', title: '版本镜头', description: '版本描述', plannedDurationSec: 8, durationMode: 'fixed' }),
+  ]);
+  let generations = {
+    sht_1: [
+      fakeGenData('sht_1', { id: 'gen_k1', kind: 'keyframe', active: true, createdAt: '2026-01-10T00:00:00.000Z' }),
+      fakeGenData('sht_1', { id: 'gen_k2', kind: 'keyframe', active: false, createdAt: '2026-01-05T00:00:00.000Z' }),
+      fakeGenData('sht_1', { id: 'gen_v1', kind: 'video', active: true, parentId: 'gen_k1', createdAt: '2026-03-01T00:00:00.000Z', actualDuration: 5 }),
+      fakeGenData('sht_1', { id: 'gen_v2', kind: 'video', active: false, parentId: 'gen_k1', createdAt: '2026-02-01T00:00:00.000Z', actualDuration: 7 }),
+      fakeGenData('sht_1', { id: 'gen_v3', kind: 'video', active: false, parentId: 'gen_k1', createdAt: '2026-01-20T00:00:00.000Z', actualDuration: 6 }),
+    ],
+  };
+  let serverJobs = [
+    {
+      id: 'job_run',
+      shotId: 'sht_1',
+      status: 'running',
+      stage: 'video',
+      mode: 'keyframe',
+      model: 'MiniMax-H3',
+      keyframeGenerationId: 'gen_k2',
+      videoGenerationId: 'gen_v2',
+      createdAt: FAKE_TS,
+      updatedAt: FAKE_TS,
+      startedAt: FAKE_TS,
+    },
+  ];
+  const deleteBodies = [];
+  let statusCalls = 0;
+  const ui = createUi({
+    baseUrl: 'http://avs.test',
+    fetchImpl: async (url, init) => {
+      const target = String(url);
+      const method = (init && init.method) || 'GET';
+      if (target.endsWith('/ai-video-api/overview')) return fakeJsonResponse(fakeOverviewData(project));
+      if (target.endsWith('/ai-video-api/engine')) return fakeJsonResponse(fakeEngineState());
+      if (target.endsWith('/ai-video-api/projects/prj_del') && method === 'GET') {
+        return fakeJsonResponse(Object.assign({ project, assets: [], generations, jobs: serverJobs, backup: null }, { currentFingerprints: {} }));
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_del/status')) {
+        statusCalls += 1;
+        return fakeJsonResponse({ projectRevision: project.revision, generations, jobs: serverJobs, backup: null });
+      }
+      if (target.includes('/prompt-preview')) {
+        return fakeJsonResponse(fakePreviewForShot(project.shots[0]));
+      }
+      if (method === 'DELETE' && target.includes('/ai-video-api/projects/prj_del/shots/sht_1/generations/')) {
+        const generationId = target.split('/generations/')[1];
+        deleteBodies.push(generationId);
+        const list = generations.sht_1 || [];
+        const targetGen = list.find((entry) => entry.id === generationId);
+        if (!targetGen) {
+          return { ok: false, status: 404, text: async () => JSON.stringify({ error: { code: 'not-found', message: '版本不存在' } }) };
+        }
+        const jobRefs = serverJobs.filter((job) => {
+          if (job.status !== 'queued' && job.status !== 'running') return false;
+          return job.keyframeGenerationId === generationId || job.videoGenerationId === generationId;
+        });
+        const videoRefs = targetGen.kind === 'keyframe' ? list.filter((entry) => entry.kind === 'video' && entry.parentId === generationId) : [];
+        if (jobRefs.length || videoRefs.length) {
+          return {
+            ok: false,
+            status: 409,
+            text: async () =>
+              JSON.stringify({
+                error: {
+                  code: 'generation-in-use',
+                  message: '无法删除该' + (targetGen.kind === 'video' ? '视频' : '首帧') + '版本：正被' + (jobRefs.length ? '进行中的任务引用（' + jobRefs.map((job) => job.id).join('、') + '）' : '同镜视频版本使用') + '。',
+                  details: { videos: videoRefs, jobs: jobRefs },
+                },
+              }),
+          };
+        }
+        let remaining = list.filter((entry) => entry.id !== generationId);
+        let replacement = null;
+        if (targetGen.kind === 'video' && targetGen.active) {
+          const videos = remaining
+            .filter((entry) => entry.kind === 'video')
+            .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+          replacement = videos[0] || null;
+          remaining = remaining.map((entry) =>
+            entry.kind === 'video'
+              ? Object.assign({}, entry, { active: replacement ? entry.id === replacement.id : false })
+              : entry,
+          );
+        }
+        generations = Object.assign({}, generations, { sht_1: remaining });
+        return fakeJsonResponse({
+          projectRevision: project.revision,
+          generations,
+          jobs: serverJobs,
+          backup: null,
+          currentFingerprints: {},
+          deleted: { id: generationId, kind: targetGen.kind, wasActive: Boolean(targetGen.active), activeReplacementId: replacement ? replacement.id : null },
+        });
+      }
+      throw new Error('unexpected request in version-delete test: ' + method + ' ' + target);
+    },
+  });
+  const { runtime } = ui;
+  await ui.settle();
+  click(openProjectButton(runtime.tree));
+  await ui.settle();
+  await ui.advance(400);
+  await ui.settle();
+
+  const playerRootNow = () => findAll(runtime.tree, (node) => node.props && node.props.className === 'avs-tplayer')[0];
+  const playerVideoNodesNow = () => {
+    const root = playerRootNow();
+    return root ? findAll(root, (node) => node.type === 'video') : [];
+  };
+  const versionRows = () => findAll(runtime.tree, (node) => node.props && String(node.props.className || '').split(' ').includes('avs-version-row'));
+  const deleteBtnIn = (row) =>
+    findAll(row, (node) => node.type === 'button' && (node.props['aria-label'] === '删除版本' || String(node.props['aria-label'] || '').startsWith('被')))[0];
+
+  // Rows (newest first): videos gen_v1(active), gen_v2, gen_v3; keyframes gen_k1, gen_k2.
+  let rows = versionRows();
+  assert.equal(rows.length, 5, 'three videos and two keyframes listed');
+  assert.equal(deleteBtnIn(rows[0]).props.disabled, false, 'video rows are deletable');
+  assert.ok(String(deleteBtnIn(rows[3]).props['aria-label']).includes('被同镜视频版本引用'), 'keyframe used by videos is blocked with a video reason');
+  assert.equal(deleteBtnIn(rows[3]).props.disabled, true, 'keyframe delete disabled for video references');
+  assert.ok(String(deleteBtnIn(rows[4]).props['aria-label']).includes('被进行中的任务引用'), 'keyframe used by an active job is blocked with a job reason');
+  assert.equal(deleteBtnIn(rows[4]).props.disabled, true, 'keyframe delete disabled for active-job references');
+  assert.ok(compact(textOf(playerRootNow())).includes('00:00/00:05'), 'player uses current active video duration');
+
+  // Preview an old version, delete it → viewGen falls back to the active preview.
+  rows = versionRows();
+  click(findButton(rows[2], '预览'));
+  await ui.settle();
+  assert.ok(compact(textOf(runtime.tree)).includes('正在预览旧版本'), 'old version preview badge shown');
+  assert.ok(findButton(runtime.tree, '返回当前版本'), 'back-to-current button shown for the old preview');
+  rows = versionRows();
+  assert.equal(deleteBtnIn(rows[2]).props.disabled, false, 'inactive video row inside the preview is deletable');
+  click(deleteBtnIn(rows[2]));
+  await ui.settle();
+  let dlg = dialog(runtime.tree);
+  assert.ok(dlg && compact(textOf(dlg)).includes('删除这个版本'), 'delete confirmation opens for the viewed version');
+  click(findButton(dlg, '确认删除'));
+  await ui.settle();
+  assert.ok(compact(textOf(runtime.tree)).includes('版本已删除'), 'version deletion toast shown');
+  rows = versionRows();
+  assert.equal(rows.length, 4, 'deleted version removed from the list');
+  assert.equal(compact(textOf(runtime.tree)).includes('返回当前版本'), false, 'viewGen falls back when the viewed version is deleted');
+  assert.equal(compact(textOf(runtime.tree)).includes('正在预览旧版本'), false, 'old-version badge clears with the fallback');
+  assert.deepEqual(Array.from(deleteBodies), ['gen_v3'], 'DELETE called with the viewed generation id');
+  assert.ok(playerRootNow(), 'player stays visible after deleting an inactive version');
+  assert.ok(String(playerVideoNodesNow()[0].props.src).includes('/generation/sht_1/gen_v1/video.mp4'), 'player still uses the active video');
+
+  // 409: deleting a video version referenced by an active job keeps the dialog
+  // open with the server error and shows a failure toast; nothing is removed.
+  rows = versionRows();
+  click(deleteBtnIn(rows[1]));
+  await ui.settle();
+  dlg = dialog(runtime.tree);
+  assert.ok(dlg && compact(textOf(dlg)).includes('删除这个版本'), 'delete confirmation opens for job-referenced video');
+  click(findButton(dlg, '确认删除'));
+  await ui.settle();
+  dlg = dialog(runtime.tree);
+  assert.ok(dlg, 'dialog stays open on a 409 error');
+  assert.ok(compact(textOf(dlg)).includes('无法删除该视频版本'), 'server 409 message shown inside the dialog');
+  assert.ok(compact(textOf(runtime.tree)).includes('删除版本失败：无法删除该视频版本'), 'failure toast shown');
+  assert.equal(findButton(dlg, '确认删除').props.disabled !== true, true, 'dialog allows retrying after an error');
+  rows = versionRows();
+  assert.equal(rows.length, 4, 'failed delete keeps the version');
+  click(findButton(dlg, '取消'));
+  await ui.settle();
+  assert.equal(dialog(runtime.tree), null, 'cancel closes the error dialog');
+
+  // The active job finishes: the status poll clears it and unlocks the keyframe
+  // that was only blocked by the job; the job-referenced video becomes deletable.
+  serverJobs = [];
+  await ui.advance(650);
+  await ui.settle();
+  await ui.settle();
+  assert.ok(statusCalls >= 1, 'status poll ran while a job was active');
+  rows = versionRows();
+  assert.equal(deleteBtnIn(rows[3]).props.disabled, false, 'keyframe delete enabled after the active job finishes');
+  assert.equal(deleteBtnIn(rows[3]).props['aria-label'], '删除版本', 'blocked reason clears once the job is gone');
+
+  // Delete the active video while playing at 2s: playback pauses, the previous
+  // video (newest remaining) becomes active, effective duration/total update and
+  // the player reloads the fallback video at the same offset.
+  click(findButton(playerRootNow(), '播放'));
+  await ui.settle();
+  let videos = playerVideoNodesNow();
+  videos[0].props.onTimeUpdate({ currentTarget: { currentTime: 2 } });
+  await ui.settle();
+  assert.ok(compact(textOf(runtime.tree)).includes('00:02/00:05'), 'playing the active video at offset 2s');
+  rows = versionRows();
+  click(deleteBtnIn(rows[0]));
+  await ui.settle();
+  dlg = dialog(runtime.tree);
+  assert.ok(dlg && compact(textOf(dlg)).includes('删除这个版本'), 'delete confirmation opens for the active video');
+  assert.ok(compact(textOf(dlg)).includes('这是当前版本'), 'removing the active video explains the active fallback');
+  click(findButton(dlg, '确认删除'));
+  await ui.settle();
+  await ui.settle();
+  assert.ok(findButton(playerRootNow(), '播放'), 'deleting the active video pauses playback');
+  assert.ok(compact(textOf(runtime.tree)).includes('00:02/00:07'), 'playhead keeps the offset within the fallback video');
+  videos = playerVideoNodesNow();
+  assert.ok(videos.length === 1 && String(videos[0].props.src).includes('/generation/sht_1/gen_v2/video.mp4'), 'player reloads the fallback active video');
+  assert.equal(findAll(runtime.tree, (node) => node.props && node.props['data-shot-id'])[0].props['data-effective-duration'], '7', 'effective duration follows the fallback video');
+  assert.ok(compact(textOf(runtime.tree)).includes('总时长7s'), 'timeline total recomputed from the fallback video');
+  assert.deepEqual(Array.from(deleteBodies), ['gen_v3', 'gen_v2', 'gen_v1'], 'DELETE calls for deleted versions in order');
+  assert.equal(runtime.errors.length, 0, 'no render errors');
+});
+
+test('plan edge cases: active-job targets are skipped with warnings/toast, and a 409 estimate reloads the project without creating tasks', async () => {
+  const project = fakeProjectData('prj_plan', [
+    fakeShotData({ id: 'sht_a', title: '自动A', description: '描述A', plannedDurationSec: 6, durationMode: 'auto', generationMode: 'keyframe' }),
+    fakeShotData({ id: 'sht_b', title: '自动B', description: '描述B', plannedDurationSec: 6, durationMode: 'auto', generationMode: 'keyframe' }),
+  ]);
+  const generations = { sht_a: [], sht_b: [] };
+  const serverJobs = [
+    {
+      id: 'job_run',
+      shotId: 'sht_a',
+      status: 'running',
+      stage: 'video',
+      mode: 'keyframe',
+      model: 'MiniMax-H3',
+      keyframeGenerationId: 'gen_k_a',
+      videoGenerationId: null,
+      createdAt: FAKE_TS,
+      updatedAt: FAKE_TS,
+      startedAt: FAKE_TS,
+    },
+  ];
+  const planBodies = [];
+  let planCalls = 0;
+  let projectGets = 0;
+  let generationCalls = 0;
+  const ui = createUi({
+    baseUrl: 'http://avs.test',
+    fetchImpl: async (url, init) => {
+      const target = String(url);
+      const method = (init && init.method) || 'GET';
+      if (target.endsWith('/ai-video-api/overview')) return fakeJsonResponse(fakeOverviewData(project));
+      if (target.endsWith('/ai-video-api/engine')) return fakeJsonResponse(fakeEngineState());
+      if (target.endsWith('/ai-video-api/projects/prj_plan') && method === 'GET') {
+        projectGets += 1;
+        return fakeJsonResponse(Object.assign({ project, assets: [], generations, jobs: serverJobs, backup: null }, { currentFingerprints: {} }));
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_plan/status')) {
+        return fakeJsonResponse({ projectRevision: project.revision, generations, jobs: serverJobs, backup: null });
+      }
+      if (target.includes('/prompt-preview')) {
+        const shotId = target.split('/shots/')[1].split('/')[0];
+        return fakeJsonResponse(fakePreviewForShot(project.shots.find((entry) => entry.id === shotId)));
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_plan/durations/plan')) {
+        planCalls += 1;
+        const body = JSON.parse(init.body || '{}');
+        planBodies.push(body);
+        if (planCalls === 1) {
+          return fakeJsonResponse(
+            fakePlanState(
+              project,
+              generations,
+              serverJobs,
+              [{ shotId: 'sht_a', title: '自动A', previousDurationSec: 6, durationSec: 6, changed: false, reason: '', skipped: 'active-job' }],
+              ['镜 1 有进行中的任务，已跳过自动时长估算。'],
+            ),
+          );
+        }
+        return {
+          ok: false,
+          status: 409,
+          text: async () => JSON.stringify({ error: { code: 'revision-conflict', message: '项目已在其他位置更新', details: { currentRevision: 2, current: null } } }),
+        };
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_plan/generations') && method === 'POST') {
+        generationCalls += 1;
+        return fakeJsonResponse({ jobs: [] });
+      }
+      throw new Error('unexpected request in plan-edge test: ' + method + ' ' + target);
+    },
+  });
+  const { runtime } = ui;
+  await ui.settle();
+  click(openProjectButton(runtime.tree));
+  await ui.settle();
+  await ui.advance(400);
+  await ui.settle();
+
+  // Auto shot with an active job: manual re-estimate is disabled with a reason.
+  assert.ok(compact(textOf(runtime.tree)).includes('当前估算：6s'), 'auto estimate shown');
+  assert.equal(findButton(runtime.tree, '重新估算').props.disabled, true, 're-estimate disabled while the shot has an active job');
+  assert.ok(compact(textOf(runtime.tree)).includes('该分镜有进行中的生成任务，完成后再重新估算'), 'disabled reason shown');
+
+  // Batch on the job-active auto shot: plan runs, skips the target, returns a
+  // warning; the confirmation still opens (server reuses the active job) and
+  // the toast + warnings banner surface the skip.
+  click(findButton(runtime.tree, '生成选中'));
+  await ui.settle();
+  await ui.settle();
+  assert.equal(planCalls, 1, 'plan called for the active-job auto target');
+  assert.deepEqual(Array.from(planBodies[0].shotIds), ['sht_a'], 'plan receives the selected target id');
+  assert.equal(generationCalls, 0, 'no task created yet');
+  assert.ok(compact(textOf(runtime.tree)).includes('自动时长：镜1→6s（有活动任务，跳过）'), 'auto-duration toast marks the skipped shot');
+  assert.ok(compact(textOf(runtime.tree)).includes('自动时长提示（1）'), 'plan warnings banner shown');
+  assert.ok(compact(textOf(runtime.tree)).includes('已跳过自动时长估算'), 'plan warning text shown');
+  let dlg = dialog(runtime.tree);
+  assert.ok(dlg && compact(textOf(dlg)).includes('确认生成'), 'confirmation opens even when the target was skipped');
+  click(findButton(dlg, '取消'));
+  await ui.settle();
+  assert.equal(dialog(runtime.tree), null, 'confirmation closed');
+  assert.ok(compact(textOf(runtime.tree)).includes('自动时长提示（1）'), 'plan warnings remain after cancelling');
+
+  // A later plan conflict (409) reloads the project, clears warnings, shows the
+  // error/refresh toast, and never creates a task or opens the confirmation.
+  click(findAll(runtime.tree, (node) => node.props && node.props['data-shot-id'] === 'sht_b')[0]);
+  await ui.settle();
+  const getsBefore = projectGets;
+  click(findButton(runtime.tree, '生成选中'));
+  await ui.settle();
+  await ui.settle();
+  assert.equal(planCalls, 2, 'second plan attempt calls the estimate');
+  assert.deepEqual(Array.from(planBodies[1].shotIds), ['sht_b'], 'plan targets the newly selected auto shot');
+  assert.equal(generationCalls, 0, 'a 409 estimate creates no task');
+  assert.equal(dialog(runtime.tree), null, 'no confirmation on an estimate conflict');
+  assert.ok(projectGets > getsBefore, 'project state reloaded after the plan conflict');
+  assert.ok(compact(textOf(runtime.tree)).includes('已重新加载'), 'reload toast shown after the conflict');
+  assert.equal(compact(textOf(runtime.tree)).includes('自动时长提示（1）'), false, 'plan warnings cleared by the reload');
+  assert.equal(findButton(runtime.tree, '生成选中').props.disabled, false, 'user can retry after the reload');
+  assert.equal(runtime.errors.length, 0, 'no render errors');
+});
+
+test('M1.5 core helpers: duration modes/inheritance, effective durations, segments, playable lookup and inverse timeline mapping', () => {
+  // durationMode compat + inheritance.
+  assert.equal(T.shotDurationMode({}), 'fixed', 'missing durationMode reads as fixed');
+  assert.equal(T.shotDurationMode({ durationMode: 'auto' }), 'auto');
+  assert.equal(T.shotDurationMode({ durationMode: 'weird' }), 'fixed', 'invalid durationMode falls back to fixed');
+  assert.equal(T.normalizeShotDurationMode({ id: 's' }).durationMode, 'fixed', 'normalisation fills fixed without mutating');
+  const autoShot = { id: 'sht_a', durationMode: 'auto', plannedDurationSec: 6, dialogue: [] };
+  const fixedShot = { id: 'sht_f', plannedDurationSec: 6, dialogue: [] };
+  assert.equal(T.newShot(6).durationMode, 'fixed', 'manually added shots default to fixed');
+  assert.equal(T.duplicateShot(autoShot).durationMode, 'auto', 'duplicate inherits auto');
+  assert.equal(T.duplicateShot(fixedShot).durationMode, 'fixed', 'duplicate of a legacy shot becomes fixed');
+  const parts = T.splitShot(autoShot);
+  assert.ok(parts.length === 2 && parts.every((part) => part.durationMode === 'auto'), 'split inherits auto');
+  const fixedParts = T.splitShot(fixedShot);
+  assert.ok(fixedParts.every((part) => part.durationMode === 'fixed'), 'split of a legacy shot becomes fixed');
+
+  // Effective duration: active video actual length wins; otherwise planned.
+  const gens = {
+    sht_video: [fakeGenData('sht_video', { id: 'gen_v', kind: 'video', active: true, actualDuration: 5 })],
+    sht_auto: [],
+    sht_auto_video: [fakeGenData('sht_auto_video', { id: 'gen_av', kind: 'video', active: true, actualDuration: 4 })],
+    sht_no_meta: [fakeGenData('sht_no_meta', { id: 'gen_nm', kind: 'video', active: true, files: [{ kind: 'video', durationSec: 0, url: '/x.mp4' }] })],
+  };
+  const videoShot = { id: 'sht_video', plannedDurationSec: 8, durationMode: 'fixed' };
+  const infoVideo = T.shotDurationInfo(videoShot, gens);
+  assert.equal(infoVideo.effective, 5, 'effective uses the actual video duration');
+  assert.equal(infoVideo.planned, 8);
+  assert.equal(infoVideo.actual, 5);
+  assert.equal(infoVideo.differs, true, 'plan/actual difference detected');
+  assert.equal(infoVideo.hasActiveVideo, true);
+  const infoAuto = T.shotDurationInfo({ id: 'sht_auto', plannedDurationSec: 6, durationMode: 'auto' }, gens);
+  assert.equal(infoAuto.effective, 6, 'auto estimate is the effective duration while no video exists');
+  assert.equal(infoAuto.differs, false);
+  const infoAutoVideo = T.shotDurationInfo({ id: 'sht_auto_video', plannedDurationSec: 9, durationMode: 'auto' }, gens);
+  assert.equal(infoAutoVideo.mode, 'auto');
+  assert.equal(infoAutoVideo.effective, 4);
+  assert.equal(infoAutoVideo.differs, true);
+  const infoNoMeta = T.shotDurationInfo({ id: 'sht_no_meta', plannedDurationSec: 7, durationMode: 'fixed' }, gens);
+  assert.equal(infoNoMeta.actual, null, 'video without duration metadata has no actual length');
+  assert.equal(infoNoMeta.effective, 7, 'falls back to the planned duration');
+  assert.equal(T.canResizeShot({ id: 'sht_a', durationMode: 'fixed' }, {}), true, 'fixed shot without video can resize');
+  assert.equal(T.canResizeShot({ id: 'sht_a', durationMode: 'auto' }, {}), false, 'auto shot cannot resize');
+  assert.equal(T.canResizeShot({ id: 'sht_video', durationMode: 'fixed' }, gens), false, 'fixed shot with active video cannot resize');
+
+  // Segments + boundary lookup + playable skipping.
+  const shots = [
+    { id: 's1', plannedDurationSec: 8, durationMode: 'fixed' },
+    { id: 's2', plannedDurationSec: 6, durationMode: 'auto' },
+    { id: 's3', plannedDurationSec: 9, durationMode: 'auto' },
+    { id: 's4', plannedDurationSec: 2, durationMode: 'fixed' },
+  ];
+  const timelineGens = {
+    s1: [fakeGenData('s1', { id: 'v1', kind: 'video', active: true, actualDuration: 5 })],
+    s2: [],
+    s3: [fakeGenData('s3', { id: 'v3', kind: 'video', active: true, actualDuration: 4 })],
+    s4: [],
+  };
+  const timeline = T.computeTimelineSegments(shots, timelineGens);
+  assert.deepEqual(Array.from(timeline.segments, (segment) => segment.duration), [5, 6, 4, 2], 'segment durations use effective lengths');
+  assert.deepEqual(Array.from(timeline.segments, (segment) => segment.start), [0, 5, 11, 15], 'segments accumulate effective lengths');
+  assert.equal(timeline.totalDuration, 17);
+  assert.equal(T.segmentAtTime(timeline.segments, 0).shot.id, 's1');
+  assert.equal(T.segmentAtTime(timeline.segments, 4.99).shot.id, 's1');
+  assert.equal(T.segmentAtTime(timeline.segments, 5).shot.id, 's2', 'boundary belongs to the next segment');
+  assert.equal(T.segmentAtTime(timeline.segments, 10.99).shot.id, 's2');
+  assert.equal(T.segmentAtTime(timeline.segments, 11).shot.id, 's3');
+  assert.equal(T.segmentAtTime(timeline.segments, 15).shot.id, 's4');
+  assert.equal(T.segmentAtTime(timeline.segments, 17).shot.id, 's4', 'exact total maps to the last segment');
+  assert.equal(T.segmentAtTime(timeline.segments, 99).shot.id, 's4');
+  let playable = T.nextPlayableSegment(timeline.segments, timelineGens, 0);
+  assert.equal(playable.segment.shot.id, 's1');
+  assert.equal(playable.offset, 0);
+  playable = T.nextPlayableSegment(timeline.segments, timelineGens, 4);
+  assert.equal(playable.segment.shot.id, 's1');
+  assert.equal(playable.offset, 4);
+  playable = T.nextPlayableSegment(timeline.segments, timelineGens, 5);
+  assert.equal(playable.segment.shot.id, 's3', 'skips a missing-video shot');
+  assert.equal(playable.offset, 0);
+  playable = T.nextPlayableSegment(timeline.segments, timelineGens, 11);
+  assert.equal(playable.segment.shot.id, 's3');
+  assert.equal(playable.offset, 0);
+  assert.equal(T.nextPlayableSegment(timeline.segments, timelineGens, 15), null, 'no playable segment after the last video');
+  assert.equal(T.nextPlayableSegment(timeline.segments, timelineGens, 17), null);
+  playable = T.nextPlayableSegment(timeline.segments, timelineGens, -1e-6);
+  assert.equal(playable.segment.shot.id, 's1', 'wrap-around lookup starts at the first playable segment');
+
+  // Layout with effective (possibly fractional) durations + inverse mapping.
+  assert.equal(T.fmtSeconds(6), '6s');
+  assert.equal(T.fmtSeconds(5.4), '5.4s');
+  assert.equal(T.fmtSeconds(6.0), '6s');
+  assert.equal(T.fmtSeconds(0), '0s');
+  const layout = T.computeLayout(shots, 40, { minWidth: 64, durations: [5, 6, 4, 2] });
+  assert.deepEqual(Array.from(layout.items, (item) => item.width), [200, 240, 160, 80], 'widths use effective durations');
+  assert.deepEqual(Array.from(layout.items, (item) => item.duration), [5, 6, 4, 2]);
+  assert.equal(layout.totalDuration, 17);
+  assert.equal(layout.contentWidth, 698);
+  assert.equal(T.xToTime(layout, 0), 0);
+  assert.equal(T.xToTime(layout, 100), 2.5, 'inverse mapping inside the first shot');
+  assert.equal(T.xToTime(layout, 326), 8, 'inverse mapping inside a later shot');
+  assert.equal(T.xToTime(layout, 202), 5, 'x inside a gap maps to the next shot start');
+  assert.equal(T.xToTime(layout, 698), 17, 'content width maps to the total');
+  assert.equal(T.xToTime(layout, 999), 17, 'beyond the end clamps to the total');
+  assert.equal(T.xToTime(layout, -10), 0, 'negative x clamps to 0');
+});
+
+test('auto generation aborts before planning when flushing pending edits fails (single and batch)', async () => {
+  const project = fakeProjectData('prj_flush', [
+    fakeShotData({ id: 'sht_a', title: '自动镜头', description: '描述A', plannedDurationSec: 6, durationMode: 'auto' }),
+    fakeShotData({ id: 'sht_b', title: '固定镜头', description: '描述B', plannedDurationSec: 6, durationMode: 'fixed' }),
+  ]);
+  const generations = { sht_a: [], sht_b: [] };
+  let patchCalls = 0;
+  let planCalls = 0;
+  let generationCalls = 0;
+  const ui = createUi({
+    baseUrl: 'http://avs.test',
+    fetchImpl: async (url, init) => {
+      const target = String(url);
+      const method = (init && init.method) || 'GET';
+      if (target.endsWith('/ai-video-api/overview')) return fakeJsonResponse(fakeOverviewData(project));
+      if (target.endsWith('/ai-video-api/engine')) return fakeJsonResponse(fakeEngineState());
+      if (target.endsWith('/ai-video-api/projects/prj_flush') && method === 'GET') {
+        return fakeJsonResponse(Object.assign({ project, assets: [], generations, jobs: [], backup: null }, { currentFingerprints: {} }));
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_flush') && method === 'PATCH') {
+        patchCalls += 1;
+        return { ok: false, status: 500, text: async () => JSON.stringify({ error: { code: 'internal-error', message: '磁盘写入失败' } }) };
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_flush/durations/plan')) {
+        planCalls += 1;
+        return fakeJsonResponse(fakePlanState(project, generations, [], [], []));
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_flush/generations') && method === 'POST') {
+        generationCalls += 1;
+        return fakeJsonResponse({ jobs: [] });
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_flush/status')) {
+        return fakeJsonResponse({ projectRevision: project.revision, generations, jobs: [], backup: null });
+      }
+      if (target.includes('/prompt-preview')) {
+        const shotId = target.split('/shots/')[1].split('/')[0];
+        return fakeJsonResponse(fakePreviewForShot(project.shots.find((entry) => entry.id === shotId)));
+      }
+      throw new Error('unexpected request in flush-failure test: ' + method + ' ' + target);
+    },
+  });
+  const { runtime } = ui;
+  await ui.settle();
+  click(openProjectButton(runtime.tree));
+  await ui.settle();
+  await ui.advance(400);
+  await ui.settle();
+
+  typeInto(byId(runtime.tree, 'avs-shot-description'), '描述A（未保存）');
+  await ui.settle();
+
+  // Single auto generation: the flush fails, so neither plan nor generation runs.
+  click(findButton(runtime.tree, '生成此镜'));
+  await ui.settle();
+  await ui.settle();
+  assert.equal(patchCalls, 1, 'single generate flushes pending edits first');
+  assert.equal(planCalls, 0, 'a failed flush never calls /durations/plan');
+  assert.equal(generationCalls, 0, 'a failed flush creates no task');
+  assert.equal(dialog(runtime.tree), null, 'no dialog opens on flush failure');
+  assert.ok(compact(textOf(runtime.tree)).includes('保存失败，操作已中止：磁盘写入失败'), 'flush failure is surfaced');
+  assert.equal(findButton(runtime.tree, '生成此镜').props.disabled, false, 'user can retry after a flush failure');
+
+  // Batch: same gate before the estimate; no modal, no plan, no task.
+  click(findButton(runtime.tree, '生成全部'));
+  await ui.settle();
+  await ui.settle();
+  assert.equal(patchCalls, 2, 'batch estimate also flushes pending edits first');
+  assert.equal(planCalls, 0, 'batch flush failure never calls /durations/plan');
+  assert.equal(generationCalls, 0, 'batch flush failure creates no task');
+  assert.equal(dialog(runtime.tree), null, 'no batch confirmation opens on flush failure');
+  assert.ok(compact(textOf(runtime.tree)).includes('保存失败，操作已中止：磁盘写入失败'), 'batch flush failure is surfaced');
+  assert.equal(findButton(runtime.tree, '生成全部').props.disabled, false, 'user can retry the batch');
+  assert.equal(runtime.errors.length, 0, 'no render errors');
+});
+
+test('planning lock (single auto): edits, timeline drag/resize, version actions, subtabs, project title/menu and toolbar are blocked; plan return keeps the pre-plan edit', async () => {
+  let project = fakeProjectData('prj_lock', [
+    fakeShotData({ id: 'sht_a', title: '原题', description: '原始描述', plannedDurationSec: 6, durationMode: 'auto' }),
+    fakeShotData({ id: 'sht_b', title: '固定B', description: '固定描述', plannedDurationSec: 6, durationMode: 'fixed' }),
+  ]);
+  const generations = {
+    sht_a: [
+      fakeGenData('sht_a', { id: 'gen_k', kind: 'keyframe', active: true, createdAt: '2026-01-10T00:00:00.000Z' }),
+      fakeGenData('sht_a', { id: 'gen_k2', kind: 'keyframe', active: false, createdAt: '2026-01-05T00:00:00.000Z' }),
+    ],
+    sht_b: [],
+  };
+  const events = [];
+  const patches = [];
+  const planBodies = [];
+  let planCalls = 0;
+  let generationCalls = 0;
+  let planGate = null;
+  let createdJobs = [];
+
+  const ui = createUi({
+    baseUrl: 'http://avs.test',
+    fetchImpl: async (url, init) => {
+      const target = String(url);
+      const method = (init && init.method) || 'GET';
+      if (target.endsWith('/ai-video-api/overview')) return fakeJsonResponse(fakeOverviewData(project));
+      if (target.endsWith('/ai-video-api/engine')) return fakeJsonResponse(fakeEngineState());
+      if (target.endsWith('/ai-video-api/projects/prj_lock') && method === 'GET') {
+        return fakeJsonResponse(Object.assign({ project, assets: [], generations, jobs: [], backup: null }, { currentFingerprints: {} }));
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_lock') && method === 'PATCH') {
+        const body = JSON.parse(init.body);
+        events.push('patch');
+        patches.push(body);
+        project = Object.assign({}, project, {
+          title: body.title,
+          script: body.script,
+          aspectRatio: body.aspectRatio,
+          style: body.style,
+          defaultDurationSec: body.defaultDurationSec,
+          shots: body.shots,
+          revision: body.baseRevision + 1,
+        });
+        return fakeJsonResponse(Object.assign({ project, assets: [], generations, jobs: [], backup: null }, { currentFingerprints: {} }));
+      }
+      if (target.includes('/prompt-preview')) {
+        const shotId = target.split('/shots/')[1].split('/')[0];
+        return fakeJsonResponse(fakePreviewForShot(project.shots.find((entry) => entry.id === shotId)));
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_lock/durations/plan')) {
+        planCalls += 1;
+        events.push('plan');
+        planBodies.push(JSON.parse(init.body || '{}'));
+        planGate = deferred();
+        await planGate.promise;
+        const shot = project.shots.find((entry) => entry.id === 'sht_a');
+        const previous = shot.plannedDurationSec;
+        project = Object.assign({}, project, {
+          revision: project.revision + 1,
+          shots: project.shots.map((entry) => (entry.id === 'sht_a' ? Object.assign({}, entry, { plannedDurationSec: 8, durationMode: 'auto' }) : entry)),
+        });
+        const plan = [{ shotId: 'sht_a', title: shot.title, previousDurationSec: previous, durationSec: 8, changed: previous !== 8, reason: '对白较长', skipped: null }];
+        return fakeJsonResponse(fakePlanState(project, generations, [], plan, []));
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_lock/generations') && method === 'POST') {
+        events.push('generate');
+        generationCalls += 1;
+        const body = JSON.parse(init.body);
+        createdJobs = body.shotIds.map((shotId, index) => ({
+          id: 'job_' + generationCalls + '_' + index,
+          shotId,
+          status: 'queued',
+          stage: 'queued',
+          mode: 'keyframe',
+          model: 'MiniMax-H3',
+          createdAt: FAKE_TS,
+          updatedAt: FAKE_TS,
+          startedAt: null,
+        }));
+        return fakeJsonResponse({ jobs: createdJobs });
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_lock/status')) {
+        return fakeJsonResponse({ projectRevision: project.revision, generations, jobs: createdJobs, backup: null });
+      }
+      throw new Error('unexpected request in planning-lock test: ' + method + ' ' + target);
+    },
+  });
+  const { runtime } = ui;
+  await ui.settle();
+  click(openProjectButton(runtime.tree));
+  await ui.settle();
+  await ui.advance(400);
+  await ui.settle();
+
+  const cardById = (id) => findAll(runtime.tree, (node) => node.props && node.props['data-shot-id'] === id)[0];
+  const selectedCard = () => findAll(runtime.tree, (node) => node.props && node.props['data-shot-id'] && node.props['aria-pressed'] === 'true')[0];
+  const versionRows = () => findAll(runtime.tree, (node) => node.props && String(node.props.className || '').split(' ').includes('avs-version-row'));
+  const cardIds = () => Array.from(findAll(runtime.tree, (node) => node.props && node.props['data-shot-id']), (node) => node.props['data-shot-id']);
+
+  assert.equal(cardById('sht_b').props['data-can-resize'], 'true', 'fixed shot is resizable before planning');
+  let rows = versionRows();
+  assert.equal(rows.length, 2, 'keyframe versions listed before planning');
+  assert.equal(findButton(rows[1], '预览').props.disabled, false, 'inactive version preview available before planning');
+
+  // 1) Dirty edit, then start a single auto generation: the edit is flushed
+  // before the plan and the plan request is held open.
+  typeInto(byId(runtime.tree, 'avs-shot-description'), '已保存编辑');
+  await ui.settle();
+  click(findButton(runtime.tree, '生成此镜'));
+  await F.waitUntil(() => planCalls === 1 && Boolean(planGate), { timeoutMs: 1500, pollMs: 5, label: 'gated single plan' });
+  await runtime.renderOnce();
+  assert.equal(patches.length, 1, 'pending edit flushed before the plan');
+  assert.equal(patches[0].shots[0].description, '已保存编辑');
+  assert.deepEqual(Array.from(planBodies[0].shotIds), ['sht_a'], 'plan targets the auto shot');
+  assert.ok(compact(textOf(runtime.tree)).includes('正在估算自动时长…'), 'busy state shown');
+  assert.ok(compact(textOf(runtime.tree)).includes('估算期间已暂时锁定'), 'lock hint shown');
+  assert.equal(generationCalls, 0, 'no task created while planning');
+
+  // 2) ShotPanel fields/buttons are disabled and direct handler calls are blocked.
+  let descInput = byId(runtime.tree, 'avs-shot-description');
+  assert.equal(descInput.props.disabled, true, 'description disabled while planning');
+  typeInto(descInput, '连续输入A');
+  typeInto(byId(runtime.tree, 'avs-shot-description'), '连续输入B');
+  await runtime.renderOnce();
+  descInput = byId(runtime.tree, 'avs-shot-description');
+  assert.equal(descInput.props.value, '已保存编辑', 'continuous typing during planning is blocked');
+  typeInto(descInput, 'IN-FLIGHT-1');
+  await runtime.renderOnce();
+  assert.equal(byId(runtime.tree, 'avs-shot-description').props.value, '已保存编辑', 'further in-flight typing is blocked');
+
+  const titleInput = byId(runtime.tree, 'avs-shot-title');
+  assert.equal(titleInput.props.disabled, true, 'shot title disabled while planning');
+  typeInto(titleInput, 'HACK标题');
+  await runtime.renderOnce();
+  assert.equal(byId(runtime.tree, 'avs-shot-title').props.value, '原题', 'shot title edit blocked');
+
+  assert.equal(byId(runtime.tree, 'avs-shot-camera').props.disabled, true, 'camera field disabled while planning');
+  typeInto(byId(runtime.tree, 'avs-shot-camera'), 'HACK镜头');
+  await runtime.renderOnce();
+  assert.equal(byId(runtime.tree, 'avs-shot-camera').props.value, '', 'camera edit blocked');
+
+  let durationModeButtons = findAll(runtime.tree, (node) => node.type === 'button' && node.props && node.props.role === 'radio' && node.props['data-duration-mode']);
+  assert.ok(durationModeButtons.length === 2 && durationModeButtons.every((node) => node.props.disabled === true), 'duration mode buttons disabled');
+  click(durationModeButtons.find((node) => node.props['data-duration-mode'] === 'fixed'));
+  await runtime.renderOnce();
+  durationModeButtons = findAll(runtime.tree, (node) => node.type === 'button' && node.props && node.props.role === 'radio' && node.props['data-duration-mode']);
+  assert.equal(durationModeButtons.find((node) => node.props['data-duration-mode'] === 'auto').props['aria-checked'], 'true', 'duration mode click blocked');
+
+  let genModeButtons = findAll(runtime.tree, (node) => node.type === 'button' && node.props && node.props.role === 'radio' && String(node.props.className || '').includes('avs-mode-option'));
+  assert.ok(genModeButtons.length === 2 && genModeButtons.every((node) => node.props.disabled === true), 'generation mode buttons disabled');
+  click(genModeButtons[1]);
+  await runtime.renderOnce();
+  genModeButtons = findAll(runtime.tree, (node) => node.type === 'button' && node.props && node.props.role === 'radio' && String(node.props.className || '').includes('avs-mode-option'));
+  assert.equal(genModeButtons[0].props['aria-checked'], 'true', 'generation mode click blocked');
+  assert.equal(genModeButtons[1].props['aria-checked'], 'false');
+
+  const addLineBtn = findButton(runtime.tree, '添加台词');
+  assert.equal(addLineBtn.props.disabled, true, 'add-dialogue disabled while planning');
+  click(addLineBtn);
+  await runtime.renderOnce();
+  assert.ok(compact(textOf(runtime.tree)).includes('暂无台词'), 'dialogue add blocked');
+
+  const pickChar = findButton(runtime.tree, '选择角色');
+  assert.equal(pickChar.props.disabled, true, 'asset picker button disabled while planning');
+  click(pickChar);
+  await runtime.renderOnce();
+  assert.equal(dialog(runtime.tree), null, 'asset picker cannot open while planning');
+
+  const recheckBtn = findButton(runtime.tree, '重新检查');
+  assert.equal(recheckBtn.props.disabled, true, 're-check disabled while planning');
+  const promptBtn = findButton(runtime.tree, '查看提示词');
+  assert.equal(promptBtn.props.disabled, true, 'prompt button disabled while planning');
+  click(promptBtn);
+  await runtime.renderOnce();
+  assert.equal(dialog(runtime.tree), null, 'prompt modal cannot open while planning');
+
+  rows = versionRows();
+  const vPreview = findButton(rows[1], '预览');
+  const vDelete = findAll(rows[1], (node) => node.type === 'button' && node.props['aria-label'] === '删除版本')[0];
+  assert.equal(vPreview.props.disabled, true, 'version preview disabled while planning');
+  assert.equal(vDelete.props.disabled, true, 'version delete disabled while planning');
+  click(vPreview);
+  click(vDelete);
+  await runtime.renderOnce();
+  assert.equal(compact(textOf(runtime.tree)).includes('正在预览旧版本'), false, 'version preview click blocked');
+  assert.equal(dialog(runtime.tree), null, 'version delete dialog blocked');
+
+  const reestimateBtn = findButton(runtime.tree, '重新估算');
+  assert.equal(reestimateBtn.props.disabled, true, 're-estimate disabled while planning');
+  const panelNext = findAll(runtime.tree, (node) => node.type === 'button' && node.props['aria-label'] === '下一镜')[0];
+  assert.equal(panelNext.props.disabled, true, 'panel navigation disabled while planning');
+  click(panelNext);
+  await runtime.renderOnce();
+  assert.equal(selectedCard().props['data-shot-id'], 'sht_a', 'panel navigation click blocked');
+
+  // 3) Timeline: cards, drag/drop, resize, toolbar and subtab are locked.
+  let cardB = cardById('sht_b');
+  let cardA = cardById('sht_a');
+  assert.equal(cardB.props.draggable, false, 'cards are not draggable while planning');
+  assert.equal(cardB.props['aria-disabled'], 'true', 'cards marked aria-disabled while planning');
+  click(cardB);
+  cardB.props.onKeyDown(Object.assign(event(cardB), { key: 'Enter' }));
+  await runtime.renderOnce();
+  assert.equal(selectedCard().props['data-shot-id'], 'sht_a', 'card click/keyboard cannot change selection while planning');
+  cardA.props.onDragStart(event(cardA));
+  cardB.props.onDragOver(event(cardB));
+  cardB.props.onDrop(event(cardB));
+  await runtime.renderOnce();
+  assert.deepEqual(cardIds(), ['sht_a', 'sht_b'], 'drag/drop cannot reorder while planning');
+  assert.equal(cardById('sht_b').props['data-can-resize'], 'false', 'resize disabled while planning');
+  const planResize = findAll(cardById('sht_b'), (node) => node.props && node.props['data-resize-disabled'] === 'true')[0];
+  assert.ok(planResize && String(planResize.props.title).includes('正在估算自动时长'), 'resize disabled with busy reason');
+
+  for (const label of ['新增分镜', '复制', '拆分', '删除镜头', '撤销', '重做', '生成选中', '生成全部']) {
+    const btn = findButton(runtime.tree, label);
+    assert.ok(btn && btn.props.disabled === true, label + ' disabled while planning');
+  }
+  click(findButton(runtime.tree, '新增分镜'));
+  click(findButton(runtime.tree, '删除镜头'));
+  await runtime.renderOnce();
+  assert.deepEqual(cardIds(), ['sht_a', 'sht_b'], 'add/delete shot clicks are blocked');
+  assert.equal(dialog(runtime.tree), null, 'delete-shot dialog blocked');
+
+  const scriptTab = findButton(runtime.tree, '剧本');
+  assert.equal(scriptTab.props.disabled, true, 'subtab switch disabled while planning');
+  click(scriptTab);
+  await runtime.renderOnce();
+  assert.ok(byId(runtime.tree, 'avs-shot-description'), 'still on the storyboard tab');
+  assert.equal(byId(runtime.tree, 'avs-script-input'), null, 'script tab not opened while planning');
+
+  const projectTitle = findAll(runtime.tree, (node) => node.type === 'input' && String(node.props.className || '').includes('avs-projtitle-input'))[0];
+  assert.equal(projectTitle.props.disabled, true, 'project title disabled while planning');
+  typeInto(projectTitle, '项目改名');
+  await runtime.renderOnce();
+  assert.equal(findAll(runtime.tree, (node) => node.type === 'input' && String(node.props.className || '').includes('avs-projtitle-input'))[0].props.value, '测试项目', 'project title edit blocked');
+  const menuBtn = findAll(runtime.tree, (node) => node.type === 'button' && node.props['aria-label'] === '项目菜单')[0];
+  assert.equal(menuBtn.props.disabled, true, 'project menu disabled while planning');
+  click(menuBtn);
+  await runtime.renderOnce();
+  assert.equal(findAll(runtime.tree, (node) => node.props && node.props.role === 'menu').length, 0, 'project menu cannot open while planning');
+
+  // 4) Near-return single input: the handler-level guard must block a keystroke
+  // that arrives right before the plan response is merged.
+  typeInto(byId(runtime.tree, 'avs-shot-description'), '临近返回输入');
+  planGate.resolve();
+  await ui.settle();
+  await ui.settle();
+
+  // 5) Plan returned: the pre-plan edit is preserved, in-flight input was
+  // blocked, the task was created once, and editing is unlocked again.
+  assert.equal(planCalls, 1, 'plan called once');
+  assert.equal(generationCalls, 1, 'generation created once after the plan');
+  assert.deepEqual(events, ['patch', 'plan', 'generate'], 'no extra PATCH from blocked in-flight edits');
+  assert.equal(patches.length, 1, 'only the pre-plan flush was saved');
+  descInput = byId(runtime.tree, 'avs-shot-description');
+  assert.equal(descInput.props.disabled, false, 'editing unlocked after planning');
+  assert.equal(descInput.props.value, '已保存编辑', 'pre-plan edit preserved; in-flight edits blocked');
+  assert.equal(byId(runtime.tree, 'avs-shot-title').props.value, '原题');
+  assert.equal(byId(runtime.tree, 'avs-shot-camera').props.value, '');
+  assert.equal(cardById('sht_a').props['data-effective-duration'], '8', 'planned estimate applied');
+  assert.equal(cardById('sht_b').props['data-can-resize'], 'true', 'resize unlocked after planning');
+  rows = versionRows();
+  assert.equal(findButton(rows[1], '预览').props.disabled, false, 'version preview unlocked after planning');
+  assert.ok(compact(textOf(runtime.tree)).includes('自动时长：镜1→8s'), 'auto-duration toast shown');
+  assert.ok(compact(textOf(runtime.tree)).includes('排队中'), 'generation job shown');
+  assert.equal(compact(textOf(runtime.tree)).includes('正在估算自动时长…'), false, 'busy state cleared');
+  assert.equal(compact(textOf(runtime.tree)).includes('IN-FLIGHT'), false, 'blocked in-flight text never rendered');
+  typeInto(descInput, '计划后编辑');
+  await runtime.renderOnce();
+  assert.equal(byId(runtime.tree, 'avs-shot-description').props.value, '计划后编辑', 'editing works again after planning');
+  assert.equal(runtime.errors.length, 0, 'no render errors');
+});
+
+test('planning lock (failure + 409): in-flight edits are blocked, the flushed edit survives a 502 and a 409 reload, and fixed generation stays unlocked/no-plan', async () => {
+  let project = fakeProjectData('prj_lockfail', [
+    fakeShotData({ id: 'sht_a', title: '自动A', description: '原始描述', plannedDurationSec: 6, durationMode: 'auto' }),
+    fakeShotData({ id: 'sht_b', title: '固定B', description: '固定描述', plannedDurationSec: 6, durationMode: 'fixed' }),
+  ]);
+  const generations = { sht_a: [], sht_b: [] };
+  const events = [];
+  const patches = [];
+  const planBodies = [];
+  const generationBodies = [];
+  let planCalls = 0;
+  let generationCalls = 0;
+  let projectGets = 0;
+  let planGate1 = null;
+  let planGate2 = null;
+
+  const ui = createUi({
+    baseUrl: 'http://avs.test',
+    fetchImpl: async (url, init) => {
+      const target = String(url);
+      const method = (init && init.method) || 'GET';
+      if (target.endsWith('/ai-video-api/overview')) return fakeJsonResponse(fakeOverviewData(project));
+      if (target.endsWith('/ai-video-api/engine')) return fakeJsonResponse(fakeEngineState());
+      if (target.endsWith('/ai-video-api/projects/prj_lockfail') && method === 'GET') {
+        projectGets += 1;
+        return fakeJsonResponse(Object.assign({ project, assets: [], generations, jobs: [], backup: null }, { currentFingerprints: {} }));
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_lockfail') && method === 'PATCH') {
+        const body = JSON.parse(init.body);
+        events.push('patch');
+        patches.push(body);
+        project = Object.assign({}, project, {
+          title: body.title,
+          script: body.script,
+          aspectRatio: body.aspectRatio,
+          style: body.style,
+          defaultDurationSec: body.defaultDurationSec,
+          shots: body.shots,
+          revision: body.baseRevision + 1,
+        });
+        return fakeJsonResponse(Object.assign({ project, assets: [], generations, jobs: [], backup: null }, { currentFingerprints: {} }));
+      }
+      if (target.includes('/prompt-preview')) {
+        const shotId = target.split('/shots/')[1].split('/')[0];
+        return fakeJsonResponse(fakePreviewForShot(project.shots.find((entry) => entry.id === shotId)));
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_lockfail/durations/plan')) {
+        planCalls += 1;
+        events.push('plan');
+        planBodies.push(JSON.parse(init.body || '{}'));
+        if (planCalls === 1) {
+          planGate1 = deferred();
+          await planGate1.promise;
+          return { ok: false, status: 502, text: async () => JSON.stringify({ error: { code: 'llm-failed', message: '模型调用失败' } }) };
+        }
+        planGate2 = deferred();
+        await planGate2.promise;
+        return {
+          ok: false,
+          status: 409,
+          text: async () => JSON.stringify({ error: { code: 'revision-conflict', message: '项目已在其他位置更新', details: { currentRevision: 2, current: null } } }),
+        };
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_lockfail/generations') && method === 'POST') {
+        const body = JSON.parse(init.body);
+        events.push('generate');
+        generationCalls += 1;
+        generationBodies.push(body);
+        return fakeJsonResponse({
+          jobs: body.shotIds.map((shotId, index) => ({
+            id: 'job_' + generationCalls + '_' + index,
+            shotId,
+            status: 'queued',
+            stage: 'queued',
+            mode: 'keyframe',
+            model: 'MiniMax-H3',
+            createdAt: FAKE_TS,
+            updatedAt: FAKE_TS,
+            startedAt: null,
+          })),
+        });
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_lockfail/status')) {
+        return fakeJsonResponse({ projectRevision: project.revision, generations, jobs: [], backup: null });
+      }
+      throw new Error('unexpected request in plan-failure lock test: ' + method + ' ' + target);
+    },
+  });
+  const { runtime } = ui;
+  await ui.settle();
+  click(openProjectButton(runtime.tree));
+  await ui.settle();
+  await ui.advance(400);
+  await ui.settle();
+  const cardById = (id) => findAll(runtime.tree, (node) => node.props && node.props['data-shot-id'] === id)[0];
+
+  typeInto(byId(runtime.tree, 'avs-shot-description'), '已保存编辑');
+  await ui.settle();
+
+  // 1) Plan fails with 502: in-flight input is blocked, the flushed edit stays.
+  click(findButton(runtime.tree, '生成此镜'));
+  await F.waitUntil(() => planCalls === 1 && Boolean(planGate1), { timeoutMs: 1500, pollMs: 5, label: 'gated failing plan' });
+  await runtime.renderOnce();
+  assert.equal(patches.length, 1, 'flush happened before the failing plan');
+  assert.equal(byId(runtime.tree, 'avs-shot-description').props.disabled, true, 'description locked while the failing plan is in flight');
+  typeInto(byId(runtime.tree, 'avs-shot-description'), '计划中1');
+  typeInto(byId(runtime.tree, 'avs-shot-description'), '计划中2');
+  await runtime.renderOnce();
+  assert.equal(byId(runtime.tree, 'avs-shot-description').props.value, '已保存编辑', 'continuous typing blocked during the failing plan');
+  typeInto(byId(runtime.tree, 'avs-shot-description'), '临近失败输入');
+  planGate1.resolve();
+  await ui.settle();
+  await ui.settle();
+  assert.equal(planCalls, 1);
+  assert.equal(generationCalls, 0, 'plan failure creates no task');
+  assert.equal(dialog(runtime.tree), null, 'no confirmation after a failed plan');
+  assert.ok(compact(textOf(runtime.tree)).includes('自动时长估算失败：模型调用失败'), 'plan failure surfaced');
+  assert.equal(byId(runtime.tree, 'avs-shot-description').props.disabled, false, 'editing unlocked after the failure');
+  assert.equal(byId(runtime.tree, 'avs-shot-description').props.value, '已保存编辑', 'flushed edit survives the failed plan');
+  assert.equal(project.shots[0].description, '已保存编辑', 'server state keeps the flushed edit');
+  assert.equal(patches.length, 1, 'no in-flight edit was saved or overwritten');
+  assert.equal(compact(textOf(runtime.tree)).includes('计划中2'), false, 'blocked in-flight text never appears');
+  assert.deepEqual(events, ['patch', 'plan'], 'no extra requests after the failure');
+
+  // 2) Plan conflicts with 409: in-flight input blocked; reload keeps the edit.
+  click(findButton(runtime.tree, '生成此镜'));
+  await F.waitUntil(() => planCalls === 2 && Boolean(planGate2), { timeoutMs: 1500, pollMs: 5, label: 'gated conflicting plan' });
+  await runtime.renderOnce();
+  assert.equal(byId(runtime.tree, 'avs-shot-description').props.disabled, true, 'description locked while the conflicting plan is in flight');
+  typeInto(byId(runtime.tree, 'avs-shot-description'), '第二次计划中');
+  await runtime.renderOnce();
+  assert.equal(byId(runtime.tree, 'avs-shot-description').props.value, '已保存编辑', 'typing blocked during the conflicting plan');
+  typeInto(byId(runtime.tree, 'avs-shot-description'), '临近409输入');
+  planGate2.resolve();
+  await ui.settle();
+  await ui.settle();
+  assert.equal(planCalls, 2);
+  assert.equal(generationCalls, 0, '409 estimate creates no task');
+  assert.equal(dialog(runtime.tree), null, 'no confirmation after a 409 plan');
+  assert.ok(projectGets >= 2, 'project reloaded after the plan conflict');
+  assert.ok(compact(textOf(runtime.tree)).includes('已重新加载'), 'reload toast shown after the conflict');
+  assert.equal(byId(runtime.tree, 'avs-shot-description').props.disabled, false, 'editing unlocked after the reload');
+  assert.equal(byId(runtime.tree, 'avs-shot-description').props.value, '已保存编辑', 'reload keeps the flushed edit');
+  assert.equal(byId(runtime.tree, 'avs-shot-title').props.value, '自动A');
+  assert.equal(project.shots[0].description, '已保存编辑');
+  assert.equal(patches.length, 1, 'blocked in-flight edits never reached the server');
+  assert.deepEqual(events, ['patch', 'plan', 'plan'], 'exact requests up to the 409 reload');
+
+  // 3) Fixed shot unaffected: editable immediately, generation works without a plan.
+  click(cardById('sht_b'));
+  await ui.settle();
+  let fixedDesc = byId(runtime.tree, 'avs-shot-description');
+  assert.equal(fixedDesc.props.disabled !== true, true, 'fixed shot fields are not planning-locked');
+  assert.equal(fixedDesc.props.value, '固定描述');
+  typeInto(fixedDesc, '固定编辑');
+  await ui.settle();
+  assert.equal(byId(runtime.tree, 'avs-shot-description').props.value, '固定编辑', 'fixed shot edit is accepted');
+  click(findButton(runtime.tree, '生成此镜'));
+  await ui.settle();
+  await ui.settle();
+  assert.equal(planCalls, 2, 'fixed generation never calls the plan endpoint');
+  assert.equal(generationCalls, 1, 'fixed generation creates its task directly');
+  assert.deepEqual(Array.from(generationBodies[0].shotIds), ['sht_b']);
+  assert.equal(patches.length, 2, 'fixed generation flushes its pending edit');
+  assert.equal(patches[1].shots.find((shot) => shot.id === 'sht_b').description, '固定编辑');
+  assert.deepEqual(events, ['patch', 'plan', 'plan', 'patch', 'generate'], 'fixed path requests (no plan)');
+  assert.equal(runtime.errors.length, 0, 'no render errors');
+});
+
+test('planning lock (batch): the estimate gate blocks edits/timeline/subtabs before the confirmation opens; batch success and failure keep the flushed edit', async () => {
+  let project = fakeProjectData('prj_lockbatch', [
+    fakeShotData({ id: 'sht_a', title: '自动A', description: '自动原始', plannedDurationSec: 6, durationMode: 'auto' }),
+    fakeShotData({ id: 'sht_b', title: '固定B', description: '固定原始', plannedDurationSec: 6, durationMode: 'fixed' }),
+  ]);
+  const generations = { sht_a: [], sht_b: [] };
+  const events = [];
+  const patches = [];
+  const planBodies = [];
+  let planCalls = 0;
+  let generationCalls = 0;
+  let planGate1 = null;
+  let planGate2 = null;
+
+  const ui = createUi({
+    baseUrl: 'http://avs.test',
+    fetchImpl: async (url, init) => {
+      const target = String(url);
+      const method = (init && init.method) || 'GET';
+      if (target.endsWith('/ai-video-api/overview')) return fakeJsonResponse(fakeOverviewData(project));
+      if (target.endsWith('/ai-video-api/engine')) return fakeJsonResponse(fakeEngineState());
+      if (target.endsWith('/ai-video-api/projects/prj_lockbatch') && method === 'GET') {
+        return fakeJsonResponse(Object.assign({ project, assets: [], generations, jobs: [], backup: null }, { currentFingerprints: {} }));
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_lockbatch') && method === 'PATCH') {
+        const body = JSON.parse(init.body);
+        events.push('patch');
+        patches.push(body);
+        project = Object.assign({}, project, {
+          title: body.title,
+          script: body.script,
+          aspectRatio: body.aspectRatio,
+          style: body.style,
+          defaultDurationSec: body.defaultDurationSec,
+          shots: body.shots,
+          revision: body.baseRevision + 1,
+        });
+        return fakeJsonResponse(Object.assign({ project, assets: [], generations, jobs: [], backup: null }, { currentFingerprints: {} }));
+      }
+      if (target.includes('/prompt-preview')) {
+        const shotId = target.split('/shots/')[1].split('/')[0];
+        return fakeJsonResponse(fakePreviewForShot(project.shots.find((entry) => entry.id === shotId)));
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_lockbatch/durations/plan')) {
+        planCalls += 1;
+        events.push('plan');
+        planBodies.push(JSON.parse(init.body || '{}'));
+        if (planCalls === 1) {
+          planGate1 = deferred();
+          await planGate1.promise;
+          const shot = project.shots.find((entry) => entry.id === 'sht_a');
+          const previous = shot.plannedDurationSec;
+          project = Object.assign({}, project, {
+            revision: project.revision + 1,
+            shots: project.shots.map((entry) => (entry.id === 'sht_a' ? Object.assign({}, entry, { plannedDurationSec: 8, durationMode: 'auto' }) : entry)),
+          });
+          const plan = [{ shotId: 'sht_a', title: shot.title, previousDurationSec: previous, durationSec: 8, changed: previous !== 8, reason: '对白较长', skipped: null }];
+          return fakeJsonResponse(fakePlanState(project, generations, [], plan, []));
+        }
+        planGate2 = deferred();
+        await planGate2.promise;
+        return { ok: false, status: 502, text: async () => JSON.stringify({ error: { code: 'llm-failed', message: '模型调用失败' } }) };
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_lockbatch/generations') && method === 'POST') {
+        generationCalls += 1;
+        events.push('generate');
+        return fakeJsonResponse({ jobs: [] });
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_lockbatch/status')) {
+        return fakeJsonResponse({ projectRevision: project.revision, generations, jobs: [], backup: null });
+      }
+      throw new Error('unexpected request in batch-lock test: ' + method + ' ' + target);
+    },
+  });
+  const { runtime } = ui;
+  await ui.settle();
+  click(openProjectButton(runtime.tree));
+  await ui.settle();
+  await ui.advance(400);
+  await ui.settle();
+  const cardById = (id) => findAll(runtime.tree, (node) => node.props && node.props['data-shot-id'] === id)[0];
+  const selectedCard = () => findAll(runtime.tree, (node) => node.props && node.props['data-shot-id'] && node.props['aria-pressed'] === 'true')[0];
+  const cardIds = () => Array.from(findAll(runtime.tree, (node) => node.props && node.props['data-shot-id']), (node) => node.props['data-shot-id']);
+
+  typeInto(byId(runtime.tree, 'avs-shot-description'), '批量前编辑');
+  await ui.settle();
+
+  // 1) Batch (all) auto estimate gate: flush first, then lock everything.
+  click(findButton(runtime.tree, '生成全部'));
+  await F.waitUntil(() => planCalls === 1 && Boolean(planGate1), { timeoutMs: 1500, pollMs: 5, label: 'gated batch plan' });
+  await runtime.renderOnce();
+  assert.equal(patches.length, 1, 'pending edit flushed before the batch plan');
+  assert.equal(patches[0].shots[0].description, '批量前编辑');
+  assert.deepEqual(Array.from(planBodies[0].shotIds), ['sht_a', 'sht_b'], 'plan targets all batch targets');
+  assert.equal(dialog(runtime.tree), null, 'confirmation stays closed during estimation');
+  assert.equal(generationCalls, 0, 'no tasks while estimating');
+  const busyAll = findButton(runtime.tree, '正在估算自动时长…');
+  assert.ok(busyAll && busyAll.props.disabled === true, 'generate-all shows busy state');
+  assert.ok(compact(textOf(runtime.tree)).includes('估算期间已暂时锁定'), 'lock hint shown');
+  assert.ok(compact(textOf(runtime.tree)).includes('正在估算自动时长…'), 'busy text shown');
+
+  let desc = byId(runtime.tree, 'avs-shot-description');
+  assert.equal(desc.props.disabled, true, 'description disabled during batch planning');
+  typeInto(desc, '批量中1');
+  typeInto(byId(runtime.tree, 'avs-shot-description'), '批量中2');
+  await runtime.renderOnce();
+  assert.equal(byId(runtime.tree, 'avs-shot-description').props.value, '批量前编辑', 'continuous typing blocked during batch planning');
+  const titleInput = byId(runtime.tree, 'avs-shot-title');
+  assert.equal(titleInput.props.disabled, true, 'shot title disabled during batch planning');
+  typeInto(titleInput, '批量中标题');
+  await runtime.renderOnce();
+  assert.equal(byId(runtime.tree, 'avs-shot-title').props.value, '自动A', 'title edit blocked during batch planning');
+
+  const cardB = cardById('sht_b');
+  const cardA = cardById('sht_a');
+  click(cardB);
+  cardA.props.onDragStart(event(cardA));
+  cardB.props.onDragOver(event(cardB));
+  cardB.props.onDrop(event(cardB));
+  await runtime.renderOnce();
+  assert.equal(selectedCard().props['data-shot-id'], 'sht_a', 'card click cannot change selection during batch planning');
+  assert.deepEqual(cardIds(), ['sht_a', 'sht_b'], 'drag/drop blocked during batch planning');
+  assert.equal(cardById('sht_b').props['data-can-resize'], 'false', 'resize disabled during batch planning');
+  for (const label of ['新增分镜', '复制', '拆分', '删除镜头', '撤销', '重做']) {
+    assert.equal(findButton(runtime.tree, label).props.disabled, true, label + ' disabled during batch planning');
+  }
+  assert.equal(findButton(runtime.tree, '剧本').props.disabled, true, 'subtab switch disabled during batch planning');
+  click(findButton(runtime.tree, '剧本'));
+  await runtime.renderOnce();
+  assert.ok(byId(runtime.tree, 'avs-shot-description'), 'still on storyboard during batch planning');
+  assert.equal(byId(runtime.tree, 'avs-script-input'), null, 'script tab cannot open during batch planning');
+
+  // Near-return single input, then release the gate: confirmation opens with
+  // the estimated durations and the flushed edit intact.
+  typeInto(byId(runtime.tree, 'avs-shot-description'), '临近批量返回');
+  planGate1.resolve();
+  await ui.settle();
+  await ui.settle();
+  assert.equal(planCalls, 1, 'one estimate call for the batch');
+  assert.equal(generationCalls, 0, 'no tasks before confirming');
+  assert.equal(patches.length, 1, 'no in-flight edit was saved');
+  let dlg = dialog(runtime.tree);
+  assert.ok(dlg && compact(textOf(dlg)).includes('确认生成'), 'confirmation opens after the estimate resolves');
+  const items = findAll(dlg, (node) => node.props && node.props['data-duration-mode']);
+  assert.equal(items.length, 2, 'both targets listed');
+  const autoItem = items.find((node) => node.props['data-duration-mode'] === 'auto');
+  const fixedItem = items.find((node) => node.props['data-duration-mode'] === 'fixed');
+  assert.ok(autoItem && compact(textOf(autoItem)).includes('8s') && compact(textOf(autoItem)).includes('自动'), 'auto estimate shown in the confirmation');
+  assert.ok(fixedItem && compact(textOf(fixedItem)).includes('6s') && compact(textOf(fixedItem)).includes('定长'), 'fixed duration shown in the confirmation');
+  click(findButton(dlg, '取消'));
+  await ui.settle();
+  assert.equal(dialog(runtime.tree), null, 'confirmation closed on cancel');
+  desc = byId(runtime.tree, 'avs-shot-description');
+  assert.equal(desc.props.disabled, false, 'editing unlocked after the batch estimate');
+  assert.equal(desc.props.value, '批量前编辑', 'flushed edit survives the batch estimate; in-flight edits blocked');
+  assert.equal(byId(runtime.tree, 'avs-shot-title').props.value, '自动A');
+  assert.equal(cardById('sht_a').props['data-effective-duration'], '8', 'plan estimate applied to the timeline');
+  assert.ok(compact(textOf(runtime.tree)).includes('总时长14s'), 'estimated durations kept after cancel');
+  assert.equal(findButton(runtime.tree, '新增分镜').props.disabled, false, 'toolbar unlocked after the batch estimate');
+  assert.equal(findButton(runtime.tree, '剧本').props.disabled, false, 'subtabs unlocked after the batch estimate');
+  assert.equal(compact(textOf(runtime.tree)).includes('批量中2'), false, 'blocked in-flight text never rendered');
+  assert.deepEqual(events, ['patch', 'plan'], 'only flush + plan before the confirmation');
+
+  // 2) Batch estimate failure: in-flight input blocked; flushed edit survives;
+  // no confirmation, no tasks, editing unlocked.
+  click(findButton(runtime.tree, '生成全部'));
+  await F.waitUntil(() => planCalls === 2 && Boolean(planGate2), { timeoutMs: 1500, pollMs: 5, label: 'gated failing batch plan' });
+  await runtime.renderOnce();
+  assert.equal(byId(runtime.tree, 'avs-shot-description').props.disabled, true, 'description locked during the failing batch plan');
+  typeInto(byId(runtime.tree, 'avs-shot-description'), '批量失败中1');
+  typeInto(byId(runtime.tree, 'avs-shot-description'), '批量失败中2');
+  await runtime.renderOnce();
+  assert.equal(byId(runtime.tree, 'avs-shot-description').props.value, '批量前编辑', 'typing blocked during the failing batch plan');
+  typeInto(byId(runtime.tree, 'avs-shot-description'), '临近批量失败');
+  planGate2.resolve();
+  await ui.settle();
+  await ui.settle();
+  assert.equal(planCalls, 2, 'second batch attempt calls the estimate');
+  assert.equal(generationCalls, 0, 'failed batch estimate creates no tasks');
+  assert.equal(dialog(runtime.tree), null, 'no confirmation after a failed batch estimate');
+  assert.ok(compact(textOf(runtime.tree)).includes('自动时长估算失败：模型调用失败'), 'batch estimate failure surfaced');
+  desc = byId(runtime.tree, 'avs-shot-description');
+  assert.equal(desc.props.disabled, false, 'editing unlocked after the batch failure');
+  assert.equal(desc.props.value, '批量前编辑', 'flushed edit survives the failed batch estimate');
+  assert.equal(project.shots[0].description, '批量前编辑');
+  assert.equal(patches.length, 1, 'no in-flight edit reached the server');
+  assert.equal(compact(textOf(runtime.tree)).includes('批量失败中2'), false, 'blocked in-flight text never rendered');
+  assert.deepEqual(events, ['patch', 'plan', 'plan'], 'exact requests up to the failed batch estimate');
+  assert.equal(runtime.errors.length, 0, 'no render errors');
+});
+
+test('leaving the project while a plan is in flight flushes safely, unmounts, and ignores the late plan response (no task created)', async () => {
+  let project = fakeProjectData('prj_leaveplan', [
+    fakeShotData({ id: 'sht_a', title: '离开测试', description: '原始描述', plannedDurationSec: 6, durationMode: 'auto' }),
+  ]);
+  const generations = { sht_a: [] };
+  const patches = [];
+  let planCalls = 0;
+  let generationCalls = 0;
+  let planGate = null;
+
+  const ui = createUi({
+    baseUrl: 'http://avs.test',
+    fetchImpl: async (url, init) => {
+      const target = String(url);
+      const method = (init && init.method) || 'GET';
+      if (target.endsWith('/ai-video-api/overview')) return fakeJsonResponse(fakeOverviewData(project));
+      if (target.endsWith('/ai-video-api/engine')) return fakeJsonResponse(fakeEngineState());
+      if (target.endsWith('/ai-video-api/projects/prj_leaveplan') && method === 'GET') {
+        return fakeJsonResponse(Object.assign({ project, assets: [], generations, jobs: [], backup: null }, { currentFingerprints: {} }));
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_leaveplan') && method === 'PATCH') {
+        const body = JSON.parse(init.body);
+        patches.push(body);
+        project = Object.assign({}, project, {
+          title: body.title,
+          script: body.script,
+          aspectRatio: body.aspectRatio,
+          style: body.style,
+          defaultDurationSec: body.defaultDurationSec,
+          shots: body.shots,
+          revision: body.baseRevision + 1,
+        });
+        return fakeJsonResponse(Object.assign({ project, assets: [], generations, jobs: [], backup: null }, { currentFingerprints: {} }));
+      }
+      if (target.includes('/prompt-preview')) return fakeJsonResponse(fakePreviewForShot(project.shots[0]));
+      if (target.endsWith('/ai-video-api/projects/prj_leaveplan/durations/plan')) {
+        planCalls += 1;
+        planGate = deferred();
+        await planGate.promise;
+        const shot = project.shots[0];
+        const previous = shot.plannedDurationSec;
+        project = Object.assign({}, project, {
+          revision: project.revision + 1,
+          shots: [Object.assign({}, shot, { plannedDurationSec: 8, durationMode: 'auto' })],
+        });
+        const plan = [{ shotId: shot.id, title: shot.title, previousDurationSec: previous, durationSec: 8, changed: previous !== 8, reason: '对白较长', skipped: null }];
+        return fakeJsonResponse(fakePlanState(project, generations, [], plan, []));
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_leaveplan/generations') && method === 'POST') {
+        generationCalls += 1;
+        return fakeJsonResponse({ jobs: [] });
+      }
+      if (target.endsWith('/ai-video-api/projects/prj_leaveplan/status')) {
+        return fakeJsonResponse({ projectRevision: project.revision, generations, jobs: [], backup: null });
+      }
+      throw new Error('unexpected request in leave-during-plan test: ' + method + ' ' + target);
+    },
+  });
+  const { runtime } = ui;
+  await ui.settle();
+  click(openProjectButton(runtime.tree));
+  await ui.settle();
+  await ui.advance(400);
+  await ui.settle();
+
+  typeInto(byId(runtime.tree, 'avs-shot-description'), '离开前编辑');
+  await ui.settle();
+  click(findButton(runtime.tree, '生成此镜'));
+  await F.waitUntil(() => planCalls === 1 && Boolean(planGate), { timeoutMs: 1500, pollMs: 5, label: 'gated plan before leaving' });
+  await runtime.renderOnce();
+  assert.equal(patches.length, 1, 'pending edit flushed before the plan');
+  assert.equal(patches[0].shots[0].description, '离开前编辑');
+  assert.equal(byId(runtime.tree, 'avs-shot-description').props.disabled, true, 'editing locked while the plan is in flight');
+  assert.equal(byId(runtime.tree, 'avs-shot-description').props.value, '离开前编辑');
+  assert.equal(generationCalls, 0, 'no task before leaving');
+
+  // Leave via the top-level projects tab while the plan request is still held.
+  // guardLeave must flush (already clean), allow leaving, and avoid waiting on
+  // the plan fetch; use renderOnce instead of settle while the plan is pending.
+  click(findButton(runtime.tree, '项目'));
+  for (let i = 0; i < 20 && !openProjectButton(runtime.tree); i += 1) await runtime.renderOnce();
+  assert.ok(openProjectButton(runtime.tree), 'left the workspace during the plan');
+  assert.equal(byId(runtime.tree, 'avs-shot-description'), null, 'workspace unmounted while the plan is still pending');
+  assert.equal(compact(textOf(runtime.tree)).includes('正在估算自动时长…'), false, 'busy banner gone with the workspace');
+  assert.equal(planCalls, 1, 'plan request is still the only one');
+  assert.equal(generationCalls, 0, 'no task while the plan is pending');
+  assert.equal(patches.length, 1, 'pending edit was flushed before leaving');
+
+  // The late plan response resolves after unmount: it must be ignored, must not
+  // create a task, and must not throw or re-render the workspace.
+  planGate.resolve();
+  await ui.settle();
+  await ui.settle();
+  assert.equal(generationCalls, 0, 'late plan response after unmount creates no task');
+  assert.equal(planCalls, 1);
+  assert.equal(patches.length, 1, 'no post-leave saves');
+  assert.ok(openProjectButton(runtime.tree), 'still on the projects page');
+  assert.equal(byId(runtime.tree, 'avs-shot-description'), null, 'workspace stays unmounted');
+  assert.equal(compact(textOf(runtime.tree)).includes('正在估算自动时长…'), false, 'no late busy state');
+  assert.equal(project.shots[0].description, '离开前编辑', 'server keeps the flushed edit');
+  assert.equal(project.shots[0].plannedDurationSec, 8, 'late plan still wrote durations server-side (no user edits lost)');
+  assert.equal(runtime.errors.length, 0, 'no errors from the late plan response');
+});
+
+test('player boundary: an exact end-of-video timeupdate or 0.1s before the end never jumps selection to a trailing empty shot; manual scrub to the empty shot still shows the placeholder', async () => {
+  const project = fakeProjectData('prj_boundary', [
+    fakeShotData({ id: 'sht_v', title: '视频镜头', description: '视频描述', plannedDurationSec: 5, durationMode: 'fixed' }),
+    fakeShotData({ id: 'sht_e', title: '空镜', description: '空镜描述', plannedDurationSec: 4, durationMode: 'fixed' }),
+  ]);
+  const generations = {
+    sht_v: [
+      fakeGenData('sht_v', { id: 'gen_k', kind: 'keyframe', active: true, createdAt: '2026-01-10T00:00:00.000Z' }),
+      fakeGenData('sht_v', { id: 'gen_v', kind: 'video', active: true, parentId: 'gen_k', actualDuration: 5, createdAt: '2026-03-01T00:00:00.000Z' }),
+    ],
+    sht_e: [],
+  };
+  const ui = createUi({
+    baseUrl: 'http://avs.test',
+    fetchImpl: async (url, init) => {
+      const target = String(url);
+      const method = (init && init.method) || 'GET';
+      if (target.endsWith('/ai-video-api/overview')) return fakeJsonResponse(fakeOverviewData(project));
+      if (target.endsWith('/ai-video-api/engine')) return fakeJsonResponse(fakeEngineState());
+      if (target.endsWith('/ai-video-api/projects/prj_boundary') && method === 'GET') {
+        return fakeJsonResponse(Object.assign({ project, assets: [], generations, jobs: [], backup: null }, { currentFingerprints: {} }));
+      }
+      if (target.includes('/prompt-preview')) {
+        const shotId = target.split('/shots/')[1].split('/')[0];
+        return fakeJsonResponse(fakePreviewForShot(project.shots.find((entry) => entry.id === shotId)));
+      }
+      throw new Error('unexpected request in player-boundary test: ' + method + ' ' + target);
+    },
+  });
+  const { runtime } = ui;
+  await ui.settle();
+  click(openProjectButton(runtime.tree));
+  await ui.settle();
+  await ui.advance(400);
+  await ui.settle();
+
+  const playerRootNow = () => findAll(runtime.tree, (node) => node.props && node.props.className === 'avs-tplayer')[0];
+  const playerVideoNodesNow = () => {
+    const root = playerRootNow();
+    return root ? findAll(root, (node) => node.type === 'video') : [];
+  };
+  const selectedCard = () => findAll(runtime.tree, (node) => node.props && node.props['data-shot-id'] && node.props['aria-pressed'] === 'true')[0];
+  const cardById = (id) => findAll(runtime.tree, (node) => node.props && node.props['data-shot-id'] === id)[0];
+  const rulerNode = () => findAll(runtime.tree, (node) => node.props && String(node.props.className || '').split(' ').includes('avs-ruler'))[0];
+  const rulerEvent = (clientX) => ({ clientX, button: 0, currentTarget: { getBoundingClientRect: () => ({ left: 0, width: 366 }) }, preventDefault() {}, stopPropagation() {} });
+
+  // Effective timeline: 5s video + 4s trailing empty shot = 9s.
+  assert.ok(compact(textOf(runtime.tree)).includes('总时长9s'), 'total is video actual 5s + empty 4s');
+  assert.equal(cardById('sht_v').props['data-effective-duration'], '5');
+  assert.equal(cardById('sht_e').props['data-effective-duration'], '4');
+  assert.ok(playerRootNow(), 'player visible because a video exists');
+  let videos = playerVideoNodesNow();
+  assert.ok(videos.length === 1 && String(videos[0].props.src).includes('/generation/sht_v/gen_v/video.mp4'));
+  assert.ok(compact(textOf(runtime.tree)).includes('00:00/00:09'), 'player starts at 0/9');
+  assert.equal(selectedCard().props['data-shot-id'], 'sht_v');
+
+  // 1) Exact end timeupdate (currentTime == 5.0): must stay inside the video
+  // shot (not map onto the empty shot or stop/select it).
+  click(findButton(playerRootNow(), '播放'));
+  await ui.settle();
+  assert.ok(findButton(playerRootNow(), '暂停'), 'playing started');
+  videos = playerVideoNodesNow();
+  videos[0].props.onTimeUpdate({ currentTarget: { currentTime: 5.0 } });
+  await ui.settle();
+  assert.equal(selectedCard().props['data-shot-id'], 'sht_v', 'exact end timeupdate keeps the video shot selected');
+  assert.ok(findButton(playerRootNow(), '暂停'), 'exact end timeupdate does not stop playback before ended');
+  assert.ok(compact(textOf(runtime.tree)).includes('00:05/00:09'), 'playhead stays at the end of the video, not at the empty-shot start');
+  videos = playerVideoNodesNow();
+  assert.ok(videos.length === 1 && String(videos[0].props.src).includes('/generation/sht_v/gen_v/video.mp4'), 'video stays in the stage');
+  assert.equal(compact(textOf(playerRootNow())).includes('此分镜尚未生成视频'), false, 'empty-shot placeholder not shown');
+  videos[0].props.onEnded();
+  await ui.settle();
+  assert.ok(findButton(playerRootNow(), '播放'), 'ended stops playback');
+  assert.equal(selectedCard().props['data-shot-id'], 'sht_v', 'ended keeps the last video shot selected (does not select the empty shot)');
+  videos = playerVideoNodesNow();
+  assert.ok(videos.length === 1 && String(videos[0].props.src).includes('/generation/sht_v/gen_v/video.mp4'), 'stopped player still shows the last video shot');
+  assert.equal(compact(textOf(playerRootNow())).includes('此分镜尚未生成视频'), false, 'no placeholder after the last video ends');
+  assert.ok(compact(textOf(runtime.tree)).includes('00:05/00:09'), 'playhead stops at the last video end');
+
+  // 2) 0.1s before the end: same outcome, then ended stops at the video.
+  click(cardById('sht_v'));
+  await ui.settle();
+  click(findButton(playerRootNow(), '播放'));
+  await ui.settle();
+  videos = playerVideoNodesNow();
+  videos[0].props.onTimeUpdate({ currentTarget: { currentTime: 4.9 } });
+  await ui.settle();
+  assert.equal(selectedCard().props['data-shot-id'], 'sht_v', 'timeupdate 0.1s before the end keeps the video shot selected');
+  assert.ok(findButton(playerRootNow(), '暂停'), 'still playing 0.1s before the end');
+  assert.ok(compact(textOf(runtime.tree)).includes('00:05/00:09'), 'display rounds to 00:05');
+  videos[0].props.onEnded();
+  await ui.settle();
+  assert.ok(findButton(playerRootNow(), '播放'), 'ended stops after the 0.1s-early timeupdate');
+  assert.equal(selectedCard().props['data-shot-id'], 'sht_v', 'ended again keeps the video shot selected');
+  assert.equal(compact(textOf(playerRootNow())).includes('此分镜尚未生成视频'), false, 'no placeholder after ended');
+
+  // 3) Manual scrub into the trailing empty shot must still pause and show the
+  // placeholder (expected manual behaviour, not a playback boundary).
+  rulerNode().props.onMouseDown(rulerEvent(240));
+  await ui.settle();
+  ui.window.dispatch('mouseup', { clientX: 240 });
+  await ui.settle();
+  assert.equal(selectedCard().props['data-shot-id'], 'sht_e', 'manual scrub into the empty shot selects it');
+  assert.ok(findButton(playerRootNow(), '播放'), 'manual scrub pauses playback');
+  assert.equal(playerVideoNodesNow().length, 0, 'empty shot shows no video element');
+  assert.ok(compact(textOf(playerRootNow())).includes('此分镜尚未生成视频'), 'manual scrub to the empty shot shows the placeholder');
+  assert.ok(compact(textOf(runtime.tree)).includes('00:06/00:09'), 'playhead sits inside the empty shot');
+
+  // 4) Scrubbing back into the video shot reloads its active video (paused).
+  rulerNode().props.onMouseDown(rulerEvent(160));
+  await ui.settle();
+  ui.window.dispatch('mouseup', { clientX: 160 });
+  await ui.settle();
+  assert.equal(selectedCard().props['data-shot-id'], 'sht_v', 'manual scrub back selects the video shot');
+  videos = playerVideoNodesNow();
+  assert.ok(videos.length === 1 && String(videos[0].props.src).includes('/generation/sht_v/gen_v/video.mp4'), 'video reloaded after scrubbing back');
+  assert.ok(compact(textOf(runtime.tree)).includes('00:04/00:09'), 'playhead at 4s inside the video');
   assert.equal(runtime.errors.length, 0, 'no render errors');
 });

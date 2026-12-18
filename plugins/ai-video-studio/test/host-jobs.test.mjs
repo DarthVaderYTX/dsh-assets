@@ -28,10 +28,10 @@ function videoResult(args) {
 }
 
 async function withJobApp(options, fn) {
-  const { fetch, provider, credentials, timing } = options || {};
+  const { fetch, provider, credentials, timing, llm, defaultModel } = options || {};
   const creds = credentials || F.createFakeCredentials({ initial: CRED_KEY });
   return withApp(
-    { credentials: creds.service, fetch, provider, timing: { ...FAST_TIMING, ...(timing || {}) } },
+    { credentials: creds.service, fetch, provider, llm, defaultModel, timing: { ...FAST_TIMING, ...(timing || {}) } },
     (ctx) => fn({ ...ctx, creds }),
   );
 }
@@ -1299,5 +1299,537 @@ test('jobs: a 402 plan restriction keeps the keyframe and passes the provider me
     const storedJob = await readWorkspaceJson(workspace, `jobs/${jobId}.json`);
     assert.ok(storedJob.error.includes('Token Plan'));
     assert.ok(!JSON.stringify(storedJob).includes(CRED_KEY));
+  });
+});
+
+/* ── M1.5: auto duration validation, plan skip/stale, and generation deletion ── */
+
+test('jobs: auto duration is warning-only in preview but strictly validated at job creation', async () => {
+  const fake = F.createFakeProvider({ generateImage: async () => imageResult() });
+  await withJobApp({ provider: fake.provider }, async ({ api, host }) => {
+    const { pid } = await createProjectWithShots(api, [
+      simpleShot({ id: 'sht_auto_gate', title: '自动时长镜', durationMode: 'auto', plannedDurationSec: 20 }),
+    ]);
+    // Preview: warning only (autoDurationPending), not blocked.
+    const preview = await previewOf(api, pid, 'sht_auto_gate');
+    assert.equal(preview.validator.canGenerate, true, JSON.stringify(preview.validator.errors));
+    assert.ok(preview.validator.warnings.some((warning) => warning.includes('autoDurationPending')));
+
+    // Directly creating a job with the unsupported auto estimate → 422; no job, no provider call.
+    const rejected = await api('POST', `/projects/${pid}/generations`, { json: { shotIds: ['sht_auto_gate'] } });
+    assert.equal(rejected.status, 422, rejected.text);
+    assert.equal(rejected.data.error.code, 'generation-unavailable');
+    const errors = rejected.data.error.details[0].errors.join('\n');
+    assert.ok(errors.includes('仅支持') && errors.includes('自动时长') && errors.includes('重新估算'));
+    assert.equal((await api('GET', `/projects/${pid}/status`)).data.jobs.length, 0);
+    assert.equal(fake.state.imageCalls.length + fake.state.startCalls.length, 0);
+
+    // Fixed with the same unsupported duration → still rejected (M1 fixed behavior unchanged).
+    const before = (await api('GET', `/projects/${pid}`)).data.project;
+    const fixedPatch = await api('PATCH', `/projects/${pid}`, {
+      json: { baseRevision: before.revision, shots: [{ ...before.shots[0], durationMode: 'fixed' }] },
+    });
+    assert.equal(fixedPatch.status, 200, fixedPatch.text);
+    const fixedRejected = await api('POST', `/projects/${pid}/generations`, { json: { shotIds: ['sht_auto_gate'] } });
+    assert.equal(fixedRejected.status, 422, fixedRejected.text);
+    assert.ok(fixedRejected.data.error.details[0].errors.some((error) => error.includes('仅支持') && error.includes('计划时长')));
+
+    // Back to auto with a supported estimate (as the plan endpoint would write) → creation succeeds.
+    const autoPatch = await api('PATCH', `/projects/${pid}`, {
+      json: {
+        baseRevision: fixedPatch.data.project.revision,
+        shots: [{ ...fixedPatch.data.project.shots[0], durationMode: 'auto', plannedDurationSec: 6 }],
+      },
+    });
+    assert.equal(autoPatch.status, 200, autoPatch.text);
+    const accepted = await api('POST', `/projects/${pid}/generations`, { json: { shotIds: ['sht_auto_gate'] } });
+    assert.equal(accepted.status, 202, accepted.text);
+    await host.jobs.waitForIdle({ timeoutMs: 5000 });
+    assert.equal((await api('GET', `/projects/${pid}/status`)).data.jobs[0].status, 'succeeded');
+  });
+});
+
+test('jobs: plan changing an auto duration marks existing generations stale and later jobs use the new duration', async () => {
+  const llmFake = F.createFakeLlm({
+    defaultSelection: { provider: 'deepseek-official', model: 'deepseek-v4' },
+    responses: [JSON.stringify({ plans: [{ index: 1, durationSec: 9, reason: '动作更长' }] })],
+  });
+  const fake = F.createFakeProvider({ generateImage: async () => imageResult() });
+  await withJobApp({ provider: fake.provider, llm: llmFake.llm, defaultModel: llmFake.defaultModel }, async ({ api, host }) => {
+    const { pid } = await createProjectWithShots(api, [
+      simpleShot({ id: 'sht_auto_stale', durationMode: 'auto', plannedDurationSec: 6 }),
+    ]);
+    const first = await api('POST', `/projects/${pid}/generations`, { json: { shotIds: ['sht_auto_stale'] } });
+    assert.equal(first.status, 202, first.text);
+    await host.jobs.waitForIdle({ timeoutMs: 5000 });
+    let status = (await api('GET', `/projects/${pid}/status`)).data;
+    const firstGens = status.generations.sht_auto_stale;
+    assert.equal(firstGens.length, 2);
+    assert.ok(firstGens.every((gen) => gen.stale === false && gen.active === true));
+    const firstFingerprint = status.currentFingerprints.sht_auto_stale;
+    const firstPrompt = firstGens.find((gen) => gen.kind === 'video').prompt;
+    assert.equal(fake.state.startCalls[0].durationSec, 6);
+
+    // Plan changes the auto estimate 6 → 9 through the shared breakdown model.
+    const plan = await api('POST', `/projects/${pid}/durations/plan`, { json: { shotIds: ['sht_auto_stale'] } });
+    assert.equal(plan.status, 200, plan.text);
+    assert.equal(plan.data.plan[0].durationSec, 9);
+    assert.equal(plan.data.project.revision, 3);
+    assert.equal(plan.data.project.shots[0].plannedDurationSec, 9);
+    assert.equal(llmFake.calls.length, 1);
+
+    // Old generations are kept and active, but stale; their snapshots are immutable.
+    status = (await api('GET', `/projects/${pid}/status`)).data;
+    assert.equal(status.projectRevision, 3);
+    assert.notEqual(status.currentFingerprints.sht_auto_stale, firstFingerprint);
+    for (const gen of status.generations.sht_auto_stale) {
+      assert.equal(gen.stale, true, `${gen.kind} becomes stale after the duration change`);
+      assert.equal(gen.active, true);
+      assert.equal(gen.inputFingerprint, firstFingerprint, 'generation fingerprint snapshot is unchanged');
+    }
+    assert.equal(status.generations.sht_auto_stale.find((gen) => gen.kind === 'video').prompt, firstPrompt);
+    assert.equal((await previewOf(api, pid, 'sht_auto_stale')).compiled.inputFingerprint, status.currentFingerprints.sht_auto_stale);
+
+    // A later generation uses the new estimate (9s) and becomes active; old ones stay stale.
+    const second = await api('POST', `/projects/${pid}/generations`, { json: { shotIds: ['sht_auto_stale'] } });
+    assert.equal(second.status, 202, second.text);
+    await host.jobs.waitForIdle({ timeoutMs: 5000 });
+    assert.equal(fake.state.startCalls[1].durationSec, 9, 'new job uses the refreshed plannedDurationSec');
+    status = (await api('GET', `/projects/${pid}/status`)).data;
+    const gens = status.generations.sht_auto_stale;
+    assert.equal(gens.length, 4);
+    const activeVideo = gens.find((gen) => gen.kind === 'video' && gen.active);
+    const activeKeyframe = gens.find((gen) => gen.kind === 'keyframe' && gen.active);
+    assert.equal(activeVideo.stale, false);
+    assert.equal(activeKeyframe.stale, false);
+    assert.equal(activeVideo.params.durationSec, 9);
+    assert.equal(activeKeyframe.params.durationSec, 9);
+    for (const oldId of firstGens.map((gen) => gen.id)) {
+      const old = gens.find((gen) => gen.id === oldId);
+      assert.equal(old.active, false, 'old version is no longer active');
+      assert.equal(old.stale, true);
+    }
+    assert.equal(status.projectRevision, 3, 'generation does not bump the project revision');
+  });
+});
+
+test('jobs: duration plan skips shots with active jobs and keeps the running job snapshot intact', async () => {
+  const gate = F.deferred();
+  const fake = F.createFakeProvider({
+    generateImage: async () => imageResult(),
+    startVideoTask: async () => ({ taskId: 'task_plan_active', provider: 'minimax' }),
+    waitVideoTask: async (args) => {
+      await gate.promise;
+      return videoResult(args);
+    },
+  });
+  const llmFake = F.createFakeLlm({
+    defaultSelection: { provider: 'deepseek-official', model: 'deepseek-v4' },
+    responses: [JSON.stringify({ plans: [{ index: 1, durationSec: 8, reason: '估算' }] })],
+  });
+  await withJobApp({ provider: fake.provider, llm: llmFake.llm, defaultModel: llmFake.defaultModel }, async ({ api, host }) => {
+    const shotA = simpleShot({ id: 'sht_plan_a', title: '进行中镜', description: '进行中的描述', durationMode: 'auto', plannedDurationSec: 6 });
+    const shotB = simpleShot({ id: 'sht_plan_b', title: '待估算镜', description: '待估算的描述', durationMode: 'auto', plannedDurationSec: 6 });
+    const { pid } = await createProjectWithShots(api, [shotA, shotB], { title: '活动任务' });
+    const started = await api('POST', `/projects/${pid}/generations`, { json: { shotIds: ['sht_plan_a'] } });
+    assert.equal(started.status, 202, started.text);
+    const jobId = started.data.jobs[0].id;
+    await waitUntil(
+      async () => {
+        const disk = await host.store.readJob(jobId);
+        return disk && disk.status === 'running' && disk.providerTaskId === 'task_plan_active' && fake.state.waitCalls.length === 1;
+      },
+      { label: 'job running at provider poll' },
+    );
+
+    // All-active selection → skipped entry + warning, no model call, no revision bump.
+    const onlyActive = await api('POST', `/projects/${pid}/durations/plan`, { json: { shotIds: ['sht_plan_a'] } });
+    assert.equal(onlyActive.status, 200, onlyActive.text);
+    assert.equal(llmFake.calls.length, 0, 'no processable target → no model call');
+    assert.equal(onlyActive.data.plan.length, 1);
+    assert.deepEqual(onlyActive.data.plan[0], {
+      shotId: 'sht_plan_a',
+      title: '进行中镜',
+      previousDurationSec: 6,
+      durationSec: 6,
+      changed: false,
+      reason: '',
+      skipped: 'active-job',
+    });
+    assert.equal(onlyActive.data.warnings.length, 1);
+    assert.ok(onlyActive.data.warnings[0].includes('进行中镜') && onlyActive.data.warnings[0].includes('跳过'));
+    assert.equal(onlyActive.data.project.revision, 2);
+    assert.equal(onlyActive.data.project.shots[0].plannedDurationSec, 6);
+
+    // Omitted selection = all auto: A skipped, B estimated as index 1; only B is written.
+    const mixed = await api('POST', `/projects/${pid}/durations/plan`, { json: {} });
+    assert.equal(mixed.status, 200, mixed.text);
+    assert.equal(llmFake.calls.length, 1);
+    const prompt = llmFake.calls[0].messages[0].content[0].text;
+    assert.ok(prompt.includes('待估算镜') && prompt.includes('待估算的描述'));
+    assert.ok(!prompt.includes('进行中镜'), 'active-job shot is not sent to the model');
+    assert.deepEqual(mixed.data.plan.map((entry) => entry.shotId), ['sht_plan_a', 'sht_plan_b']);
+    assert.equal(mixed.data.plan[0].skipped, 'active-job');
+    assert.equal(mixed.data.plan[0].changed, false);
+    assert.deepEqual(mixed.data.plan[1], {
+      shotId: 'sht_plan_b',
+      title: '待估算镜',
+      previousDurationSec: 6,
+      durationSec: 8,
+      changed: true,
+      reason: '估算',
+      skipped: null,
+    });
+    assert.equal(mixed.data.warnings.length, 1);
+    assert.ok(mixed.data.warnings[0].includes('进行中镜') && mixed.data.warnings[0].includes('跳过'));
+    assert.equal(mixed.data.project.revision, 3, 'only B changed → revision bumps once');
+    assert.equal(mixed.data.project.shots[0].plannedDurationSec, 6, 'running shot duration untouched');
+    assert.equal(mixed.data.project.shots[1].plannedDurationSec, 8);
+
+    // The running job's snapshot still uses the original 6s duration; A stays non-stale.
+    gate.resolve();
+    await host.jobs.waitForIdle({ timeoutMs: 5000 });
+    assert.equal(fake.state.startCalls[0].durationSec, 6);
+    const status = (await api('GET', `/projects/${pid}/status`)).data;
+    assert.equal(status.jobs[0].status, 'succeeded');
+    const gensA = status.generations.sht_plan_a;
+    assert.equal(gensA.length, 2);
+    assert.ok(gensA.every((gen) => gen.params.durationSec === 6));
+    assert.ok(gensA.every((gen) => gen.stale === false), 'A duration untouched → its generations stay current');
+    assert.equal(status.generations.sht_plan_b.length, 0, 'B was only estimated, not generated');
+  });
+});
+
+test('jobs: deleting generation versions maintains active fallback, protects referenced keyframes, and leaves project revision untouched', async () => {
+  const fake = F.createFakeProvider({ generateImage: async () => imageResult() });
+  await withJobApp({ provider: fake.provider }, async ({ api, host, workspace }) => {
+    const { pid, project, shot } = await createProjectWithShots(api, [simpleShot({ id: 'sht_del_main', title: '版本删除' })]);
+    const shotId = shot.id;
+    for (let index = 0; index < 2; index += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      const start = await api('POST', `/projects/${pid}/generations`, { json: { shotIds: [shotId] } });
+      assert.equal(start.status, 202, start.text);
+      // eslint-disable-next-line no-await-in-loop
+      await host.jobs.waitForIdle({ timeoutMs: 5000 });
+    }
+    let status = (await api('GET', `/projects/${pid}/status`)).data;
+    const gens = status.generations[shotId];
+    assert.equal(gens.length, 4);
+    const byKind = (kind) => gens.filter((gen) => gen.kind === kind);
+    const videoActive = byKind('video').find((gen) => gen.active);
+    const videoOther = byKind('video').find((gen) => !gen.active);
+    const keyActive = byKind('keyframe').find((gen) => gen.active);
+    const keyOther = byKind('keyframe').find((gen) => !gen.active);
+    assert.equal(videoActive.parentId, keyActive.id);
+    assert.equal(videoOther.parentId, keyOther.id);
+    const revBefore = status.projectRevision;
+    const backupBefore = status.backup;
+    const jobsBefore = status.jobs.length;
+
+    const deleteUrl = (genId) => `/projects/${pid}/shots/${shotId}/generations/${genId}`;
+    const genDir = (genId) => path.join(workspace, 'projects', pid, 'generations', shotId, genId);
+
+    // Protection: a non-active keyframe still referenced by its video → 409 regardless of active flags.
+    const blocked = await api('DELETE', deleteUrl(keyOther.id));
+    assert.equal(blocked.status, 409, blocked.text);
+    assert.equal(blocked.data.error.code, 'generation-in-use');
+    assert.deepEqual(blocked.data.error.details.videos, [{ id: videoOther.id, kind: 'video' }]);
+    assert.deepEqual(blocked.data.error.details.jobs, []);
+    assert.ok(blocked.data.error.message.includes(videoOther.id));
+    assert.ok(blocked.data.error.message.includes('首帧'));
+    await fs.stat(path.join(genDir(keyOther.id), 'meta.json'));
+    assert.equal((await api('GET', `/projects/${pid}/status`)).data.generations[shotId].length, 4);
+
+    // Delete the active video → the newest remaining same-kind video becomes active.
+    const delActiveVideo = await api('DELETE', deleteUrl(videoActive.id));
+    assert.equal(delActiveVideo.status, 200, delActiveVideo.text);
+    assert.deepEqual(Object.keys(delActiveVideo.data).sort(), [
+      'backup',
+      'currentFingerprints',
+      'deleted',
+      'generations',
+      'jobs',
+      'projectRevision',
+    ]);
+    assert.deepEqual(delActiveVideo.data.deleted, {
+      id: videoActive.id,
+      kind: 'video',
+      wasActive: true,
+      activeReplacementId: videoOther.id,
+    });
+    assert.equal(delActiveVideo.data.projectRevision, revBefore);
+    assert.equal(delActiveVideo.data.backup, backupBefore);
+    assert.equal(delActiveVideo.data.jobs.length, jobsBefore);
+    let remaining = delActiveVideo.data.generations[shotId];
+    assert.equal(remaining.length, 3);
+    assert.equal(remaining.find((gen) => gen.id === videoOther.id).active, true, 'remaining video becomes active');
+    assert.equal(remaining.find((gen) => gen.id === keyActive.id).active, true, 'keyframe active flag untouched');
+    assert.equal(remaining.filter((gen) => gen.kind === 'video' && gen.active).length, 1);
+    await assert.rejects(fs.stat(genDir(videoActive.id)));
+
+    // The old keyframe is now unreferenced (its video is gone): deleting the active keyframe promotes the other one.
+    const delActiveKeyframe = await api('DELETE', deleteUrl(keyActive.id));
+    assert.equal(delActiveKeyframe.status, 200, delActiveKeyframe.text);
+    assert.deepEqual(delActiveKeyframe.data.deleted, {
+      id: keyActive.id,
+      kind: 'keyframe',
+      wasActive: true,
+      activeReplacementId: keyOther.id,
+    });
+    remaining = delActiveKeyframe.data.generations[shotId];
+    assert.equal(remaining.length, 2);
+    assert.equal(remaining.find((gen) => gen.id === keyOther.id).active, true, 'remaining keyframe becomes active');
+    assert.equal(remaining.find((gen) => gen.id === videoOther.id).active, true);
+    await assert.rejects(fs.stat(genDir(keyActive.id)));
+
+    // Restart/list stability: a fresh host on the same workspace reads the same versions and active flags.
+    const host2 = createTestHost({
+      workspace,
+      provider: F.createFakeProvider().provider,
+      credentials: F.createFakeCredentials({ initial: CRED_KEY }).service,
+      timing: FAST_TIMING,
+    });
+    const reread = await host2.getStatus(pid);
+    assert.deepEqual(
+      reread.generations[shotId].map((gen) => [gen.id, gen.active]).sort(),
+      remaining.map((gen) => [gen.id, gen.active]).sort(),
+    );
+    assert.equal(reread.projectRevision, revBefore);
+    host2.dispose();
+
+    // Delete the last video → no active video; keyframe remains active; overview count drops.
+    const delLastVideo = await api('DELETE', deleteUrl(videoOther.id));
+    assert.equal(delLastVideo.status, 200, delLastVideo.text);
+    assert.deepEqual(delLastVideo.data.deleted, {
+      id: videoOther.id,
+      kind: 'video',
+      wasActive: true,
+      activeReplacementId: null,
+    });
+    assert.equal(delLastVideo.data.generations[shotId].filter((gen) => gen.kind === 'video').length, 0);
+    assert.equal(delLastVideo.data.generations[shotId].find((gen) => gen.id === keyOther.id).active, true);
+    assert.equal((await api('GET', '/overview')).data.projects.find((entry) => entry.id === pid).generatedCount, 0);
+
+    // Delete the last keyframe → shot has no versions at all.
+    const delLastKeyframe = await api('DELETE', deleteUrl(keyOther.id));
+    assert.equal(delLastKeyframe.status, 200, delLastKeyframe.text);
+    assert.deepEqual(delLastKeyframe.data.deleted, {
+      id: keyOther.id,
+      kind: 'keyframe',
+      wasActive: true,
+      activeReplacementId: null,
+    });
+    assert.deepEqual(delLastKeyframe.data.generations[shotId], []);
+    assert.equal(delLastKeyframe.data.projectRevision, revBefore);
+    const finalState = (await api('GET', `/projects/${pid}`)).data;
+    assert.equal(finalState.project.revision, project.revision, 'version deletion never changes project revision');
+    assert.equal(finalState.backup, backupBefore);
+
+    // 404s, invalid ids, and method checks.
+    assert.equal((await api('DELETE', deleteUrl(keyOther.id))).status, 404, 'already deleted → 404');
+    assert.equal((await api('DELETE', `/projects/${pid}/shots/${shotId}/generations/gen_missing`)).status, 404);
+    assert.equal((await api('DELETE', `/projects/${pid}/shots/sht_missing/generations/${keyOther.id}`)).status, 404);
+    assert.equal((await api('DELETE', `/projects/${pid}/shots/${shotId}/generations/bad-id`)).status, 400);
+    assert.equal((await api('DELETE', `/projects/${pid}/shots/${shotId}/generations/${keyOther.id}/extra`)).status, 404);
+    assert.equal((await api('GET', deleteUrl(keyOther.id))).status, 405, 'GET on the delete route is not allowed');
+    assert.equal((await api('DELETE', `/projects/prj_missing/shots/${shotId}/generations/gen_x`)).status, 404);
+  });
+});
+
+test('jobs: deleting a keyframe referenced by a queued/running job is blocked until the job is cancelled', async () => {
+  const fake = F.createFakeProvider({
+    generateImage: async () => imageResult(),
+    startVideoTask: async () => ({ taskId: 'task_del_guard', provider: 'minimax' }),
+    waitVideoTask: async (args) => {
+      await F.abortableWait(args.signal);
+      const error = new Error('aborted');
+      error.name = 'AbortError';
+      throw error;
+    },
+  });
+  await withJobApp({ provider: fake.provider }, async ({ api, host, workspace }) => {
+    const { pid } = await createProjectWithShots(api, [simpleShot({ id: 'sht_del_guard', title: '任务保护' })]);
+    const started = await api('POST', `/projects/${pid}/generations`, { json: { shotIds: ['sht_del_guard'] } });
+    const jobId = started.data.jobs[0].id;
+    await waitUntil(
+      async () => {
+        const disk = await host.store.readJob(jobId);
+        return (
+          disk &&
+          disk.status === 'running' &&
+          disk.providerTaskId === 'task_del_guard' &&
+          Boolean(disk.keyframeGenerationId) &&
+          fake.state.waitCalls.length === 1
+        );
+      },
+      { label: 'job running with keyframe reference' },
+    );
+    const status = (await api('GET', `/projects/${pid}/status`)).data;
+    const keyframe = status.generations.sht_del_guard.find((gen) => gen.kind === 'keyframe');
+    assert.ok(keyframe);
+    assert.equal(status.jobs[0].keyframeGenerationId, keyframe.id);
+
+    const blocked = await api('DELETE', `/projects/${pid}/shots/sht_del_guard/generations/${keyframe.id}`);
+    assert.equal(blocked.status, 409, blocked.text);
+    assert.equal(blocked.data.error.code, 'generation-in-use');
+    assert.deepEqual(blocked.data.error.details.videos, []);
+    assert.equal(blocked.data.error.details.jobs.length, 1);
+    assert.equal(blocked.data.error.details.jobs[0].id, jobId);
+    assert.equal(blocked.data.error.details.jobs[0].status, 'running');
+    assert.ok(blocked.data.error.message.includes(jobId));
+    await fs.stat(path.join(workspace, 'projects', pid, 'generations', 'sht_del_guard', keyframe.id, 'meta.json'));
+
+    // Cancel the job → terminal jobs no longer block; the keyframe can now be deleted.
+    const cancel = await api('POST', `/jobs/${jobId}/cancel`, { json: {} });
+    assert.equal(cancel.status, 200, cancel.text);
+    await host.jobs.waitForIdle({ timeoutMs: 5000 });
+    const deleted = await api('DELETE', `/projects/${pid}/shots/sht_del_guard/generations/${keyframe.id}`);
+    assert.equal(deleted.status, 200, deleted.text);
+    assert.deepEqual(deleted.data.deleted, {
+      id: keyframe.id,
+      kind: 'keyframe',
+      wasActive: true,
+      activeReplacementId: null,
+    });
+    assert.deepEqual(deleted.data.generations.sht_del_guard, []);
+  });
+});
+
+test('jobs: deleting non-active versions keeps the active selection and reports no replacement', async () => {
+  const fake = F.createFakeProvider({
+    generateImage: async () => imageResult(),
+    waitVideoTask: async (args, state) => {
+      if (state.waitCalls.length === 1) {
+        throw new ProviderCallError('视频生成失败：第一次失败', { code: 'provider' });
+      }
+      return videoResult(args);
+    },
+  });
+  await withJobApp({ provider: fake.provider }, async ({ api, host }) => {
+    const { pid, project, shot } = await createProjectWithShots(api, [simpleShot({ id: 'sht_del_nonactive', title: '非活动版本' })]);
+    const shotId = shot.id;
+    const generate = async () => {
+      const start = await api('POST', `/projects/${pid}/generations`, { json: { shotIds: [shotId] } });
+      assert.equal(start.status, 202, start.text);
+      await host.jobs.waitForIdle({ timeoutMs: 5000 });
+    };
+    // #1: keyframe succeeds, video fails → kf1 (active keyframe, no video).
+    await generate();
+    // #2 and #3: complete generations → kf2/v2, then kf3/v3.
+    await generate();
+    await generate();
+    let status = (await api('GET', `/projects/${pid}/status`)).data;
+    const gens = status.generations[shotId];
+    assert.equal(gens.length, 5, 'three keyframes + two videos');
+    const keyframes = gens.filter((gen) => gen.kind === 'keyframe');
+    const videos = gens.filter((gen) => gen.kind === 'video');
+    const activeKey = keyframes.find((gen) => gen.active);
+    const activeVideo = videos.find((gen) => gen.active);
+    const otherVideo = videos.find((gen) => !gen.active);
+    assert.equal(keyframes.filter((gen) => gen.active).length, 1);
+    assert.equal(videos.filter((gen) => gen.active).length, 1);
+    const referencedNonActiveKey = keyframes.find((gen) => gen.id === otherVideo.parentId);
+    assert.ok(referencedNonActiveKey && referencedNonActiveKey.active === false, 'the older video references a non-active keyframe');
+    const revBefore = status.projectRevision;
+    const deleteUrl = (genId) => `/projects/${pid}/shots/${shotId}/generations/${genId}`;
+
+    // Non-active keyframe still referenced by a (non-active) video → 409 with the video id.
+    const blocked = await api('DELETE', deleteUrl(referencedNonActiveKey.id));
+    assert.equal(blocked.status, 409, blocked.text);
+    assert.deepEqual(blocked.data.error.details.videos, [{ id: otherVideo.id, kind: 'video' }]);
+
+    // Delete the non-active video → active video untouched; no replacement reported.
+    const delOtherVideo = await api('DELETE', deleteUrl(otherVideo.id));
+    assert.equal(delOtherVideo.status, 200, delOtherVideo.text);
+    assert.deepEqual(delOtherVideo.data.deleted, {
+      id: otherVideo.id,
+      kind: 'video',
+      wasActive: false,
+      activeReplacementId: null,
+    });
+    assert.equal(delOtherVideo.data.generations[shotId].find((gen) => gen.id === activeVideo.id).active, true);
+    assert.equal(delOtherVideo.data.generations[shotId].find((gen) => gen.id === activeKey.id).active, true);
+
+    // Its former keyframe is now unreferenced and non-active → delete without disturbing the active keyframe.
+    const delNonActiveKey = await api('DELETE', deleteUrl(referencedNonActiveKey.id));
+    assert.equal(delNonActiveKey.status, 200, delNonActiveKey.text);
+    assert.deepEqual(delNonActiveKey.data.deleted, {
+      id: referencedNonActiveKey.id,
+      kind: 'keyframe',
+      wasActive: false,
+      activeReplacementId: null,
+    });
+    assert.equal(delNonActiveKey.data.generations[shotId].find((gen) => gen.id === activeKey.id).active, true);
+    // The remaining non-active keyframe (from the failed first video) can also be removed.
+    const remainingNonActiveKey = keyframes.find(
+      (gen) => gen.id !== activeKey.id && gen.id !== referencedNonActiveKey.id,
+    );
+    assert.ok(remainingNonActiveKey);
+    const delOtherKey = await api('DELETE', deleteUrl(remainingNonActiveKey.id));
+    assert.equal(delOtherKey.status, 200, delOtherKey.text);
+    assert.deepEqual(delOtherKey.data.deleted, {
+      id: remainingNonActiveKey.id,
+      kind: 'keyframe',
+      wasActive: false,
+      activeReplacementId: null,
+    });
+    const after = delOtherKey.data.generations[shotId];
+    assert.deepEqual(after.map((gen) => gen.id).sort(), [activeKey.id, activeVideo.id].sort());
+    assert.ok(after.every((gen) => gen.active === true));
+    assert.equal(delOtherKey.data.projectRevision, revBefore);
+    assert.equal((await api('GET', `/projects/${pid}`)).data.project.revision, project.revision);
+  });
+});
+
+test('jobs: deleting a version repairs a kind that has no active record by promoting the newest remaining', async () => {
+  const fake = F.createFakeProvider({
+    generateImage: async () => imageResult(),
+    waitVideoTask: async () => {
+      throw new ProviderCallError('视频生成失败：总是失败', { code: 'provider' });
+    },
+  });
+  await withJobApp({ provider: fake.provider }, async ({ api, host }) => {
+    const { pid } = await createProjectWithShots(api, [simpleShot({ id: 'sht_anomaly' })]);
+    // Two keyframes, both videos fail → kf1/kf2 (newest active), no video records.
+    for (let index = 0; index < 2; index += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      const start = await api('POST', `/projects/${pid}/generations`, { json: { shotIds: ['sht_anomaly'] } });
+      assert.equal(start.status, 202, start.text);
+      // eslint-disable-next-line no-await-in-loop
+      await host.jobs.waitForIdle({ timeoutMs: 5000 });
+    }
+    const status = (await api('GET', `/projects/${pid}/status`)).data;
+    const keyframes = status.generations.sht_anomaly.filter((gen) => gen.kind === 'keyframe');
+    assert.equal(keyframes.length, 2);
+    assert.equal(keyframes.filter((gen) => gen.active).length, 1);
+    // Simulate legacy/corrupt data: no keyframe is marked active.
+    for (const keyframe of keyframes) {
+      // eslint-disable-next-line no-await-in-loop
+      const meta = await host.store.readGeneration(pid, 'sht_anomaly', keyframe.id);
+      // eslint-disable-next-line no-await-in-loop
+      await host.store.writeGenerationMeta(pid, 'sht_anomaly', keyframe.id, { ...meta, active: false });
+    }
+    const before = (await api('GET', `/projects/${pid}/status`)).data;
+    assert.equal(before.generations.sht_anomaly.filter((gen) => gen.kind === 'keyframe' && gen.active).length, 0);
+
+    // Deleting a non-active keyframe promotes the newest remaining one (active invariant repaired).
+    const ageOf = (gen) => `${gen.createdAt}|${gen.id}`;
+    const older = [...keyframes].sort((a, b) => ageOf(a).localeCompare(ageOf(b)))[0];
+    const newer = keyframes.find((gen) => gen.id !== older.id);
+    const deleted = await api('DELETE', `/projects/${pid}/shots/sht_anomaly/generations/${older.id}`);
+    assert.equal(deleted.status, 200, deleted.text);
+    assert.deepEqual(deleted.data.deleted, {
+      id: older.id,
+      kind: 'keyframe',
+      wasActive: false,
+      activeReplacementId: null,
+    });
+    const remaining = deleted.data.generations.sht_anomaly.filter((gen) => gen.kind === 'keyframe');
+    assert.equal(remaining.length, 1);
+    assert.equal(remaining[0].id, newer.id);
+    assert.equal(remaining[0].active, true, 'the anomalous no-active kind gets the newest remaining record as active');
+    const persisted = await host.store.readGeneration(pid, 'sht_anomaly', newer.id);
+    assert.equal(persisted.active, true);
+    assert.equal(deleted.data.projectRevision, before.projectRevision);
   });
 });

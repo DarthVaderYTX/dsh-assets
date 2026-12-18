@@ -480,14 +480,60 @@ export function safeCompileShot(input) {
   }
 }
 
+/* ── creative-layer text for duration estimation (M1.5) ──────────────── */
+
+export const DURATION_CREATIVE_MAX_CHARS = 1800;
+
+/**
+ * Build the creative-layer text used by automatic duration estimation:
+ * L1 shot requirements (description + camera + dialogue), L2 bound assets,
+ * the reference-image mapping, and L3 project style — everything except the
+ * L0 output spec, so the old `plannedDurationSec` / aspect / resolution are
+ * never fed back to the model as a hint.
+ *
+ * The shot title and L1 content come first; overlong input is cut from the
+ * tail (~1800 chars per shot by default), so the title and shot requirements
+ * survive while lower-priority style/asset detail is dropped first.
+ */
+export function buildDurationCreativeText({ shot, compiled, maxChars = DURATION_CREATIVE_MAX_CHARS }) {
+  const limit = Number.isFinite(maxChars) && maxChars > 0 ? Math.floor(maxChars) : DURATION_CREATIVE_MAX_CHARS;
+  const parts = [];
+  const title = typeof shot?.title === 'string' ? shot.title.trim() : '';
+  if (title) parts.push(`[镜头标题] ${title}`);
+  for (const layer of Array.isArray(compiled?.layers) ? compiled.layers : []) {
+    if (!layer || layer.id === 'spec') continue;
+    parts.push(`[${layer.title}]\n${layer.content}`);
+  }
+  const refs = Array.isArray(compiled?.references) ? compiled.references : [];
+  if (refs.length > 0) {
+    const lines = [DECLARATION_REFERENCES];
+    for (const ref of refs) {
+      const label = ASSET_KIND_LABELS[ref.assetKind] || '资产';
+      const role = ref.role || '参考图';
+      const caption = ref.caption ? `（${ref.caption}）` : '';
+      lines.push(`参考图 ${ref.index}：${label}「${ref.assetName}」— ${role}${caption}`);
+    }
+    parts.push(`[${TITLES.references}]\n${lines.join('\n')}`);
+  }
+  const full = parts.join('\n\n');
+  if (full.length <= limit) return full;
+  return `${full.slice(0, Math.max(0, limit - 1)).replace(/\s+$/, '')}…`;
+}
+
 /* ── validator ───────────────────────────────────────────────────────── */
 
 /**
  * Assess whether a shot can be generated with the given engine snapshot and
  * credential availability. Returns `{ canGenerate, errors, warnings }` with
  * user-readable strings (contract 6.3).
+ *
+ * `preview: true` is used by `prompt-preview` only: an `auto` shot whose
+ * current estimate is outside the model's allowed durations is NOT blocked
+ * there (it will be re-estimated before generation); it gets an
+ * `autoDurationPending` warning instead. `fixed` shots and every strict
+ * (creation/execution) validation keep the hard duration error.
  */
-export function validateGeneration({ shot, compiled, engine, hasApiKey }) {
+export function validateGeneration({ shot, compiled, engine, hasApiKey, preview = false }) {
   const errors = [];
   const warnings = [];
   const pushWarning = (value) => {
@@ -524,11 +570,22 @@ export function validateGeneration({ shot, compiled, engine, hasApiKey }) {
 
   const mode = shot?.generationMode === 'direct' ? 'direct' : 'keyframe';
   const duration = Number.isInteger(shot?.plannedDurationSec) ? shot.plannedDurationSec : 0;
+  const durationMode = shot?.durationMode === 'auto' ? 'auto' : 'fixed';
   const spec = videoSpec(engine?.videoModel);
   if (!spec.allowedDurations.includes(duration)) {
-    pushError(
-      `当前视频模型（${engine?.videoModel || '未配置'}）仅支持 ${spec.minDuration}–${spec.maxDuration} 秒（可用：${spec.allowedDurations.join('、')} 秒），当前计划时长为 ${duration} 秒，请调整分镜时长。`,
-    );
+    if (durationMode === 'auto' && preview) {
+      pushWarning(
+        `自动时长待重新估算（autoDurationPending）：当前估算 ${duration} 秒不在当前视频模型（${engine?.videoModel || '未配置'}）支持范围内（${spec.minDuration}–${spec.maxDuration} 秒），生成前会先自动重新估算。`,
+      );
+    } else if (durationMode === 'auto') {
+      pushError(
+        `当前视频模型（${engine?.videoModel || '未配置'}）仅支持 ${spec.minDuration}–${spec.maxDuration} 秒（可用：${spec.allowedDurations.join('、')} 秒），自动时长当前估算为 ${duration} 秒，请先重新估算自动时长后再生成。`,
+      );
+    } else {
+      pushError(
+        `当前视频模型（${engine?.videoModel || '未配置'}）仅支持 ${spec.minDuration}–${spec.maxDuration} 秒（可用：${spec.allowedDurations.join('、')} 秒），当前计划时长为 ${duration} 秒，请调整分镜时长。`,
+      );
+    }
   }
 
   const references = Array.isArray(compiled?.references) ? compiled.references : [];

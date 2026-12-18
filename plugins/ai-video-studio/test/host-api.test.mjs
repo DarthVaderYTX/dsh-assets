@@ -18,6 +18,13 @@ import { validateMediaFile, detectSignature } from '../src/host/assets.js';
 import { parseRange } from '../src/host/media.js';
 import { createHost } from '../src/host/host.js';
 import { createApiHandler as createHandler } from '../src/host/api.js';
+import {
+  DURATION_ESTIMATE_SYSTEM_PROMPT,
+  checkDurationPlansShape,
+  nearestAllowedDuration,
+  normalizeDurationPlan,
+} from '../src/host/durations.js';
+import { videoSpec } from '../src/host/minimax.js';
 
 function defaultOptions(overrides = {}) {
   const llmFake = F.createFakeLlm({ defaultSelection: { provider: 'deepseek-official', model: 'deepseek-v4' } });
@@ -38,6 +45,26 @@ function defaultOptions(overrides = {}) {
 async function withApiApp(fn, overrides = {}) {
   const { llmFake, creds, options } = defaultOptions(overrides);
   return withApp(options, (ctx) => fn({ ...ctx, llmFake, creds }));
+}
+
+/** App with a custom fake LLM (scripted responses / onCall / defaultSelection). */
+async function withLlmApp(llmOptions, fn, extra = {}) {
+  const llmFake = F.createFakeLlm({
+    defaultSelection: { provider: 'deepseek-official', model: 'deepseek-v4' },
+    ...llmOptions,
+  });
+  const creds = extra.credentials || F.createFakeCredentials({ initial: CRED_KEY });
+  const { timing, ...rest } = extra;
+  return withApp(
+    {
+      llm: llmFake.llm,
+      defaultModel: llmFake.defaultModel,
+      credentials: creds.service,
+      timing: { ...FAST_TIMING, ...(timing || {}) },
+      ...rest,
+    },
+    (ctx) => fn({ ...ctx, llmFake, creds }),
+  );
 }
 
 function uploadMedia(api, assetId, { mediaKind = 'image', filename = 'ref.png', bytes, role = '参考图', caption = '', primary = false, contentType } = {}) {
@@ -1189,6 +1216,624 @@ test('engine: missing credentials service and environment fallback', async () =>
     await server.close().catch(() => {});
     await F.removeWorkspace(workspace);
   }
+});
+
+/* ── M1.5: durationMode & durations/plan ─────────────────────────────── */
+
+test('shots: durationMode defaults, PATCH validation, legacy reads, and inherited auto', async () => {
+  await withApiApp(async ({ api, host }) => {
+    const { pid } = await createProjectWithShots(api, [], { defaultDurationSec: 6 });
+    let project = (await api('GET', `/projects/${pid}`)).data.project;
+
+    // Manual new shot without durationMode → fixed.
+    let patch = await api('PATCH', `/projects/${pid}`, {
+      json: { baseRevision: project.revision, shots: [{ title: '手动', description: '手动新增', plannedDurationSec: 6 }] },
+    });
+    assert.equal(patch.status, 200, patch.text);
+    const manual = patch.data.project.shots[0];
+    assert.equal(manual.durationMode, 'fixed');
+
+    // Explicit auto on a new shot is accepted (copy/split inherit the source mode).
+    patch = await api('PATCH', `/projects/${pid}`, {
+      json: { baseRevision: patch.data.project.revision, shots: [manual, { title: '继承', description: '复制', durationMode: 'auto' }] },
+    });
+    assert.equal(patch.status, 200, patch.text);
+    const inherited = patch.data.project.shots[1];
+    assert.equal(inherited.durationMode, 'auto');
+    assert.equal(inherited.plannedDurationSec, 6);
+
+    // Existing shot without durationMode in the payload keeps its current mode.
+    const inheritedWithoutMode = { ...inherited };
+    delete inheritedWithoutMode.durationMode;
+    patch = await api('PATCH', `/projects/${pid}`, {
+      json: { baseRevision: patch.data.project.revision, shots: [manual, { ...inheritedWithoutMode, description: '改描述' }] },
+    });
+    assert.equal(patch.status, 200, patch.text);
+    assert.equal(patch.data.project.shots[1].durationMode, 'auto', 'existing shot keeps auto when the field is omitted');
+    assert.equal(patch.data.project.shots[1].description, '改描述');
+
+    // Switching auto → fixed keeps the current planned duration.
+    patch = await api('PATCH', `/projects/${pid}`, {
+      json: { baseRevision: patch.data.project.revision, shots: [manual, { ...patch.data.project.shots[1], durationMode: 'fixed' }] },
+    });
+    assert.equal(patch.status, 200, patch.text);
+    assert.equal(patch.data.project.shots[1].durationMode, 'fixed');
+    assert.equal(patch.data.project.shots[1].plannedDurationSec, 6);
+
+    // Invalid durationMode → 400 and nothing changes.
+    const rev = patch.data.project.revision;
+    const bad = await api('PATCH', `/projects/${pid}`, {
+      json: { baseRevision: rev, shots: [{ ...patch.data.project.shots[0], durationMode: 'variable' }] },
+    });
+    assert.equal(bad.status, 400, bad.text);
+    assert.equal(bad.data.error.code, 'bad-request');
+    assert.ok(bad.data.error.message.includes('durationMode'));
+    assert.equal((await api('GET', `/projects/${pid}`)).data.project.revision, rev);
+
+    // Legacy project file without durationMode reads back as fixed without a revision bump.
+    const raw = await host.store.readProject(pid);
+    const legacyShots = raw.shots.map((shot) => {
+      const copy = { ...shot };
+      delete copy.durationMode;
+      return copy;
+    });
+    await host.store.writeProject({ ...raw, shots: legacyShots });
+    const legacyState = await api('GET', `/projects/${pid}`);
+    assert.equal(legacyState.status, 200, legacyState.text);
+    assert.deepEqual(legacyState.data.project.shots.map((shot) => shot.durationMode), ['fixed', 'fixed']);
+    assert.equal(legacyState.data.project.revision, rev, 'reading legacy data does not bump the revision');
+    // Saving the legacy-shaped shots back persists fixed.
+    const saveLegacy = await api('PATCH', `/projects/${pid}`, { json: { baseRevision: rev, shots: legacyShots } });
+    assert.equal(saveLegacy.status, 200, saveLegacy.text);
+    assert.deepEqual(saveLegacy.data.project.shots.map((shot) => shot.durationMode), ['fixed', 'fixed']);
+  });
+});
+
+test('durations: nearest/normalize/shape helpers and the estimate prompt contract', () => {
+  const h3 = videoSpec('MiniMax-H3');
+  const legacy = videoSpec('MiniMax-Hailuo-02');
+  assert.equal(nearestAllowedDuration(20, h3.allowedDurations), 15);
+  assert.equal(nearestAllowedDuration(3, h3.allowedDurations), 4);
+  assert.equal(nearestAllowedDuration(6.5, h3.allowedDurations), 6, 'tie prefers the smaller allowed value');
+  assert.equal(nearestAllowedDuration(7.7, h3.allowedDurations), 8);
+  assert.equal(nearestAllowedDuration(8, legacy.allowedDurations), 6, 'legacy tie prefers the smaller value');
+  assert.equal(nearestAllowedDuration(9, legacy.allowedDurations), 10);
+  assert.equal(nearestAllowedDuration(5, legacy.allowedDurations), 6);
+  assert.equal(nearestAllowedDuration(12, legacy.allowedDurations), 10);
+
+  const targets = [
+    { index: 1, shotId: 'sht_1', title: '镜一', previousDurationSec: 6 },
+    { index: 2, shotId: 'sht_2', title: '镜二', previousDurationSec: 6 },
+    { index: 3, shotId: 'sht_3', title: '镜三', previousDurationSec: 6 },
+    { index: 4, shotId: 'sht_4', title: '镜四', previousDurationSec: 20 },
+    { index: 5, shotId: 'sht_5', title: '', previousDurationSec: 10 },
+    { index: 6, shotId: 'sht_6', title: '镜六', previousDurationSec: 20 },
+    { index: 7, shotId: 'sht_7', title: '镜七', previousDurationSec: 6 },
+    { index: 8, shotId: 'sht_8', title: '镜八', previousDurationSec: 6 },
+    { index: 9, shotId: 'sht_9', title: '镜九', previousDurationSec: 6 },
+    { index: 10, shotId: 'sht_10', title: '镜十', previousDurationSec: 6 },
+  ];
+  const plans = [
+    { index: 2, durationSec: 20, reason: '长动作' },
+    { index: 1, durationSec: 8, reason: '对白较长' },
+    { index: 1, durationSec: 12, reason: '重复应忽略' },
+    { index: 3, durationSec: 'abc', reason: '坏数据' },
+    { index: 5, durationSec: 10, reason: '合适' },
+    { index: 6, durationSec: 3, reason: '太短' },
+    { index: 7, durationSec: 6.5, reason: '小数' },
+    { index: 8, durationSec: null, reason: 'null' },
+    { index: 9, durationSec: 7.7, reason: '小数偏上' },
+    { index: 10, durationSec: '9', reason: '字符串数字' },
+    { index: 0, durationSec: 8 },
+    { index: 99, durationSec: 8 },
+    { index: 2, durationSec: 12, reason: '重复' },
+    'not-an-object',
+  ];
+  const normalized = normalizeDurationPlan({ plans, targets, spec: h3 });
+  assert.equal(normalized.entries.length, 10);
+  const byId = new Map(normalized.entries.map((entry) => [entry.shotId, entry]));
+  const pick = (entry) => ({
+    durationSec: entry.durationSec,
+    changed: entry.changed,
+    reason: entry.reason,
+    skipped: entry.skipped,
+  });
+  assert.deepEqual(pick(byId.get('sht_1')), { durationSec: 8, changed: true, reason: '对白较长', skipped: null });
+  assert.deepEqual(pick(byId.get('sht_2')), { durationSec: 15, changed: true, reason: '长动作', skipped: null });
+  assert.deepEqual(pick(byId.get('sht_3')), { durationSec: 6, changed: false, reason: '坏数据', skipped: null });
+  assert.deepEqual(pick(byId.get('sht_4')), { durationSec: 4, changed: true, reason: '', skipped: null });
+  assert.deepEqual(pick(byId.get('sht_5')), { durationSec: 10, changed: false, reason: '合适', skipped: null });
+  assert.deepEqual(pick(byId.get('sht_6')), { durationSec: 4, changed: true, reason: '太短', skipped: null });
+  assert.deepEqual(pick(byId.get('sht_7')), { durationSec: 6, changed: false, reason: '小数', skipped: null });
+  assert.deepEqual(pick(byId.get('sht_8')), { durationSec: 6, changed: false, reason: 'null', skipped: null });
+  assert.equal(byId.get('sht_9').durationSec, 8);
+  assert.equal(byId.get('sht_10').durationSec, 9);
+  // Warnings: out-of-range (2), invalid (3), missing+unsupported current (4), nearest (6), non-integer (7), null (8), non-integer (9).
+  assert.equal(normalized.warnings.length, 7);
+  const joined = normalized.warnings.join('\n');
+  for (const marker of ['镜头「镜二」', '镜头「镜三」', '镜头「镜四」', '镜头「镜六」', '镜头「镜七」', '镜头「镜八」', '镜头「镜九」']) {
+    assert.ok(joined.includes(marker), marker);
+  }
+  assert.ok(joined.includes('最接近的允许值 15 秒'));
+  assert.ok(joined.includes('最小值 4 秒'));
+  assert.ok(joined.includes('时长无效'));
+  assert.ok(!joined.includes('镜一') && !joined.includes('镜五'), 'legal/unchanged targets get no warning');
+
+  const legacyNorm = normalizeDurationPlan({
+    plans: [{ index: 1, durationSec: 8 }, { index: 2, durationSec: 7 }, { index: 3, durationSec: 9 }],
+    targets: [
+      { index: 1, shotId: 'a', title: 'A', previousDurationSec: 6 },
+      { index: 2, shotId: 'b', title: 'B', previousDurationSec: 6 },
+      { index: 3, shotId: 'c', title: 'C', previousDurationSec: 6 },
+    ],
+    spec: legacy,
+  });
+  assert.deepEqual(legacyNorm.entries.map((entry) => entry.durationSec), [6, 6, 10]);
+  assert.equal(legacyNorm.warnings.length, 3);
+
+  assert.deepEqual(checkDurationPlansShape({ plans: [{ index: 1, durationSec: 6 }] }), []);
+  assert.deepEqual(checkDurationPlansShape({ plans: [{ index: '2', durationSec: 6 }] }), []);
+  assert.ok(checkDurationPlansShape(null).length > 0);
+  assert.ok(checkDurationPlansShape({}).some((error) => error.includes('plans 必须是非空数组')));
+  assert.ok(checkDurationPlansShape({ plans: [] }).some((error) => error.includes('plans 不能为空')));
+  assert.ok(checkDurationPlansShape({ plans: [{ durationSec: 6 }] }).some((error) => error.includes('index')));
+  assert.ok(checkDurationPlansShape({ plans: [{ index: 0, durationSec: 6 }] }).some((error) => error.includes('index')));
+  assert.ok(checkDurationPlansShape({ plans: ['x'] }).some((error) => error.includes('index')));
+
+  assert.ok(DURATION_ESTIMATE_SYSTEM_PROMPT.includes('只输出一个 JSON 对象'));
+  assert.ok(DURATION_ESTIMATE_SYSTEM_PROMPT.includes('"plans"'));
+  assert.ok(DURATION_ESTIMATE_SYSTEM_PROMPT.includes('1-based'));
+  assert.ok(DURATION_ESTIMATE_SYSTEM_PROMPT.includes('允许的单镜时长'));
+  assert.ok(DURATION_ESTIMATE_SYSTEM_PROMPT.includes('不要输出列表之外的数值'));
+  assert.ok(DURATION_ESTIMATE_SYSTEM_PROMPT.includes('镜头要求是最高优先级'));
+  assert.ok(DURATION_ESTIMATE_SYSTEM_PROMPT.includes('不要输出 JSON 以外的任何内容'));
+});
+
+test('durations plan: target selection and no-op requests never call the model', async () => {
+  await withApiApp(async ({ api, llmFake }) => {
+    // Project with only fixed shots → omitted selection has no auto targets.
+    const fixedOnly = await createProjectWithShots(api, [simpleShot({ id: 'sht_f1', durationMode: 'fixed' })], { title: '仅定长' });
+    let response = await api('POST', `/projects/${fixedOnly.pid}/durations/plan`, { json: {} });
+    assert.equal(response.status, 200, response.text);
+    assert.deepEqual(response.data.plan, []);
+    assert.deepEqual(response.data.warnings, []);
+    assert.equal(llmFake.calls.length, 0, 'no auto targets → no model call');
+    assert.equal(response.data.project.revision, 2);
+    assert.equal(response.data.project.shots[0].plannedDurationSec, 6);
+    assert.deepEqual(Object.keys(response.data).sort(), [
+      'assets',
+      'backup',
+      'currentFingerprints',
+      'generations',
+      'jobs',
+      'plan',
+      'project',
+      'warnings',
+    ]);
+
+    // Mixed project: explicit fixed-only / empty selections also skip the model and touch nothing.
+    const { pid } = await createProjectWithShots(
+      api,
+      [
+        simpleShot({ id: 'sht_f2', durationMode: 'fixed' }),
+        simpleShot({ id: 'sht_a1', durationMode: 'auto' }),
+        simpleShot({ id: 'sht_a2', durationMode: 'auto' }),
+        simpleShot({ id: 'sht_f3', durationMode: 'fixed' }),
+      ],
+      { title: '混合' },
+    );
+    for (const body of [{ shotIds: ['sht_f2'] }, { shotIds: ['sht_f3', 'sht_f2'] }, { shotIds: [] }]) {
+      // eslint-disable-next-line no-await-in-loop
+      const noop = await api('POST', `/projects/${pid}/durations/plan`, { json: body });
+      assert.equal(noop.status, 200, noop.text);
+      assert.deepEqual(noop.data.plan, [], `fixed/empty selection ${JSON.stringify(body)} → empty plan`);
+      assert.deepEqual(noop.data.warnings, []);
+    }
+    assert.equal(llmFake.calls.length, 0);
+    assert.equal((await api('GET', `/projects/${pid}`)).data.project.revision, 2);
+
+    // Invalid inputs → 400; unknown shot → 400; bad body → 400; unknown project → 404.
+    for (const body of [
+      { shotIds: 'sht_a1' },
+      { shotIds: ['no-a-shot'] },
+      { shotIds: ['sht_missing'] },
+      { shotIds: [123] },
+    ]) {
+      // eslint-disable-next-line no-await-in-loop
+      const invalid = await api('POST', `/projects/${pid}/durations/plan`, { json: body });
+      assert.equal(invalid.status, 400, `${JSON.stringify(body)} → ${invalid.text}`);
+      assert.equal(invalid.data.error.code, 'bad-request');
+    }
+    const arrayBody = await api('POST', `/projects/${pid}/durations/plan`, { json: [] });
+    assert.equal(arrayBody.status, 400, arrayBody.text);
+    assert.equal((await api('POST', '/projects/prj_missing/durations/plan', { json: {} })).status, 404);
+    assert.equal((await api('POST', '/projects/not-an-id/durations/plan', { json: {} })).status, 400);
+    assert.equal((await api('GET', `/projects/${pid}/durations/plan`)).status, 405);
+    assert.equal(llmFake.calls.length, 0);
+    assert.equal((await api('GET', `/projects/${pid}`)).data.project.revision, 2);
+  });
+});
+
+test('durations plan: estimates, normalizes, warns, and writes back changed auto shots only', async () => {
+  const firstPlan = {
+    plans: [
+      { index: 2, durationSec: 20, reason: '长动作' },
+      { index: 1, durationSec: 8, reason: '对白较长' },
+      { index: 1, durationSec: 12, reason: '重复应忽略' },
+      { index: 3, durationSec: 'abc', reason: '无效' },
+      { index: 5, durationSec: 10, reason: '合适' },
+      { index: 6, durationSec: 3, reason: '太短' },
+    ],
+  };
+  const secondPlan = {
+    plans: [
+      { index: 1, durationSec: 8 },
+      { index: 2, durationSec: 15 },
+      { index: 3, durationSec: 6 },
+      { index: 4, durationSec: 4 },
+      { index: 5, durationSec: 10 },
+      { index: 6, durationSec: 4 },
+    ],
+  };
+  await withLlmApp({ responses: [JSON.stringify(firstPlan), JSON.stringify(secondPlan)] }, async ({ api, llmFake }) => {
+    const { asset: char, media } = await createAssetWithImages(api, { kind: 'character', name: '林夏', images: 1 });
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const fixedShot = simpleShot({ id: 'sht_fixed', title: '定长镜', description: '定长描述', durationMode: 'fixed' });
+    const auto = (id, title, durationSec, extra = {}) =>
+      simpleShot({ id, title, description: `${title}的详细描述。`, durationMode: 'auto', plannedDurationSec: durationSec, ...extra });
+    const t1 = auto('sht_a1', '镜一', 6, {
+      characterIds: [char.id],
+      referenceMediaIds: [media[0].id],
+      dialogue: [{ id: 'dlg_a1', speakerId: char.id, text: '都结束了。', delivery: '低声' }],
+    });
+    const t2 = auto('sht_a2', '镜二', 6);
+    const t3 = auto('sht_a3', '镜三', 6);
+    const t4 = auto('sht_a4', '镜四', 20);
+    const t5 = auto('sht_a5', '镜五', 10);
+    const t6 = auto('sht_a6', '镜六', 20);
+    const { pid, project } = await createProjectWithShots(api, [fixedShot, t1, t2, t3, t4, t5, t6], {
+      title: '时长估算项目',
+      style: '冷色电影感',
+      defaultDurationSec: 6,
+    });
+    const revBefore = project.revision;
+    assert.equal(revBefore, 2);
+    await sleep(10);
+    const fixedBefore = project.shots.find((shot) => shot.id === 'sht_fixed');
+    const previewT1Before = (await api('POST', `/projects/${pid}/shots/sht_a1/prompt-preview`, { json: {} })).data.compiled;
+    const previewT5Before = (await api('POST', `/projects/${pid}/shots/sht_a5/prompt-preview`, { json: {} })).data.compiled;
+
+    // Explicit order: only auto targets, in caller order; fixed shots ignored.
+    const response = await api('POST', `/projects/${pid}/durations/plan`, {
+      json: { shotIds: ['sht_fixed', 'sht_a1', 'sht_a2', 'sht_a3', 'sht_a4', 'sht_a5', 'sht_a6'] },
+    });
+    assert.equal(response.status, 200, response.text);
+    const state = response.data;
+    assert.equal(llmFake.calls.length, 1);
+    const call = llmFake.calls[0];
+    assert.equal(call.provider, 'deepseek-official');
+    assert.equal(call.model, 'deepseek-v4');
+    assert.equal(call.system, DURATION_ESTIMATE_SYSTEM_PROMPT);
+    const userPrompt = call.messages[0].content[0].text;
+    // Allowed durations + creative layers; never the output spec / old durations / fixed shots.
+    assert.ok(userPrompt.includes('允许的单镜时长（秒）：4、5、6、7、8、9、10、11、12、13、14、15'));
+    assert.ok(userPrompt.includes('### 镜头 1') && userPrompt.includes('### 镜头 6'));
+    assert.ok(userPrompt.includes('[镜头标题] 镜一'));
+    assert.ok(userPrompt.includes('镜一的详细描述。'));
+    assert.ok(userPrompt.includes('镜头语言：中景，缓慢推近'));
+    assert.ok(userPrompt.includes('- 林夏：都结束了。（低声）'));
+    assert.ok(userPrompt.includes('【角色】林夏'));
+    assert.ok(userPrompt.includes('[参考图对应]') && userPrompt.includes('参考图 1：角色「林夏」— 参考1'));
+    assert.ok(userPrompt.includes('[项目风格｜默认]') && userPrompt.includes('冷色电影感'));
+    assert.ok(!userPrompt.includes('[输出规格]'));
+    assert.ok(!userPrompt.includes('目标时长：'));
+    assert.ok(!userPrompt.includes('视频分辨率'));
+    assert.ok(!userPrompt.includes('定长镜'), 'fixed shots are not sent to the model');
+    assert.ok(!userPrompt.includes('定长描述'));
+    assert.ok(!JSON.stringify(call).includes(CRED_KEY), 'LLM call never carries the MiniMax key');
+
+    // Plan order = target order; values normalized; reasons kept; warnings ordered by target.
+    assert.deepEqual(state.plan.map((entry) => entry.shotId), ['sht_a1', 'sht_a2', 'sht_a3', 'sht_a4', 'sht_a5', 'sht_a6']);
+    const planById = new Map(state.plan.map((entry) => [entry.shotId, entry]));
+    assert.deepEqual(planById.get('sht_a1'), { shotId: 'sht_a1', title: '镜一', previousDurationSec: 6, durationSec: 8, changed: true, reason: '对白较长', skipped: null });
+    assert.deepEqual(planById.get('sht_a2'), { shotId: 'sht_a2', title: '镜二', previousDurationSec: 6, durationSec: 15, changed: true, reason: '长动作', skipped: null });
+    assert.deepEqual(planById.get('sht_a3'), { shotId: 'sht_a3', title: '镜三', previousDurationSec: 6, durationSec: 6, changed: false, reason: '无效', skipped: null });
+    assert.deepEqual(planById.get('sht_a4'), { shotId: 'sht_a4', title: '镜四', previousDurationSec: 20, durationSec: 4, changed: true, reason: '', skipped: null });
+    assert.deepEqual(planById.get('sht_a5'), { shotId: 'sht_a5', title: '镜五', previousDurationSec: 10, durationSec: 10, changed: false, reason: '合适', skipped: null });
+    assert.deepEqual(planById.get('sht_a6'), { shotId: 'sht_a6', title: '镜六', previousDurationSec: 20, durationSec: 4, changed: true, reason: '太短', skipped: null });
+    assert.equal(state.warnings.length, 4);
+    const warningText = state.warnings.join('\n');
+    assert.ok(warningText.includes('镜二') && warningText.includes('20') && warningText.includes('15'));
+    assert.ok(warningText.includes('镜三') && warningText.includes('无效'));
+    assert.ok(warningText.includes('镜四') && warningText.includes('最小值 4'));
+    assert.ok(warningText.includes('镜六') && warningText.includes('3') && warningText.includes('4'));
+    assert.ok(!warningText.includes('镜一') && !warningText.includes('镜五'));
+
+    // Writeback: only changed targets get a new duration/updatedAt; revision bumps exactly once.
+    assert.equal(state.project.revision, revBefore + 1);
+    assert.notEqual(state.project.updatedAt, project.updatedAt);
+    assert.equal(state.project.title, '时长估算项目');
+    assert.equal(state.project.style, '冷色电影感');
+    const afterShots = new Map(state.project.shots.map((shot) => [shot.id, shot]));
+    const beforeShots = new Map(project.shots.map((shot) => [shot.id, shot]));
+    assert.equal(afterShots.get('sht_a1').plannedDurationSec, 8);
+    assert.equal(afterShots.get('sht_a2').plannedDurationSec, 15);
+    assert.equal(afterShots.get('sht_a3').plannedDurationSec, 6);
+    assert.equal(afterShots.get('sht_a4').plannedDurationSec, 4);
+    assert.equal(afterShots.get('sht_a5').plannedDurationSec, 10);
+    assert.equal(afterShots.get('sht_a6').plannedDurationSec, 4);
+    for (const id of ['sht_a1', 'sht_a2', 'sht_a4', 'sht_a6']) {
+      assert.equal(afterShots.get(id).durationMode, 'auto', 'durationMode is untouched');
+      assert.notEqual(afterShots.get(id).updatedAt, beforeShots.get(id).updatedAt, `${id} changed → updatedAt`);
+      assert.equal(afterShots.get(id).createdAt, beforeShots.get(id).createdAt);
+    }
+    for (const id of ['sht_a3', 'sht_a5', 'sht_fixed']) {
+      assert.equal(afterShots.get(id).updatedAt, beforeShots.get(id).updatedAt, `${id} unchanged → updatedAt kept`);
+    }
+    assert.deepEqual(afterShots.get('sht_fixed'), fixedBefore, 'fixed shot untouched');
+    assert.equal(afterShots.get('sht_fixed').plannedDurationSec, 6);
+
+    // Response is a full ProjectState + plan + warnings.
+    for (const key of ['project', 'assets', 'generations', 'jobs', 'backup', 'currentFingerprints', 'plan', 'warnings']) {
+      assert.ok(key in state, `response includes ${key}`);
+    }
+    assert.equal(state.generations.sht_a1.length, 0);
+    assert.equal(state.jobs.length, 0);
+    assert.equal(state.backup, null);
+
+    // Fingerprint/stale semantics: changed duration → new fingerprint; unchanged target keeps it.
+    const previewT1After = (await api('POST', `/projects/${pid}/shots/sht_a1/prompt-preview`, { json: {} })).data.compiled;
+    const previewT5After = (await api('POST', `/projects/${pid}/shots/sht_a5/prompt-preview`, { json: {} })).data.compiled;
+    assert.notEqual(previewT1After.inputFingerprint, previewT1Before.inputFingerprint);
+    assert.equal(previewT1After.inputFingerprint, state.currentFingerprints.sht_a1);
+    assert.ok(previewT1After.prompts.video.includes('目标时长：8 秒'));
+    assert.notEqual(state.currentFingerprints.sht_a1, previewT1Before.inputFingerprint);
+    assert.equal(previewT5After.inputFingerprint, previewT5Before.inputFingerprint);
+    assert.equal(previewT5After.inputFingerprint, state.currentFingerprints.sht_a5);
+    assert.ok(!previewT1After.prompts.video.includes('durationMode'));
+
+    // Second run with identical estimates → no changes, no revision bump, no updatedAt churn.
+    await sleep(10);
+    const beforeSecond = (await api('GET', `/projects/${pid}`)).data.project;
+    const second = await api('POST', `/projects/${pid}/durations/plan`, { json: {} });
+    assert.equal(second.status, 200, second.text);
+    assert.equal(llmFake.calls.length, 2);
+    assert.ok(second.data.plan.every((entry) => entry.changed === false));
+    assert.deepEqual(second.data.warnings, []);
+    assert.equal(second.data.project.revision, beforeSecond.revision, 'no duration changed → revision unchanged');
+    assert.equal(second.data.project.updatedAt, beforeSecond.updatedAt);
+    for (const shotBefore of beforeSecond.shots) {
+      assert.equal(
+        second.data.project.shots.find((shot) => shot.id === shotBefore.id).updatedAt,
+        shotBefore.updatedAt,
+        `${shotBefore.id} updatedAt unchanged when nothing changed`,
+      );
+    }
+  });
+});
+
+test('durations plan: one repair retry then 502; failures never write', async () => {
+  const valid = JSON.stringify({ plans: [{ index: 1, durationSec: 9, reason: '对白长' }] });
+
+  // Garbage first, valid repair → 200; repair prompt carries the raw output + errors.
+  await withLlmApp({ responses: ['这不是 JSON', valid] }, async ({ api, llmFake }) => {
+    const { pid } = await createProjectWithShots(api, [simpleShot({ id: 'sht_repair', durationMode: 'auto' })]);
+    const run = await api('POST', `/projects/${pid}/durations/plan`, { json: { shotIds: ['sht_repair'] } });
+    assert.equal(run.status, 200, run.text);
+    assert.equal(llmFake.calls.length, 2, 'one repair call');
+    const repairPrompt = llmFake.calls[1].messages[0].content[0].text;
+    assert.ok(repairPrompt.includes('上一次输出无法通过校验'));
+    assert.ok(repairPrompt.includes('校验错误'));
+    assert.ok(repairPrompt.includes('这不是 JSON'));
+    assert.equal(llmFake.calls[1].system, DURATION_ESTIMATE_SYSTEM_PROMPT);
+    assert.equal(run.data.plan[0].durationSec, 9);
+    assert.equal(run.data.project.shots[0].plannedDurationSec, 9);
+    assert.equal(run.data.project.revision, 3);
+  });
+
+  // Bad JSON twice → 502, no writes, two calls.
+  await withLlmApp({ responses: ['bad one', 'bad two'] }, async ({ api, llmFake }) => {
+    const { pid, project } = await createProjectWithShots(api, [simpleShot({ id: 'sht_badjson', durationMode: 'auto' })]);
+    const run = await api('POST', `/projects/${pid}/durations/plan`, { json: {} });
+    assert.equal(run.status, 502, run.text);
+    assert.equal(run.data.error.code, 'invalid-llm-output');
+    assert.equal(llmFake.calls.length, 2);
+    const state = (await api('GET', `/projects/${pid}`)).data;
+    assert.equal(state.project.revision, project.revision);
+    assert.equal(state.project.shots[0].plannedDurationSec, 6);
+  });
+
+  // Bad shape twice ({foo:1} then {plans:[]}) → repair, then 502, no writes.
+  await withLlmApp({ responses: [JSON.stringify({ foo: 1 }), JSON.stringify({ plans: [] })] }, async ({ api, llmFake }) => {
+    const { pid, project } = await createProjectWithShots(api, [simpleShot({ id: 'sht_badshape', durationMode: 'auto' })]);
+    const run = await api('POST', `/projects/${pid}/durations/plan`, { json: {} });
+    assert.equal(run.status, 502, run.text);
+    assert.equal(run.data.error.code, 'invalid-llm-output');
+    assert.equal(llmFake.calls.length, 2);
+    assert.ok(llmFake.calls[1].messages[0].content[0].text.includes('plans 必须是非空数组'));
+    assert.equal((await api('GET', `/projects/${pid}`)).data.project.revision, project.revision);
+    assert.equal((await api('GET', `/projects/${pid}`)).data.project.shots[0].plannedDurationSec, 6);
+  });
+
+  // Provider failure (no repair call) → 502; config failure → 422.
+  await withLlmApp({ responses: [{ failure: { code: 'RATE_LIMIT', message: 'too many requests' } }] }, async ({ api, llmFake }) => {
+    const { pid, project } = await createProjectWithShots(api, [simpleShot({ id: 'sht_rate', durationMode: 'auto' })]);
+    const run = await api('POST', `/projects/${pid}/durations/plan`, { json: {} });
+    assert.equal(run.status, 502, run.text);
+    assert.equal(run.data.error.code, 'llm-failed');
+    assert.ok(run.data.error.message.includes('too many requests'));
+    assert.equal(llmFake.calls.length, 1);
+    assert.equal((await api('GET', `/projects/${pid}`)).data.project.shots[0].plannedDurationSec, 6);
+    assert.equal((await api('GET', `/projects/${pid}`)).data.project.revision, project.revision);
+  });
+  await withLlmApp({ responses: [{ failure: { code: 'NO_ADAPTER', message: 'no adapter' } }] }, async ({ api, llmFake }) => {
+    const { pid, project } = await createProjectWithShots(api, [simpleShot({ id: 'sht_noadapter', durationMode: 'auto' })]);
+    const run = await api('POST', `/projects/${pid}/durations/plan`, { json: {} });
+    assert.equal(run.status, 422, run.text);
+    assert.equal(run.data.error.code, 'llm-unavailable');
+    assert.ok(run.data.error.message.includes('no adapter'));
+    assert.equal(llmFake.calls.length, 1);
+    assert.equal((await api('GET', `/projects/${pid}`)).data.project.revision, project.revision);
+  });
+
+  // No model configured (no engine model, no DSH default) → 422, zero calls, no writes.
+  await withLlmApp({ defaultSelection: null, responses: [valid] }, async ({ api, llmFake }) => {
+    const { pid, project } = await createProjectWithShots(api, [simpleShot({ id: 'sht_nomodel', durationMode: 'auto' })]);
+    const run = await api('POST', `/projects/${pid}/durations/plan`, { json: {} });
+    assert.equal(run.status, 422, run.text);
+    assert.equal(run.data.error.code, 'llm-model-missing');
+    assert.equal(llmFake.calls.length, 0);
+    assert.equal((await api('GET', `/projects/${pid}`)).data.project.revision, project.revision);
+  });
+});
+
+test('durations plan: timeout → 502 and client abort → 499 without writes', async () => {
+  const onCall = async ({ request }) => {
+    await new Promise((resolve) => {
+      if (request.signal.aborted) resolve();
+      else request.signal.addEventListener('abort', resolve, { once: true });
+    });
+    const error = new Error('aborted');
+    error.name = 'AbortError';
+    throw error;
+  };
+  // Timeout maps to 502 per M1.5 §2.1 (breakdown keeps 504).
+  await withLlmApp({ onCall }, async ({ api, llmFake }) => {
+    const { pid, project } = await createProjectWithShots(api, [simpleShot({ id: 'sht_timeout', durationMode: 'auto' })]);
+    const run = await api('POST', `/projects/${pid}/durations/plan`, { json: {} });
+    assert.equal(run.status, 502, run.text);
+    assert.equal(run.data.error.code, 'llm-timeout');
+    assert.ok(run.data.error.message.includes('自动时长估算超时'));
+    assert.equal(llmFake.calls.length, 1);
+    const state = (await api('GET', `/projects/${pid}`)).data;
+    assert.equal(state.project.revision, project.revision);
+    assert.equal(state.project.shots[0].plannedDurationSec, 6);
+  }, { timing: { llmTimeoutMs: 80 } });
+
+  // Caller abort (client disconnect) → 499 client-aborted and no writes.
+  let markStarted;
+  const started = new Promise((resolve) => {
+    markStarted = resolve;
+  });
+  const abortOnCall = async ({ request }) => {
+    markStarted();
+    await new Promise((resolve) => {
+      if (request.signal.aborted) resolve();
+      else request.signal.addEventListener('abort', resolve, { once: true });
+    });
+    const error = new Error('aborted');
+    error.name = 'AbortError';
+    throw error;
+  };
+  await withLlmApp({ onCall: abortOnCall }, async ({ host }) => {
+    const project = await host.createProject({ title: '中止估算', script: '剧本' });
+    await host.patchProject(project.id, {
+      baseRevision: 1,
+      shots: [simpleShot({ id: 'sht_abort', durationMode: 'auto' })],
+    });
+    const controller = new AbortController();
+    const pending = host.planDurations(project.id, { shotIds: ['sht_abort'] }, { signal: controller.signal });
+    await started;
+    controller.abort();
+    await assert.rejects(pending, (error) => error.status === 499 && error.code === 'client-aborted');
+    const state = await host.getStatus(project.id);
+    assert.equal(state.projectRevision, 2);
+    assert.equal((await host.getProjectState(project.id)).project.shots[0].plannedDurationSec, 6);
+  });
+});
+
+test('durations plan: concurrent project edit yields 409 revision-conflict and no duration writes', async () => {
+  let apiRef = null;
+  let pidRef = null;
+  let patched = false;
+  const onCall = async () => {
+    if (!patched) {
+      patched = true;
+      const patch = await apiRef('PATCH', `/projects/${pidRef}`, { json: { baseRevision: 2, title: '并发改名' } });
+      assert.equal(patch.status, 200, patch.text);
+    }
+    return JSON.stringify({ plans: [{ index: 1, durationSec: 9, reason: '长' }] });
+  };
+  await withLlmApp({ onCall }, async ({ api, llmFake }) => {
+    apiRef = api;
+    const { pid, project } = await createProjectWithShots(
+      api,
+      [simpleShot({ id: 'sht_conflict', title: '并发镜', description: '并发描述', durationMode: 'auto' })],
+      { title: '并发项目' },
+    );
+    pidRef = pid;
+    assert.equal(project.revision, 2);
+    const response = await api('POST', `/projects/${pid}/durations/plan`, { json: { shotIds: ['sht_conflict'] } });
+    assert.equal(response.status, 409, response.text);
+    assert.equal(response.data.error.code, 'revision-conflict');
+    assert.equal(response.data.error.details.currentRevision, 3);
+    assert.equal(response.data.error.details.current.id, pid);
+    assert.equal(response.data.error.details.current.title, '并发改名');
+    assert.equal(llmFake.calls.length, 1);
+    const state = (await api('GET', `/projects/${pid}`)).data;
+    assert.equal(state.project.revision, 3);
+    assert.equal(state.project.shots[0].plannedDurationSec, 6, 'duration is not written on conflict');
+    assert.equal(state.project.title, '并发改名');
+  });
+});
+
+test('durations plan: explicit shotIds define target/index order, fixed shots are ignored, duplicates deduped', async () => {
+  const plan = {
+    plans: [
+      { index: 1, durationSec: 7, reason: '乙' },
+      { index: 2, durationSec: 12, reason: '甲' },
+    ],
+  };
+  await withLlmApp({ responses: [JSON.stringify(plan)] }, async ({ api, llmFake }) => {
+    const { pid } = await createProjectWithShots(
+      api,
+      [
+        simpleShot({ id: 'sht_p1', title: '甲', description: '甲的描述', durationMode: 'auto', plannedDurationSec: 6 }),
+        simpleShot({ id: 'sht_p2', title: '乙', description: '乙的描述', durationMode: 'auto', plannedDurationSec: 6 }),
+        simpleShot({ id: 'sht_pf', title: '定长丙', description: '定长丙的描述', durationMode: 'fixed', plannedDurationSec: 6 }),
+      ],
+      { title: '顺序项目' },
+    );
+    // Reverse order + duplicate + fixed: only 乙 then 甲 are targets, indexed 1 and 2.
+    const response = await api('POST', `/projects/${pid}/durations/plan`, {
+      json: { shotIds: ['sht_p2', 'sht_p1', 'sht_p2', 'sht_pf'] },
+    });
+    assert.equal(response.status, 200, response.text);
+    assert.equal(llmFake.calls.length, 1);
+    const prompt = llmFake.calls[0].messages[0].content[0].text;
+    const header1 = prompt.indexOf('### 镜头 1');
+    const titleB = prompt.indexOf('[镜头标题] 乙');
+    const header2 = prompt.indexOf('### 镜头 2');
+    const titleA = prompt.indexOf('[镜头标题] 甲');
+    assert.ok(header1 >= 0 && header2 >= 0 && titleB >= 0 && titleA >= 0);
+    assert.ok(header1 < titleB && titleB < header2 && header2 < titleA, 'target order defines the prompt index order');
+    assert.ok(!prompt.includes('定长丙'), 'fixed shots are ignored even when explicitly listed');
+    assert.deepEqual(response.data.plan.map((entry) => entry.shotId), ['sht_p2', 'sht_p1']);
+    assert.deepEqual(response.data.plan[0], {
+      shotId: 'sht_p2',
+      title: '乙',
+      previousDurationSec: 6,
+      durationSec: 7,
+      changed: true,
+      reason: '乙',
+      skipped: null,
+    });
+    assert.deepEqual(response.data.plan[1], {
+      shotId: 'sht_p1',
+      title: '甲',
+      previousDurationSec: 6,
+      durationSec: 12,
+      changed: true,
+      reason: '甲',
+      skipped: null,
+    });
+    assert.equal(response.data.project.revision, 3);
+    const shots = new Map(response.data.project.shots.map((shot) => [shot.id, shot]));
+    assert.equal(shots.get('sht_p1').plannedDurationSec, 12);
+    assert.equal(shots.get('sht_p2').plannedDurationSec, 7);
+    assert.equal(shots.get('sht_pf').plannedDurationSec, 6);
+    assert.equal(response.data.warnings.length, 0);
+  });
 });
 
 /* ── routing, the optional requestRejection hook, and input safety ───── */

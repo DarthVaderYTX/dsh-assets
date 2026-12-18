@@ -227,7 +227,15 @@ export function createStore({ workspace, now = () => new Date(), env = process.e
 
   function normalizeProject(raw, projectId) {
     if (!raw || typeof raw !== 'object') return null;
-    const shots = Array.isArray(raw.shots) ? raw.shots : [];
+    // M1.5: legacy shots without `durationMode` read back as `fixed` so old
+    // projects keep their M1 behavior without a migration write.
+    const shots = Array.isArray(raw.shots)
+      ? raw.shots.map((shot) =>
+          shot && typeof shot === 'object' && !Array.isArray(shot)
+            ? { ...shot, durationMode: shot.durationMode === 'auto' ? 'auto' : 'fixed' }
+            : shot,
+        )
+      : [];
     return {
       id: typeof raw.id === 'string' ? raw.id : projectId,
       title: typeof raw.title === 'string' ? raw.title : '未命名项目',

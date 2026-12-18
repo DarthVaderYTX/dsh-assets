@@ -308,6 +308,105 @@ function generationThumbUrl(generation) {
   return generationImageUrl(generation);
 }
 
+/* ── M1.5 duration modes + effective timeline duration ───────────────── */
+function shotDurationMode(shot) {
+  return shot && shot.durationMode === 'auto' ? 'auto' : 'fixed';
+}
+
+function normalizeShotDurationMode(shot) {
+  if (!shot) return shot;
+  const mode = shotDurationMode(shot);
+  return shot.durationMode === mode ? shot : Object.assign({}, shot, { durationMode: mode });
+}
+
+/** Actual duration of a video generation, from its video file metadata (seconds > 0) or null. */
+function activeVideoFileDuration(generation) {
+  if (!generation || generation.kind !== 'video' || !Array.isArray(generation.files)) return null;
+  const file = generation.files.find((entry) => entry && entry.kind === 'video') || generation.files[0];
+  if (!file) return null;
+  const seconds = Number(file.durationSec);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
+}
+
+/**
+ * Timeline duration info for a shot. The active video's actual length wins;
+ * otherwise the planned (or auto-estimated) duration is used.
+ * `differs` surfaces a plan/actual mismatch on the card.
+ */
+function shotDurationInfo(shot, generations) {
+  const video = activeGeneration(generations, shot && shot.id, 'video');
+  const actual = activeVideoFileDuration(video);
+  const planned = clampNumber(Math.round(Number(shot && shot.plannedDurationSec) || AVS_SHOT_MIN), AVS_SHOT_MIN, AVS_SHOT_MAX);
+  const effective = actual !== null ? actual : planned;
+  return {
+    mode: shotDurationMode(shot),
+    planned,
+    actual,
+    effective,
+    hasActiveVideo: Boolean(video),
+    differs: actual !== null && Math.abs(actual - planned) > 1e-6,
+    video,
+  };
+}
+
+function timelineDurationSec(shot, generations) {
+  return shotDurationInfo(shot, generations).effective;
+}
+
+/** Effective timeline layout: segments accumulate effective durations (may be fractional). */
+function computeTimelineSegments(shots, generations) {
+  const list = Array.isArray(shots) ? shots : [];
+  const segments = [];
+  let start = 0;
+  for (let index = 0; index < list.length; index += 1) {
+    const shot = list[index];
+    const info = shotDurationInfo(shot, generations);
+    const duration = Math.max(0.1, info.effective);
+    segments.push({ shot, index, start, end: start + duration, duration, info });
+    start += duration;
+  }
+  return { segments, totalDuration: start };
+}
+
+/** Segment containing `time`: [start, end); exactly `total` maps to the last segment. */
+function segmentAtTime(segments, time) {
+  const list = Array.isArray(segments) ? segments : [];
+  if (!list.length) return null;
+  const target = Math.max(0, Number(time) || 0);
+  for (const segment of list) {
+    if (target < segment.end - 1e-9) return segment;
+  }
+  return list[list.length - 1];
+}
+
+/** First segment with an active video at/after `fromTime` (used for auto-skip + wrap-around play). */
+function nextPlayableSegment(segments, generations, fromTime) {
+  const list = Array.isArray(segments) ? segments : [];
+  const from = Number(fromTime);
+  for (const segment of list) {
+    if (segment.end <= from + 1e-6) continue;
+    if (!activeGeneration(generations, segment.shot.id, 'video')) continue;
+    const offset = Math.max(0, from - segment.start);
+    if (offset >= segment.duration - 0.02) continue;
+    return { segment, offset };
+  }
+  return null;
+}
+
+/** Resize is only allowed for fixed-duration shots that have no active video yet. */
+function canResizeShot(shot, generations) {
+  if (shotDurationMode(shot) !== 'fixed') return false;
+  return !activeGeneration(generations, shot && shot.id, 'video');
+}
+
+/** Compact duration label, e.g. 6s / 6.4s. */
+function fmtSeconds(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number) || number <= 0) return '0s';
+  const rounded = Math.round(number * 10) / 10;
+  return (Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)) + 's';
+}
+
 /* ── asset library helpers ───────────────────────────────────────────── */
 const AVS_ASSET_KINDS = ['character', 'scene', 'prop', 'style', 'other'];
 
@@ -538,6 +637,7 @@ function newShot(durationSec) {
     dialogue: [],
     generationMode: 'keyframe',
     referenceMediaIds: null,
+    durationMode: 'fixed',
     createdAt: now,
     updatedAt: now,
   };
@@ -548,6 +648,7 @@ function duplicateShot(shot) {
   return Object.assign({}, clone(shot), {
     id: uid('sht_'),
     dialogue: cloneDialogueWithNewIds(shot.dialogue),
+    durationMode: shotDurationMode(shot),
     createdAt: now,
     updatedAt: now,
   });
@@ -564,6 +665,7 @@ function splitShot(shot) {
       id: uid('sht_'),
       plannedDurationSec,
       dialogue: cloneDialogueWithNewIds(shot.dialogue),
+      durationMode: shotDurationMode(shot),
       createdAt: now,
       updatedAt: now,
     });
@@ -596,13 +698,18 @@ function computeLayout(shots, pxPerSec, options) {
   const opts = options || {};
   const minWidth = opts.minWidth || 64;
   const gap = opts.gap === undefined ? 6 : opts.gap;
+  const durations = Array.isArray(opts.durations) ? opts.durations : null;
   const list = Array.isArray(shots) ? shots : [];
   const items = [];
   let x = 0;
   let total = 0;
   for (let index = 0; index < list.length; index += 1) {
     const shot = list[index] || {};
-    const duration = clampNumber(Math.round(Number(shot.plannedDurationSec) || AVS_SHOT_MIN), AVS_SHOT_MIN, AVS_SHOT_MAX);
+    // Effective durations may be fractional (actual video length) and are not
+    // rounded here; planned durations are already integers 1–30.
+    const raw = durations ? durations[index] : shot.plannedDurationSec;
+    const numeric = Number(raw);
+    const duration = Number.isFinite(numeric) && numeric > 0 ? numeric : AVS_SHOT_MIN;
     const width = Math.max(minWidth, duration * pxPerSec);
     items.push({ id: shot.id, index, start: x, width, duration, startTime: total });
     x += width + gap;
@@ -622,6 +729,19 @@ function timeToX(layout, time) {
     }
   }
   return layout.contentWidth;
+}
+
+/** Inverse of timeToX: map an x offset inside the track back to timeline seconds. */
+function xToTime(layout, x) {
+  if (!layout || !Array.isArray(layout.items) || !layout.items.length) return 0;
+  const target = clampNumber(Number(x) || 0, 0, layout.contentWidth);
+  for (const item of layout.items) {
+    if (target <= item.start + item.width) {
+      const local = item.width > 0 ? (target - item.start) / item.width : 0;
+      return item.startTime + clampNumber(local, 0, 1) * item.duration;
+    }
+  }
+  return layout.totalDuration;
 }
 
 function rulerStepFor(pxPerSec, totalDuration) {

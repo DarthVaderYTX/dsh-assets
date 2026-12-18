@@ -265,6 +265,8 @@ test('breakdown plan: existing matching, candidate drafts, shot mappings, speake
   const shot2 = plan.shots[1];
   assert.ok(shot1.id.startsWith('sht_'));
   assert.equal(shot1.generationMode, 'keyframe');
+  assert.equal(shot1.durationMode, 'auto', 'AI breakdown produces auto-duration shots (M1.5)');
+  assert.equal(shot2.durationMode, 'auto');
   assert.deepEqual(shot1.extraAssetIds, []);
   assert.equal(shot1.referenceMediaIds, null);
   assert.equal(shot1.createdAt, '2026-02-02T08:00:00.000Z');
@@ -440,6 +442,7 @@ test('breakdown API: success replaces shots, backs up old shots, creates drafts,
     assert.equal(state.project.shots.length, 2);
     assert.ok(state.project.shots.every((shot) => shot.id !== 'sht_old_shot'));
     assert.ok(state.project.shots.every((shot) => /^sht_/.test(shot.id)));
+    assert.ok(state.project.shots.every((shot) => shot.durationMode === 'auto'), 'breakdown shots default to auto duration');
     assert.ok(state.project.style.includes('冷色电影感'), 'style filled when project style was empty');
     assert.equal(state.project.aspectRatio, '16:9');
     assert.equal(state.project.defaultDurationSec, 6);
@@ -510,6 +513,7 @@ test('breakdown API: success replaces shots, backs up old shots, creates drafts,
     assert.equal(restored.status, 200, restored.text);
     assert.deepEqual(restored.data.project.shots.map((shot) => shot.id), state.project.shots.map((shot) => shot.id));
     assert.equal(restored.data.project.shots[0].title, '雨夜天台');
+    assert.ok(restored.data.project.shots.every((shot) => shot.durationMode === 'auto'), 'restore keeps auto from the breakdown backup');
     assert.equal(restored.data.project.revision, 5);
     assert.equal(restored.data.backup.available, true);
     assert.equal(restored.data.backup.shotCount, 2);
@@ -725,6 +729,24 @@ test('restore API: cleans vanished asset/media references and preserves shot IDs
         createdAt: '2026-01-01T00:00:00.000Z',
         updatedAt: '2026-01-01T00:00:00.000Z',
       },
+      {
+        // M1.5 backup shot with an explicit auto mode (kept across restore).
+        id: 'sht_keep_auto',
+        title: '自动时长镜头',
+        description: '自动时长描述',
+        camera: '',
+        plannedDurationSec: 8,
+        durationMode: 'auto',
+        sceneId: null,
+        characterIds: [],
+        propIds: [],
+        extraAssetIds: [],
+        dialogue: [],
+        generationMode: 'keyframe',
+        referenceMediaIds: null,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
     ];
     await host.store.writeBackup(pid, backupShots, new Date('2026-02-01T00:00:00.000Z'));
 
@@ -740,9 +762,11 @@ test('restore API: cleans vanished asset/media references and preserves shot IDs
     assert.equal(shot.dialogue[0].speakerId, char.id);
     assert.equal(shot.dialogue[1].speakerId, null);
     assert.equal(shot.generationMode, 'direct');
+    assert.equal(shot.durationMode, 'fixed', 'legacy backups without durationMode restore as fixed');
+    assert.equal(restored.data.project.shots[1].durationMode, 'auto', 'auto duration mode survives backup/restore');
     assert.equal(restored.data.project.revision, 3);
     assert.equal(restored.data.backup.available, true);
-    assert.equal(restored.data.backup.shotCount, 1);
+    assert.equal(restored.data.backup.shotCount, 2);
     // restore without any backup → 404 no-backup.
     const fresh = await api('POST', '/projects', { json: { title: '无备份' } });
     const none = await api('POST', `/projects/${fresh.data.project.id}/restore-storyboard`, { json: {} });
