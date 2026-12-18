@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "AI Video Studio",
+    "description": "Turn a script into shots, manage characters, scenes, props, reference images, and reference voices in a shared digital asset library, edit shots on a timeline, and generate keyframes and videos from layered prompts where the shot-specific description takes priority. The left-sidebar entry is \"AI video\"; the Engine tab configures the breakdown model, MiniMax base URL and API key, image/video models, and generation parameters. M1 generates silent video clips and does not synthesize voice or assemble a final cut; reference images in generation require MiniMax-H3-Image / MiniMax-H3 family models, and calls incur MiniMax usage fees."
+  }
+}
