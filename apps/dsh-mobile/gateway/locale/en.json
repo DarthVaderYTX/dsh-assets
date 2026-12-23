@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "DSH mobile gateway",
+    "description": "Pairs the DSH mobile app with this desktop, streams sessions over HTTP/SSE, and forwards send, queue, rename, archive and voice requests through existing Host services.",
+    "detail": "docs/DETAIL.md"
+  }
+}

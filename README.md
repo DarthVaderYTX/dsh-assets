@@ -1,8 +1,8 @@
 # dsh-assets
 
-DeepSeek Harness（dsh）自建资产的**唯一存放地**：插件与 skill 在这里编写、维护和版本化，用于跨机器同步、分享和回滚。
+DeepSeek Harness（dsh）自建资产（插件、skill 与配套 App）的**唯一存放地**：在这里编写、维护和版本化，用于跨机器同步、分享和回滚。
 
-**本仓库即为自建资产的唯一存放地**：skill 与插件都在这里编写、维护、提交，不再与工作区的 `internal-dsh-assets/` 互相复制。约定见下方「存放约定」。
+**本仓库即为自建资产的唯一存放地**：skill、插件与 App 都在这里编写、维护、提交，不再与工作区的 `internal-dsh-assets/` 互相复制。约定见下方「存放约定」。
 
 ## 目录结构
 
@@ -11,6 +11,7 @@ dsh-assets/
   install.sh                  # 安装脚本：把 skill / 插件装到本机 dsh
   skills/<skill-name>/        # 一个 skill 一个目录，name 以 SKILL.md 的 frontmatter 为准
   plugins/<plugin-name>/      # 一个插件一个目录，目录名 = package.json 的 name
+  apps/<app-name>/            # 配套 App（如 apps/dsh-mobile），App 专用插件随 App 存放
   docs/                       # 方案与实现契约（不参与运行时加载）
 ```
 
@@ -27,6 +28,8 @@ plugins/<plugin-name>/
 ```
 
 安装见下节「安装与卸载」，底层命令是 `dsh plugin --profile <p> add ./plugins/<plugin-name>`（本地目录装成 link）。
+
+App 专用插件随 App 放在 `apps/<app-name>/` 内（例如 `apps/dsh-mobile/gateway/`），**不放入 `plugins/`，也不由根 `install.sh` 安装**；它由 App 自己的安装脚本安装，见下节与对应 App 的 README。
 
 **写插件必须以本地源码的 `master` 分支为准。** 具体约束：
 
@@ -52,6 +55,8 @@ skill 附带的脚本、模板、参考资料放在同一目录下按用途分�
 ## 安装与卸载
 
 `install.sh` 把仓库里的资产装进本机 dsh，也能干净地删掉。macOS / Linux + bash 即可，不依赖 jq、node；装插件时会调用 dsh 自带的 pnpm。
+
+App 及其配套插件不走根 `install.sh`。当前 `apps/dsh-mobile` 的网关由 `apps/dsh-mobile/install-gateway.sh`（macOS / Linux）或 `apps/dsh-mobile/install-gateway.ps1`（Windows）安装：默认在 desktop profile 存在时选择 desktop，否则选择 web；安装 desktop profile 前必须先完全退出 DeepSeek Harness。详见 [apps/dsh-mobile/README.md](apps/dsh-mobile/README.md)。
 
 ```bash
 ./install.sh list                              # 仓库里有什么、本机装没装
@@ -98,6 +103,7 @@ skill 附带的脚本、模板、参考资料放在同一目录下按用途分�
 - `./install.sh list --profile desktop`、`doctor --profile desktop` 可用，只读，用来核对装没装、装的是不是本仓库那份。
 - `./install.sh plugin ... --profile desktop`、`uninstall plugin ... --profile desktop` 会**在调用 CLI 之前**直接报错并给出替代路径，不会把 CLI 的原始报错抛出来。
 - 真要改桌面端插件，两条路：应用内「插件」页从本地目录安装（指向 `plugins/<name>`）；或手工改 `~/.dsh/profiles/desktop/package.json` 的 `dependencies` 与 `dsh.profile.bundles`，再用应用自带 pnpm 在 profile 目录跑 `install`。
+- 例外：`apps/dsh-mobile/install-gateway.sh` / `.ps1` 是 App 自带的安装脚本，走应用 runtime CLI 安装 App 配套网关；安装 desktop profile 前须完全退出 DeepSeek Harness。它不属于根 `install.sh` 的插件流程。
 
 删除侧的安全边界：不碰用户自己的目录——只有"指向本仓库的链接"和"与仓库内容逐字节一致的副本"会被删；被改过的副本、指向别处的链接、你自己的同名目录，一律只提示不动手。`list` 会把"仓库里已经删掉但本机还装着"的残留标出来。
 
@@ -105,6 +111,7 @@ skill 附带的脚本、模板、参考资料放在同一目录下按用途分�
 
 | 资产 | 类型 | 路径 | 说明 |
 | --- | --- | --- | --- |
+| `dsh-mobile` | app | [apps/dsh-mobile](apps/dsh-mobile) | DSH 随身 Android 伴生 App（0.3.54 / versionCode 57）：配对、按 workspace 分组的会话、实时 SSE/轮询、消息发送与排队、停止轮次、重命名/归档/置顶、图片、长按与点击语音输入、TTS 播报、离线缓存；配套网关在 `gateway/`，由 App 自己的 `install-gateway.sh` / `.ps1` 安装，不走 `plugins/` 通用安装。iOS 与桌面端目录当前仅预留。 |
 | `how-to-write-document` | skill | [skills/how-to-write-document](skills/how-to-write-document) | 八类文档写作规范与模板：paper / prd / one-pager / experiment-report / research-report / technical-design / technical-selection / data-generalization |
 | `prompt-optimizer` | skill | [skills/prompt-optimizer](skills/prompt-optimizer) | 带 rubric 的 JSONL 数据集上的 YAML messages prompt 自动优化：inspect 校验数据与模型配置 → 基线评测 → 失败分析与候选生成 → search 集实测择优（可留 holdout 验证）→ 全量重算并出报告；支持多个可单独配置的目标模型（endpoint / key / temperature / weight）按权重汇总，LLM 判分 + 确定性 check、OpenAI 兼容接口或自定义命令、调用预算、缓存与逐模型/逐准则/逐行对比 |
 | `code-style` | skill | [skills/code-style](skills/code-style) | 所有写代码场景的规范基线：项目/团队代码按 Google / Microsoft / Meta / Amazon 官方规范（先问选哪家，未覆盖时告知并给替代），一次性脚本与自动化小工具按轻量脚本基线（单文件可跑、`--help`/`--dry-run`、跨平台路径、安全与幂等、smoke 验证），存量代码跟随仓库与邻近风格；优先服从仓库既有配置，偏离需说明；官方原文已按公司归档到 references/<公司>/sources/，可离线检索。 |
@@ -123,6 +130,7 @@ skill 附带的脚本、模板、参考资料放在同一目录下按用途分�
 ## 存放约定
 
 - **本仓库是自建资产的唯一存放地。** 新增或修改 skill、插件一律直接写在这里，不再向 `internal-dsh-assets/` 回写或从那里复制——那个目录不归本仓库维护，改动会失去同步。
+- **App 与配套插件同目录存放。** App 放在 `apps/<app-name>/`；App 专用插件不放入 `plugins/`，也不由根 `install.sh` 安装，由 App 自己的安装脚本安装并随 App 版本化。
 - **启用方式**：dsh 的实际加载根是 `~/.dsh/skills/`（本地 provider 的 `user-dsh`，rank 400；项目内则是 `<projectRoot>/.dsh/skills`）。本仓库**不会**被自动扫描，要用某个 skill 需软链过去：
 
   ```bash
@@ -147,6 +155,7 @@ skill 附带的脚本、模板、参考资料放在同一目录下按用途分�
 | 改动 | 必须同步更新 |
 | --- | --- |
 | 新增 / 删除 / 重命名 skill 或插件目录 | 本 README 的「目录结构」与「当前内容」表 |
+| 新增 / 删除 / 重命名 App 或 App 配套插件 | 本 README 的「目录结构」「当前内容」表与该 App 的 README |
 | skill 增删模板、脚本、`types/` 子目录 | 该 skill 的 `types/INDEX.md` 及对应 `types/<type>/README.md` |
 | 改 skill 的适用范围、选型或执行流程 | `SKILL.md` 正文，以及本 README「当前内容」中该资产的说明列 |
 | 改插件对外行为、依赖或挂载方式 | 该插件目录下的 README，以及本 README 的说明列 |
@@ -167,6 +176,7 @@ git diff --stat HEAD   # 内容文件出现在 diff 里时，README 也必须一
   - `feat(skills): add <skill-name>`
   - `fix(skills): <what changed in which skill>`
   - `feat(plugins): add <plugin-name>`
+  - `feat(apps): add <app-name>`
 - 一个资产的一次完整变更一个 commit，避免把多个不相关资产混在一起。
 - `.DS_Store`、本地临时文件不入库。
 

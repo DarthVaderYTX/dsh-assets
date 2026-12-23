@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "DSH 随身网关",
+    "description": "把 DSH 手机伴生 App 与这台电脑配对，通过 HTTP/SSE 推送会话，并把发送、排队、重命名、归档和语音请求转发到现有宿主服务。",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "name": "dsh-mobile-gateway",
+  "version": "0.4.9",
+  "private": true,
+  "description": "LAN/SSE companion gateway for the DSH mobile app: pairing, session projection, streaming, queue control, archive and voice routes.",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "docs",
+    "tools",
+    "test",
+    "README.md"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

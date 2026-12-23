@@ -1,0 +1,5 @@
+- insert:
+    - id: mobile-gateway
+      name: dsh-mobile-gateway
+      config:
+        port: 41999

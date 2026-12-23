@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/action_full_chat"
+        android:icon="@drawable/ic_chat_white"
+        android:iconTint="@android:color/white"
+        android:title="完整会话"
+        app:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/action_settings"
+        android:icon="@drawable/ic_settings_white"
+        android:iconTint="@android:color/white"
+        android:title="设置"
+        app:showAsAction="ifRoom" />
+</menu>
